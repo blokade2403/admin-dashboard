@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const form = document.querySelector('#rkbuBarjasForm, #rkbuModalAlkesForm, #rkbuPersediaanForm');
+    const form = document.querySelector('#rkbuBarjasForm, #rkbuModalAlkesForm, #rkbuModalKantorForm, #rkbuPersediaanForm');
     if (!form) return;
     const $ = (selector) => form.querySelector(selector);
     const volume = $('.calc-volume');
@@ -50,10 +50,18 @@ document.addEventListener('DOMContentLoaded', () => {
         show('#complete-files', `${attached} / 3 Berkas`);
     };
     form.addEventListener('input', update);
-    form.addEventListener('change', update);
+    form.addEventListener('change', (event) => {
+        if (event.target === useTax && taxRate) {
+            const configuredRate = Array.from(taxRate.options).find((option) => Number(option.value) > 0);
+            const noTaxRate = Array.from(taxRate.options).find((option) => Number(option.value) === 0);
+            if (useTax.checked && Number(taxRate.value) === 0 && configuredRate) taxRate.value = configuredRate.value;
+            if (!useTax.checked && noTaxRate) taxRate.value = noTaxRate.value;
+        }
+        update();
+    });
     update();
 
-    const dialog = document.getElementById('barjasCatalog') || document.getElementById('alkesCatalog') || document.getElementById('persediaanCatalog');
+    const dialog = document.getElementById('barjasCatalog') || document.getElementById('alkesCatalog') || document.getElementById('persediaanCatalog') || document.getElementById('modalKantorCatalog');
     document.querySelector('[data-open-catalog]')?.addEventListener('click', () => dialog?.showModal());
     document.getElementById('catalogSearch')?.addEventListener('input', (event) => {
         const term = event.target.value.trim().toLocaleLowerCase();

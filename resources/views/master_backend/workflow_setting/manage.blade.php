@@ -47,6 +47,143 @@
     @if(session('error'))<div class="user-alert is-error" role="alert"><svg><use href="#icon-x"/></svg><span>{{ session('error') }}</span></div>@endif
     @if($errors->any())<div class="user-alert is-error" role="alert"><svg><use href="#icon-x"/></svg><span>Periksa kembali isian formulir. Data belum disimpan.</span></div>@endif
     <section class="user-metrics" aria-label="Ringkasan data"><article class="user-metric-card"><span class="user-metric-icon blue"><svg><use href="#{{ $page['icon'] }}"/></svg></span><div><small>TOTAL DATA MASTER</small><strong>{{ number_format($records->count()) }} Data</strong><span>{{ $page['title'] }} terdaftar</span></div></article><article class="user-metric-card"><span class="user-metric-icon green"><svg><use href="#icon-check"/></svg></span><div><small>FIELD FORM</small><strong>{{ count($page['fields']) }}</strong><span>Kolom yang dikelola</span></div></article><article class="user-metric-card"><span class="user-metric-icon violet"><svg><use href="#icon-shield"/></svg></span><div><small>REFERENSI</small><strong>{{ count($optionSets) }}</strong><span>Data terkait</span></div></article><article class="user-metric-card"><span class="user-metric-icon amber"><svg><use href="#icon-clock"/></svg></span><div><small>PEMBARUAN</small><strong>{{ now()->format('d M') }}</strong><span>Daftar master saat ini</span></div></article></section>
+    @if($config === 'workflow_steps')
+        @php
+            $workflowGroups = $records->groupBy(fn ($step) => $step->workflow_id);
+        @endphp
+        <section class="workflow-step-groups" id="userTableBody" aria-label="Daftar workflow dan tahap persetujuannya">
+            @forelse($workflowGroups as $workflowSteps)
+                @php
+                    $workflow = $workflowSteps->first()->workflow;
+                @endphp
+                <article class="workflow-step-card">
+                    <header class="workflow-step-card-header"><div><h2>{{ $workflow->nama_workflow ?? 'Workflow tanpa nama' }}</h2><p>{{ $workflowSteps->count() }} tahap persetujuan</p></div><span>{{ strtoupper($workflow->modul ?? 'WORKFLOW') }}</span></header>
+                    <ol class="workflow-step-list">
+                        @foreach($workflowSteps->sortBy('step_order') as $workflowStep)
+                            @php
+                                $validatorName = match ($workflowStep->validator_type) {
+                                    'hierarchy' => 'Atasan berdasarkan hierarki · Level '.($workflowStep->hierarchy_level ?? '-'),
+                                    'position' => $workflowStep->position->nama_jabatan ?? 'Jabatan belum dipilih',
+                                    'role' => $workflowStep->systemRole->nama_role ?? 'Role belum dipilih',
+                                    'user' => $workflowStep->validatorRole->nama_validator ?? $workflowStep->position->nama_jabatan ?? 'Validator belum dipilih',
+                                    default => 'Validator belum dipilih',
+                                };
+                                $stepPayload = ['id' => $workflowStep->getRouteKey()];
+                                foreach ($page['fields'] as $field) $stepPayload[$field['name']] = $workflowStep->getAttribute($field['name']);
+                            @endphp
+                            <li class="workflow-step-item">
+                                <span class="workflow-step-number" aria-label="Tahap {{ $workflowStep->step_order }}">{{ $workflowStep->step_order }}</span>
+                                <div class="workflow-step-content">
+                                    <div class="workflow-step-main"><div class="workflow-step-copy"><h3>Tahap {{ $workflowStep->step_order }} @if($workflowStep->is_required)<span class="workflow-required-badge">Wajib</span>@else<span class="workflow-optional-badge">Opsional</span>@endif</h3><p class="workflow-validator-name">{{ $validatorName }}</p><p class="workflow-step-meta">{{ ucfirst($workflowStep->validator_type) }} · Persetujuan {{ $workflowStep->approval_type === 'parallel' ? 'paralel' : 'berurutan' }}@if($workflowStep->is_pptk_step) · Tahap PPTK @endif</p><p class="workflow-step-scope">{{ $workflowStep->subKategoriRkbus->isEmpty() ? 'Berlaku untuk semua subkategori workflow ini' : 'Berlaku untuk '.$workflowStep->subKategoriRkbus->count().' subkategori RKBU' }}</p></div>
+                                        <div class="workflow-step-actions"><button class="workflow-step-edit edit-record" type="button" title="Edit tahap" aria-label="Edit tahap {{ $workflowStep->step_order }}" data-edit-url="{{ route($page['route'].'.update', $workflowStep->getRouteKey()) }}" data-record="{{ json_encode($stepPayload, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}"><svg><use href="#icon-edit"/></svg><span>Edit</span></button><form method="post" action="{{ route($page['route'].'.destroy', $workflowStep->getRouteKey()) }}" data-delete-form data-action-label="hapus tahap">@csrf @method('DELETE')<button class="workflow-step-delete" type="submit" title="Hapus tahap" aria-label="Hapus tahap {{ $workflowStep->step_order }}"><svg><use href="#icon-trash"/></svg><span>Hapus</span></button></form></div>
+                                    </div>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ol>
+                </article>
+            @empty
+                <div class="user-empty-state"><strong>Belum ada workflow step</strong><span>Tambahkan tahap pertama untuk membentuk alur persetujuan.</span></div>
+            @endforelse
+        </section>
+    @elseif($config === 'workflow_step_sub_kategori_rkbu')
+        @php
+            $mappingGroups = $records->groupBy(fn ($mapping) => $mapping->workflowStep?->workflow_id ?? 'workflow-missing')
+                ->sortBy(fn ($items) => strtolower((string) $items->first()?->workflowStep?->workflow?->nama_workflow));
+        @endphp
+        <section class="workflow-step-groups workflow-mapping-groups" id="userTableBody" aria-label="Daftar pemetaan workflow dan subkategori RKBU">
+            @if($mappingGroups->isEmpty())
+                <div class="user-empty-state"><strong>Belum ada pemetaan workflow</strong><span>Tambahkan pemetaan agar tahap persetujuan terkait dengan subkategori RKBU yang tepat.</span></div>
+            @else
+                @foreach($mappingGroups as $workflowMappings)
+                    @php
+                        $workflow = $workflowMappings->first()?->workflowStep?->workflow;
+                        $stepGroups = $workflowMappings->groupBy('workflow_step_id')->sortBy(fn ($items) => (int) ($items->first()?->workflowStep?->step_order ?? 0));
+                    @endphp
+                    <article class="workflow-step-card workflow-mapping-card">
+                        <header class="workflow-step-card-header"><div><h2>{{ $workflow?->nama_workflow ?? 'Workflow tanpa nama' }}</h2><p>{{ $stepGroups->count() }} tahap · {{ $workflowMappings->count() }} pemetaan subkategori</p></div><span>{{ strtoupper($workflow?->modul ?? 'WORKFLOW') }}</span></header>
+                        <ol class="workflow-step-list">
+                            @foreach($stepGroups as $stepMappings)
+                                @php
+                                    $workflowStep = $stepMappings->first()?->workflowStep;
+                                    $validatorName = match ($workflowStep?->validator_type) {
+                                        'hierarchy' => 'Atasan berdasarkan hierarki · Level '.($workflowStep->hierarchy_level ?? '-'),
+                                        'position' => $workflowStep->position?->nama_jabatan ?? 'Jabatan belum dipilih',
+                                        'role' => $workflowStep->systemRole?->nama_role ?? 'Role belum dipilih',
+                                        'user' => $workflowStep->validatorRole?->nama_validator ?? 'Validator belum dipilih',
+                                        default => 'Validator belum dipilih',
+                                    };
+                                @endphp
+                                <li class="workflow-step-item workflow-mapping-step">
+                                    <span class="workflow-step-number" aria-label="Tahap {{ $workflowStep?->step_order ?? '-' }}">{{ $workflowStep?->step_order ?? '-' }}</span>
+                                    <div class="workflow-step-content">
+                                        <div class="workflow-mapping-step-heading"><div><h3>Tahap {{ $workflowStep?->step_order ?? '-' }}</h3><p class="workflow-validator-name">{{ $validatorName }}</p><p class="workflow-step-meta">{{ ucfirst($workflowStep?->validator_type ?? 'validator') }} · Persetujuan {{ ($workflowStep?->approval_type ?? '') === 'parallel' ? 'paralel' : 'berurutan' }}</p></div><span class="workflow-mapping-count">{{ $stepMappings->count() }} subkategori</span></div>
+                                        <div class="workflow-mapping-list">
+                                            @foreach($stepMappings as $mapping)
+                                                @php
+                                                    $subcategory = $mapping->subKategoriRkbu;
+                                                    $mappingPayload = ['id' => $mapping->getRouteKey(), 'workflow_step_id' => $mapping->workflow_step_id, 'sub_kategori_rkbu_id' => $mapping->sub_kategori_rkbu_id];
+                                                @endphp
+                                                <div class="workflow-mapping-row"><div class="workflow-mapping-description"><span class="workflow-mapping-code">{{ $subcategory?->kode_sub_kategori_rkbu ?? 'Kode belum tersedia' }}</span><strong>{{ $subcategory?->nama_sub_kategori_rkbu ?? 'Subkategori tidak ditemukan' }}</strong></div><div class="workflow-step-actions"><button class="workflow-step-edit edit-record" type="button" title="Edit pemetaan" aria-label="Edit pemetaan {{ $subcategory?->nama_sub_kategori_rkbu ?? '' }}" data-edit-url="{{ route($page['route'].'.update', $mapping->getRouteKey()) }}" data-record="{{ json_encode($mappingPayload, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}"><svg><use href="#icon-edit"/></svg><span>Edit</span></button><form method="post" action="{{ route($page['route'].'.destroy', $mapping->getRouteKey()) }}" data-delete-form data-action-label="hapus pemetaan">@csrf @method('DELETE')<button class="workflow-step-delete" type="submit" title="Hapus pemetaan" aria-label="Hapus pemetaan"><svg><use href="#icon-trash"/></svg><span>Hapus</span></button></form></div></div>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ol>
+                    </article>
+                @endforeach
+            @endif
+        </section>
+    @elseif($config === 'position_sub_kategori_rkbu')
+        @php
+            $positionGroups = $records->groupBy(fn ($mapping) => $mapping->position_id ?? 'position-missing')
+                ->sortBy(fn ($items) => strtolower((string) $items->first()?->position?->nama_jabatan));
+        @endphp
+        <section class="position-mapping-panel" id="userTableBody" aria-label="Pemetaan subkategori per jabatan">
+            <header class="position-mapping-heading"><div><span class="user-table-kicker">PEMETAAN TANGGUNG JAWAB</span><h2>Pemetaan per jabatan</h2><p>Subkategori RKBU dikelompokkan menurut jabatan yang bertanggung jawab.</p></div><label class="position-mapping-search"><svg><use href="#icon-search"/></svg><input type="search" data-position-map-search maxlength="100" placeholder="Cari jabatan atau subkategori" aria-label="Cari jabatan atau subkategori"></label></header>
+            <div class="position-mapping-summary" data-position-map-summary>{{ $records->count() }} pemetaan · {{ $positionGroups->count() }} jabatan</div>
+            @if($positionGroups->isEmpty())
+                <div class="user-empty-state"><strong>Belum ada pemetaan jabatan</strong><span>Tambahkan pemetaan untuk mengatur tanggung jawab subkategori RKBU.</span></div>
+            @else
+                <div class="position-mapping-groups">
+                    @foreach($positionGroups as $positionMappings)
+                        @php
+                            $position = $positionMappings->first()?->position;
+                        @endphp
+                        <article class="position-mapping-group" data-position-map-group>
+                            <header><div class="position-mapping-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8h16v12M2 20h20M9 8V4h6v4M8 12h2m4 0h2m-8 4h2m4 0h2"/></svg><h3>{{ $position?->nama_jabatan ?? 'Jabatan tidak ditemukan' }}</h3></div><span class="position-mapping-count">{{ $positionMappings->count() }} subkategori</span></header>
+                            <div class="position-mapping-list">
+                                @foreach($positionMappings as $mapping)
+                                    @php
+                                        $subcategory = $mapping->subKategoriRkbu;
+                                        $mappingPayload = [
+                                            'id' => $mapping->getRouteKey(),
+                                            'position_id' => $mapping->position_id,
+                                            'id_sub_kategori_rkbu' => $mapping->id_sub_kategori_rkbu,
+                                            'detail' => [
+                                                'Jabatan' => $position?->nama_jabatan,
+                                                'Kode Subkategori' => $subcategory?->kode_sub_kategori_rkbu,
+                                                'Subkategori RKBU' => $subcategory?->nama_sub_kategori_rkbu,
+                                            ],
+                                        ];
+                                    @endphp
+                                    <div class="position-mapping-row" data-position-map-row>
+                                        <div class="position-mapping-description"><strong>{{ $subcategory?->nama_sub_kategori_rkbu ?? 'Subkategori tidak ditemukan' }}</strong><span>Kode {{ $subcategory?->kode_sub_kategori_rkbu ?? 'belum tersedia' }}</span></div>
+                                        <div class="position-mapping-actions">
+                                            <button class="row-icon-button detail-record" type="button" title="Lihat detail" aria-label="Lihat detail pemetaan" data-record="{{ json_encode($mappingPayload, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}"><svg><use href="#icon-eye"/></svg></button>
+                                            <button class="row-icon-button edit-record" type="button" title="Edit pemetaan" aria-label="Edit pemetaan" data-edit-url="{{ route($page['route'].'.update', $mapping->getRouteKey()) }}" data-record="{{ json_encode($mappingPayload, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}"><svg><use href="#icon-edit"/></svg></button>
+                                            <form method="post" action="{{ route($page['route'].'.destroy', $mapping->getRouteKey()) }}" data-delete-form data-action-label="hapus pemetaan">@csrf @method('DELETE')<button class="row-icon-button is-danger" type="submit" title="Hapus pemetaan" aria-label="Hapus pemetaan"><svg><use href="#icon-trash"/></svg></button></form>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            @endif
+        </section>
+    @else
     <section class="user-table-panel"><div class="user-table-header"><div><span class="user-table-kicker">DATA MASTER</span><h2>Daftar {{ $page['title'] }}</h2><p>Temukan data melalui pencarian, lalu buka detail atau pilih aksi pada baris.</p></div></div>
         <div class="user-filter-bar setting-input-filter"><label class="user-filter-field user-filter-search"><span>Pencarian Real-Time</span><span class="user-search"><svg><use href="#icon-search"/></svg><input id="userTableSearch" type="search" maxlength="100" placeholder="Cari {{ strtolower($page['title']) }}..." aria-label="Cari data"></span></label></div>
         <div class="user-table-scroll"><table class="user-table"><thead><tr><th class="user-number-heading">NO</th>@foreach($page['columns'] as $column)<th>{{ $column['label'] }}</th>@endforeach<th class="user-actions-heading">AKSI</th></tr></thead><tbody id="userTableBody">
@@ -65,8 +202,11 @@
                         $payload['detail'][$field['label']] = $detailValue;
                     }
                     if ($config === 'judul_headers') {
+                        $payload['_image_previews'] = [];
                         foreach (['gambar1','gambar2','gambar3','gambar4','header7'] as $imageField) {
                             $payload['detail'][strtoupper($imageField)] = $record->{$imageField} ? 'Berkas tersedia' : 'Belum diunggah';
+                            $storedPath = ltrim(preg_replace('#^public/#', '', (string) $record->{$imageField}), '/');
+                            $payload['_image_previews'][$imageField] = $storedPath !== '' ? asset('storage/' . $storedPath) : '';
                         }
                     }
                     foreach ($page['columns'] as $column) $payload['detail'][$column['label']] = data_get($record, $column['key']);
@@ -76,12 +216,13 @@
         </tbody></table><div class="user-no-results" id="userNoResults" hidden>Tidak ada data yang sesuai pencarian.</div></div>
         <div class="user-table-footer"><span>Menampilkan <strong id="rangeStart">{{ $records->count() ? 1 : 0 }}</strong>–<strong id="rangeEnd">{{ min(10, $records->count()) }}</strong> dari <strong id="visibleRows">{{ $records->count() }}</strong> data</span><div class="user-pagination-controls"><label>Baris per halaman <select id="pageSize"><option value="10" selected>10</option><option value="25">25</option><option value="50">50</option><option value="all">Semua</option></select></label><nav class="user-pagination" aria-label="Navigasi halaman"><button type="button" id="previousPage">Prev</button><div id="pageNumbers"></div><button type="button" id="nextPage">Next</button></nav></div></div>
     </section>
+    @endif
 </main>
 <div class="user-modal-backdrop" id="recordModal" hidden><section class="user-modal user-modal-large" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle"><div class="user-modal-header"><span class="modal-heading-icon"><svg><use href="#{{ $page['icon'] }}"/></svg></span><div class="modal-heading-copy"><span class="modal-eyebrow">SI-PENGUIN · KONFIGURASI</span><h2 id="recordModalTitle">Tambah {{ $page['title'] }}</h2><p id="recordModalDescription">Lengkapi informasi konfigurasi.</p></div><button type="button" class="user-modal-close" data-close-modal aria-label="Tutup modal"><svg><use href="#icon-close"/></svg></button></div>
 <form id="recordForm" method="post" action="{{ $storeUrl }}" @if($page['enctype'] ?? false) enctype="multipart/form-data" @endif data-store-url="{{ $storeUrl }}" data-update-url-template="{{ $updateUrlTemplate }}" data-validation-id="{{ $oldRecordId }}" data-has-errors="{{ $errors->any() ? '1' : '0' }}" data-page-type="{{ $config }}" data-add-label="Tambah {{ $page['title'] }}" data-record-label="{{ $recordLabel }}" novalidate>@csrf<input type="hidden" name="_record_id" id="recordId" value="{{ $oldRecordId }}"><input type="hidden" name="_method" id="recordMethod" value="">
     <div class="user-modal-body setting-input-form-body"><div class="setting-form-grid">
         @foreach($page['fields'] as $field)
-            <label class="admin-field {{ in_array($field['type'], ['textarea','file'], true) ? 'field-wide' : '' }}">{{ $field['label'] }} @if($field['required'] ?? true)<em>*</em>@endif
+            <div class="admin-field {{ $field['type'] === 'textarea' || ($field['type'] === 'file' && $config !== 'judul_headers') ? 'field-wide' : '' }}"><span class="admin-field-label">{{ $field['label'] }} @if($field['required'] ?? true)<em>*</em>@endif</span>
                 @if($field['type'] === 'select')
                     <select name="{{ $field['name'] }}" @if($field['required'] ?? true) required @endif><option value="">Pilih {{ strtolower($field['label']) }}</option>@foreach(($optionSets[$field['options']] ?? collect()) as $option)<option value="{{ data_get($option, $field['value']) }}" @selected((string)old($field['name']) === (string)data_get($option, $field['value']))>{{ ($field['code'] ?? null) ? data_get($option, $field['code']).' · ' : '' }}{{ data_get($option, $field['text']) }}</option>@endforeach</select>
                 @elseif($field['type'] === 'choice')
@@ -89,17 +230,25 @@
                 @elseif($field['type'] === 'textarea')
                     <textarea name="{{ $field['name'] }}" rows="3" @if($field['required'] ?? true) required @endif maxlength="5000">{{ old($field['name']) }}</textarea>
                 @elseif($field['type'] === 'file')
-                    <input type="file" name="{{ $field['name'] }}" accept=".jpg,.jpeg,.png,image/jpeg,image/png" @if($field['required'] ?? true) required @endif><span>Format JPG atau PNG, maksimal 2 MB. Saat edit, biarkan kosong untuk mempertahankan berkas lama.</span>
+                    @if($config === 'judul_headers')
+                        <div class="judul-image-upload" data-image-preview-wrapper data-image-field="{{ $field['name'] }}">
+                            <div class="judul-image-preview"><img data-image-preview alt="Pratinjau {{ $field['label'] }}" hidden><div data-image-empty><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg><strong>Belum ada gambar</strong><small>Pratinjau akan tampil di sini</small></div></div>
+                            <label class="judul-image-picker"><input type="file" name="{{ $field['name'] }}" accept=".jpg,.jpeg,.png,image/jpeg,image/png" data-image-input @if($field['required'] ?? true) required @endif><span class="judul-image-picker-icon" aria-hidden="true">+</span><span><b>Pilih gambar</b><small>JPG atau PNG, maksimal 2 MB</small></span></label>
+                            <span class="judul-image-status" data-image-status>Saat edit, gambar lama dipertahankan jika tidak memilih gambar baru.</span>
+                        </div>
+                    @else
+                        <input type="file" name="{{ $field['name'] }}" accept=".jpg,.jpeg,.png,image/jpeg,image/png" @if($field['required'] ?? true) required @endif><span>Format JPG atau PNG, maksimal 2 MB. Saat edit, biarkan kosong untuk mempertahankan berkas lama.</span>
+                    @endif
                 @else
                     <input type="{{ $field['type'] }}" name="{{ $field['name'] }}" @if($field['required'] ?? true) required @endif maxlength="255" @if(isset($field['min'])) min="{{ $field['min'] }}" @endif value="{{ old($field['name']) }}" autocomplete="off">
                 @endif
                 @error($field['name'])<small>{{ $message }}</small>@enderror
-            </label>
+            </div>
         @endforeach
     </div></div><footer class="user-modal-footer"><button type="button" class="user-cancel-button" data-close-modal>Batal</button><button type="submit" class="user-save-button"><svg><use href="#icon-check"/></svg><span id="recordSubmitText">Simpan data</span></button></footer>
 </form></section></div>
 <div class="user-drawer-backdrop" id="recordDrawer" hidden><aside class="user-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="recordDrawerTitle"><header class="user-drawer-header"><div class="user-drawer-title-icon"><svg><use href="#{{ $page['icon'] }}"/></svg></div><div class="user-drawer-heading"><span class="user-table-kicker">RINGKASAN KONFIGURASI</span><h2 id="recordDrawerTitle">Detail {{ $page['title'] }}</h2><p id="recordDrawerSubtitle">Data yang tersimpan</p></div><button type="button" class="user-modal-close" data-close-drawer aria-label="Tutup detail"><svg><use href="#icon-close"/></svg></button></header><div class="user-drawer-body" id="recordDrawerBody"></div><footer class="user-drawer-footer"><button type="button" class="user-cancel-button" data-close-drawer>Tutup</button><button type="button" class="user-save-button" id="drawerEditButton"><svg><use href="#icon-edit"/></svg>Edit data</button></footer></aside></div>
 <div class="ui-confirm-backdrop" id="uiConfirm" hidden><section class="ui-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="uiConfirmTitle" aria-describedby="uiConfirmMessage"><span class="ui-confirm-icon"><svg><use href="#icon-shield"/></svg></span><h2 id="uiConfirmTitle">Konfirmasi tindakan</h2><p id="uiConfirmMessage">Pastikan data yang dimasukkan sudah benar.</p><div class="ui-confirm-actions"><button type="button" class="ui-confirm-cancel" id="uiConfirmCancel">Batal</button><button type="button" class="ui-confirm-accept" id="uiConfirmAccept">Ya, lanjutkan</button></div></section></div>
 @endsection
-@push('styles')<link rel="stylesheet" href="{{ asset('css/user-admin.css') }}">@endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('css/user-admin.css') }}">@if($config === 'judul_headers')<link rel="stylesheet" href="{{ asset('css/judul-header-form.css') }}">@endif @if(in_array($config, ['workflow_steps','workflow_step_sub_kategori_rkbu','position_sub_kategori_rkbu'], true))<link rel="stylesheet" href="{{ asset('css/workflow-step-list.css') }}">@endif @endpush
 @push('scripts')<script src="{{ asset('js/user-admin.js') }}" defer></script>@endpush

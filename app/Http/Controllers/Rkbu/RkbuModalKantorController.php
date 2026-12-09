@@ -105,6 +105,7 @@ class RkbuModalKantorController extends Controller
             ],
             'nama_barang'          => 'required',
             'volume_1'             => 'required|numeric|min:1',
+            'is_ppn'               => 'nullable|boolean',
             'harga_satuan'         => 'required',
             ...$this->analysisRules(),
 
@@ -158,7 +159,11 @@ class RkbuModalKantorController extends Controller
                 '',
                 $request->harga_satuan
             );
-            $ppn = (float) ($request->ppn ?? 0);
+            // Gunakan tarif PPN aktif dari master agar nilai yang tersimpan
+            // tidak dapat dimanipulasi melalui request browser.
+            $ppn = $request->boolean('is_ppn')
+                ? (float) (Ppn::where('status', 'aktif')->value('ppn') ?? 0)
+                : 0;
             $subtotal = $jumlahVolume * $hargaSatuan;
             $nilaiPpn = ($subtotal * $ppn) / 100;
             $totalAnggaran = $subtotal + $nilaiPpn;
@@ -388,6 +393,7 @@ class RkbuModalKantorController extends Controller
                 'nama_barang'   => 'required',
                 'volume_1'      => 'required|numeric|min:1',
                 'volume_2'      => 'nullable|numeric|min:1',
+                'is_ppn'        => 'nullable|boolean',
                 ...$this->analysisRules(),
 
                 'upload_file_1' => 'nullable|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:5120',
@@ -415,7 +421,9 @@ class RkbuModalKantorController extends Controller
                 $request->harga_satuan
             );
 
-            $ppn = (float) ($request->ppn ?? 0);
+            $ppn = $request->boolean('is_ppn')
+                ? (float) (Ppn::where('status', 'aktif')->value('ppn') ?? 0)
+                : 0;
 
             $subtotal = $jumlahVolume * $hargaSatuan;
 
@@ -586,7 +594,7 @@ class RkbuModalKantorController extends Controller
         $downloadUrl = route('rkbu.modal_kantor.analysis-download', $barjas->id);
         $preview = !$download;
 
-        $response = response()->view('rkbu.rkbu_modal.analisa_doc', compact('barjas', 'header', 'kabidPosition', 'signatureHierarchy', 'logo', 'preview', 'downloadUrl'));
+        $response = response()->view('rkbu.partials.analisa_doc', compact('barjas', 'header', 'kabidPosition', 'signatureHierarchy', 'logo', 'preview', 'downloadUrl'));
 
         if ($download) {
             return $response

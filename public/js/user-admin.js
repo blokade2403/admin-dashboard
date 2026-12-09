@@ -3,6 +3,57 @@ document.addEventListener('DOMContentLoaded', () => {
     const form = document.querySelector('#recordForm');
     const tableBody = document.querySelector('#userTableBody');
     if (!modal || !form || !tableBody) return;
+    const imagePreviewWrappers = [...form.querySelectorAll('[data-image-preview-wrapper]')];
+    const clearImagePreview = wrapper => {
+        const image = wrapper.querySelector('[data-image-preview]');
+        const empty = wrapper.querySelector('[data-image-empty]');
+        if (image?.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl);
+        if (image) { image.removeAttribute('src'); image.hidden = true; delete image.dataset.objectUrl; }
+        if (empty) empty.hidden = false;
+        const status = wrapper.querySelector('[data-image-status]');
+        if (status) status.textContent = 'Saat edit, gambar lama dipertahankan jika tidak memilih gambar baru.';
+    };
+    const setImagePreview = (wrapper, src, message) => {
+        const image = wrapper.querySelector('[data-image-preview]');
+        const empty = wrapper.querySelector('[data-image-empty]');
+        if (!image || !src) { clearImagePreview(wrapper); return; }
+        if (image.dataset.objectUrl) { URL.revokeObjectURL(image.dataset.objectUrl); delete image.dataset.objectUrl; }
+        image.src = src;
+        image.hidden = false;
+        if (empty) empty.hidden = true;
+        const status = wrapper.querySelector('[data-image-status]');
+        if (status && message) status.textContent = message;
+    };
+    const setSavedImagePreviews = previews => imagePreviewWrappers.forEach(wrapper => {
+        const field = wrapper.dataset.imageField;
+        const src = previews?.[field] || '';
+        wrapper.dataset.savedUrl = src;
+        setImagePreview(wrapper, src, src ? 'Gambar tersimpan. Pilih file baru untuk menggantinya.' : 'Belum ada gambar tersimpan.');
+    });
+    imagePreviewWrappers.forEach(wrapper => {
+        const input = wrapper.querySelector('[data-image-input]');
+        input?.addEventListener('change', () => {
+            input.setCustomValidity('');
+            const file = input.files?.[0];
+            if (!file) {
+                if (wrapper.dataset.savedUrl) setImagePreview(wrapper, wrapper.dataset.savedUrl, 'Gambar tersimpan. Pilih file baru untuk menggantinya.');
+                else clearImagePreview(wrapper);
+                return;
+            }
+            const validImageType = ['image/jpeg', 'image/png'].includes(file.type) || /\.(jpe?g|png)$/i.test(file.name);
+            if (!validImageType || file.size > 2 * 1024 * 1024) {
+                input.value = '';
+                input.setCustomValidity(file.size > 2 * 1024 * 1024 ? 'Ukuran gambar maksimal 2 MB.' : 'Gunakan gambar JPG atau PNG.');
+                wrapper.querySelector('[data-image-status]').textContent = input.validationMessage;
+                input.reportValidity();
+                return;
+            }
+            const objectUrl = URL.createObjectURL(file);
+            setImagePreview(wrapper, objectUrl, file.name);
+            const image = wrapper.querySelector('[data-image-preview]');
+            if (image) image.dataset.objectUrl = objectUrl;
+        });
+    });
 
     const title = document.querySelector('#recordModalTitle');
     const description = document.querySelector('#recordModalDescription');
@@ -166,6 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     const clearForm = () => {
         form.reset();
+        imagePreviewWrappers.forEach(wrapper => { delete wrapper.dataset.savedUrl; clearImagePreview(wrapper); });
         form.action = form.dataset.storeUrl;
         methodField.value = '';
         idField.value = '';
@@ -214,6 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
             form.querySelectorAll('input[name="roles[]"]').forEach(input => { input.checked = roles.has(input.value); });
         }
         syncFormSelects();
+        setSavedImagePreviews(record._image_previews || {});
         if (password) { password.required = false; password.value = ''; }
         if (passwordConfirmation) { passwordConfirmation.required = false; passwordConfirmation.value = ''; }
         if (passwordHint) passwordHint.textContent = 'opsional saat edit';
@@ -337,7 +390,7 @@ document.addEventListener('DOMContentLoaded', () => {
         passwordConfirmation.setCustomValidity(password?.value && password.value !== passwordConfirmation.value ? 'Konfirmasi password belum cocok.' : '');
     });
     const filterRows = () => {
-        const term = search.value.trim().toLocaleLowerCase('id');
+        const term = search?.value?.trim().toLocaleLowerCase('id') || '';
         const status = statusFilter?.value || '';
         const unit = unitFilter?.value || '';
         const role = roleFilter?.value || '';
@@ -354,6 +407,30 @@ document.addEventListener('DOMContentLoaded', () => {
         currentPage = 1;
         renderPage();
     };
+    const positionMapSearch = document.querySelector('[data-position-map-search]');
+    const filterPositionMappings = () => {
+        if (!positionMapSearch) return;
+        const term = positionMapSearch.value.trim().toLocaleLowerCase('id');
+        let visibleMappings = 0;
+        let visiblePositions = 0;
+        document.querySelectorAll('[data-position-map-group]').forEach(group => {
+            const positionName = group.querySelector('.position-mapping-title')?.textContent?.toLocaleLowerCase('id') || '';
+            const matchesPosition = term !== '' && positionName.includes(term);
+            let groupVisible = false;
+            const rows = [...group.querySelectorAll('[data-position-map-row]')];
+            rows.forEach(row => {
+                const visible = term === '' || matchesPosition || row.textContent.toLocaleLowerCase('id').includes(term);
+                row.hidden = !visible;
+                if (visible) { visibleMappings += 1; groupVisible = true; }
+            });
+            group.hidden = !groupVisible;
+            if (groupVisible) visiblePositions += 1;
+        });
+        const summary = document.querySelector('[data-position-map-summary]');
+        if (summary) summary.textContent = `${new Intl.NumberFormat('id-ID').format(visibleMappings)} pemetaan · ${new Intl.NumberFormat('id-ID').format(visiblePositions)} jabatan`;
+    };
+    positionMapSearch?.addEventListener('input', filterPositionMappings);
+    filterPositionMappings();
     const renderPage = () => {
         const sizeValue = pageSizeControl?.value || '10';
         const pageSize = sizeValue === 'all' ? Math.max(matchingRows.length, 1) : Number(sizeValue);
@@ -522,6 +599,14 @@ document.addEventListener('DOMContentLoaded', () => {
     form.dataset.recordLabel = document.querySelector('#userAdminPage')?.dataset.recordLabel || 'data';
     filterRows();
     if (form.dataset.validationId) {
+        const recordButton = [...tableBody.querySelectorAll('.edit-record')].find(button => {
+            try { return String(JSON.parse(button.dataset.record || '{}').id) === String(form.dataset.validationId); }
+            catch { return false; }
+        });
+        if (recordButton) {
+            try { setSavedImagePreviews(JSON.parse(recordButton.dataset.record || '{}')._image_previews || {}); }
+            catch { setSavedImagePreviews({}); }
+        }
         form.action = form.dataset.updateUrlTemplate.replace('__ID__', encodeURIComponent(form.dataset.validationId));
         methodField.value = 'PUT';
         idField.value = form.dataset.validationId;

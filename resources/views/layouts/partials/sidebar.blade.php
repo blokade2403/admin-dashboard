@@ -124,7 +124,16 @@
         <section class="nav-group"><h2>Pelaporan</h2>
             @if(Route::has('pendapatan.index'))<a class="nav-link @if(request()->routeIs('pendapatan.*')) is-active @endif" href="{{ route('pendapatan.index') }}"><svg><use href="#icon-landmark"/></svg><span>Keuangan Rekapitulasi</span></a>@endif
             @if(Route::has('usulan-belanja.rekap') && ($isAdmin || $user->hasRole('Bendahara')))<a class="nav-link @if(request()->routeIs('usulan-belanja.rekap*')) is-active @endif" href="{{ route('usulan-belanja.rekap') }}"><svg><use href="#icon-file-spreadsheet"/></svg><span>Rekap Usulan Belanja</span></a>@endif
-            @if(($isAdmin || $user->hasRole('Bendahara') || $user->hasRole('PPK Keuangan')) && Route::has('usulan-belanja.spj.index'))<a class="nav-link @if(request()->routeIs('usulan-belanja.spj.*')) is-active @endif" href="{{ route('usulan-belanja.spj.index') }}"><svg><use href="#icon-receipt"/></svg><span>Data SPJ</span></a>@endif
+            @if(($isAdmin || $user->hasRole('Bendahara') || $user->hasRole('PPK Keuangan')) && Route::has('usulan-belanja.spj.index'))
+                @php($spjMenuActive = request()->routeIs('usulan-belanja.spj.*'))
+                <div class="nav-disclosure {{ $spjMenuActive ? 'is-open' : '' }}">
+                    <button class="nav-link nav-disclosure-toggle {{ $spjMenuActive ? 'is-active' : '' }}" type="button" aria-expanded="{{ $spjMenuActive ? 'true' : 'false' }}" aria-controls="dataSpjSubmenu"><svg><use href="#icon-receipt"/></svg><span>Data SPJ</span><svg class="disclosure-chevron"><use href="#icon-chevron-down"/></svg></button>
+                    <div class="nav-submenu" id="dataSpjSubmenu" @if(!$spjMenuActive) hidden @endif>
+                        <a class="nav-sublink @if(request()->routeIs('usulan-belanja.spj.index','usulan-belanja.spj.show','usulan-belanja.spj.report')) is-active @endif" href="{{ route('usulan-belanja.spj.index') }}">SPJ dari Usulan Belanja</a>
+                        @if(Route::has('usulan-belanja.spj.providers'))<a class="nav-sublink @if(request()->routeIs('usulan-belanja.spj.providers')) is-active @endif" href="{{ route('usulan-belanja.spj.providers') }}">SPJ dari Penyedia</a>@endif
+                    </div>
+                </div>
+            @endif
             @if(($isAdmin || $user->hasRole('PPK') || $user->hasRole('Admin Pengadaan') || $user->hasRole('Bendahara')) && Route::has('usulan-belanja.pengadaan.index'))<a class="nav-link @if(request()->routeIs('usulan-belanja.pengadaan.*')) is-active @endif" href="{{ route('usulan-belanja.pengadaan.index') }}"><svg><use href="#icon-truck"/></svg><span>Data Pengadaan</span></a>@endif
         </section>
     </nav>

@@ -644,11 +644,33 @@ class SpjUsulanBelanjaController extends Controller
         $pengadaanData = $hasPengadaanRole
             ? app(PengadaanWorkflowController::class)->panelData($spj)
             : [];
+        $masterInfo = DB::table('master_spjs as master')
+            ->leftJoin('perusahaans as provider', 'provider.id_perusahaan', '=', 'master.perusahaan_id')
+            ->where('master.spj_id', $spj->id)
+            ->first(['master.*', 'provider.nama_perusahaan', 'provider.no_npwp', 'provider.email_perusahaan', 'provider.tlp_perusahaan']);
+        $latestPaymentInfo = Schema::hasTable('master_spj_payment_transactions') && $masterInfo
+            ? DB::table('master_spj_payment_transactions as payment')
+                ->leftJoin('users', 'users.id', '=', 'payment.user_id')
+                ->where('payment.master_spj_id', $masterInfo->id)
+                ->orderByDesc('payment.tanggal_pembayaran')
+                ->orderByDesc('payment.created_at')
+                ->first(['payment.amount', 'payment.tanggal_pembayaran', 'payment.bulan_pembayaran', 'payment.bukti_bayar', 'users.nama as nama_bendahara'])
+            : null;
+        $activityLogs = Schema::hasTable('pengadaan_workflow_logs')
+            ? DB::table('pengadaan_workflow_logs')
+                ->leftJoin('users', 'users.id', '=', 'pengadaan_workflow_logs.user_id')
+                ->where('pengadaan_workflow_logs.spj_id', $spj->id)
+                ->orderByDesc('pengadaan_workflow_logs.created_at')
+                ->get(['pengadaan_workflow_logs.*', 'users.nama as nama_user'])
+            : collect();
         if ($pengadaanData) {
             $pengadaanData['canViewPengadaanPanel'] = true;
+            $pengadaanData['masterInfo'] = $masterInfo;
+            $pengadaanData['latestPaymentInfo'] = $latestPaymentInfo ?? ($pengadaanData['latestPaymentInfo'] ?? null);
+            $pengadaanData['logs'] = $pengadaanData['logs'] ?? $activityLogs;
         }
         return view('usulan_belanja.spj.show', array_merge(
-            compact('spj', 'items', 'namaPerusahaan', 'isAdmin', 'isSuperAdmin', 'availableItems', 'canManageSpj', 'canManageItems', 'canManageItemRoles', 'isPaid', 'program', 'kegiatan', 'rekeningBelanja', 'workflowChecklist', 'direkturApproved', 'changeHistory', 'changeHistoryCount') + ['pengadaanPanelData' => $pengadaanData],
+            compact('spj', 'items', 'namaPerusahaan', 'isAdmin', 'isSuperAdmin', 'availableItems', 'canManageSpj', 'canManageItems', 'canManageItemRoles', 'isPaid', 'program', 'kegiatan', 'rekeningBelanja', 'workflowChecklist', 'direkturApproved', 'changeHistory', 'changeHistoryCount', 'masterInfo', 'latestPaymentInfo', 'activityLogs') + ['logs' => $activityLogs, 'pengadaanPanelData' => $pengadaanData],
             $pengadaanData
         ));
     }

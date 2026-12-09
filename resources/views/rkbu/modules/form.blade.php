@@ -11,8 +11,13 @@
         $route = 'rkbu.' . $config['route'];
         $isModalModule = in_array($config['route'], ['modal_kantor', 'modal_alkes'], true);
         $isModalAlkes = $config['route'] === 'modal_alkes';
-        $hasComponentPicker = in_array($config['route'], ['modal_alkes', 'persediaan'], true);
-        $formId = $isModalAlkes ? 'rkbuModalAlkesForm' : ($config['route'] === 'persediaan' ? 'rkbuPersediaanForm' : 'rkbuModuleForm');
+        $hasComponentPicker = in_array($config['route'], ['modal_kantor', 'modal_alkes', 'persediaan'], true);
+        $formId = match ($config['route']) {
+            'modal_alkes' => 'rkbuModalAlkesForm',
+            'modal_kantor' => 'rkbuModalKantorForm',
+            'persediaan' => 'rkbuPersediaanForm',
+            default => 'rkbuModuleForm',
+        };
         $analysisNames = ['latar_belakang', 'pembahasan_analisis', 'maksud_tujuan', 'target_sasaran', 'standar_kebutuhan', 'eksisting', 'kondisi_baik', 'kondisi_rusak_berat', 'user_pengguna'];
         $identityNames = ['nama_barang', 'nama_pegawai', 'nip', 'tempat_lahir', 'tanggal_lahir', 'pendidikan', 'status_kawin', 'jabatan', 'nomor_kontrak', 'tmt_pegawai', 'bulan_tmt', 'tahun_tmt'];
         $detailNames = ['spesifikasi', 'rating', 'link_ekatalog', 'penempatan', 'keterangan_status', 'stok', 'rata_rata_pemakaian', 'kebutuhan_per_bulan', 'buffer', 'pengadaan_sebelumnya', 'proyeksi_sisa_stok', 'kebutuhan_plus_buffer', 'kebutuhan_tahun_x1'];
@@ -58,7 +63,7 @@
                             @if ($hasComponentPicker)
                                 <div class="rb-item-pick rb-wide">
                                     <label class="rb-field rb-wide"><span>Nama Barang / Komponen <b>*</b></span><input id="barjas-name" name="nama_barang" type="text" list="rkbuComponentList" maxlength="255" required autocomplete="off" value="{{ old('nama_barang', $record?->nama_barang) }}" placeholder="Pilih komponen dari katalog atau ketik nama komponen manual...">@error('nama_barang')<small class="rm-error">{{ $message }}</small>@enderror</label>
-                                    <button type="button" class="rb-pick-button" data-open-catalog>⌕ Pilih Komponen</button>
+                                    <button type="button" class="rb-pick-button" data-open-catalog aria-haspopup="dialog" aria-controls="{{ match ($config['route']) {'persediaan' => 'persediaanCatalog', 'modal_kantor' => 'modalKantorCatalog', default => 'alkesCatalog'} }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4.5 4.5"/></svg><span>Pilih Komponen</span></button>
                                     <datalist id="rkbuComponentList">@foreach ($komponens as $component)<option value="{{ $component->nama_barang }}">{{ $component->kode_barang }} · {{ $component->satuan }}</option>@endforeach</datalist>
                                 </div>
                             @endif
@@ -78,7 +83,7 @@
                                 <label class="rb-field rb-wide"><span>Jumlah Volume (Otomatis)</span><input class="calc-quantity" type="text" value="1" readonly></label>
                             @endif
                             @if ($groups['calculation'])<div class="rb-form-grid">@include('rkbu.modules.fields', ['formFields' => $groups['calculation']])</div>@endif
-                            @if ($isModalAlkes)<label class="rb-field"><span>Total Anggaran</span><input class="calc-total-field" type="text" value="Rp 0" readonly></label>@endif
+                            @if ($isModalModule)<label class="rb-field"><span>Total Anggaran</span><input class="calc-total-field" type="text" value="Rp 0" readonly></label>@endif
                             @if ($taxField && isset($ppn))
                                 <div class="rb-tax-switch"><span class="rb-tax-icon">％</span><div><b>Pajak Pertambahan Nilai (PPN {{ $ppn->ppn }}%)</b><small class="rb-tax-description">Nonaktif — total anggaran belum termasuk PPN.</small></div><label class="rb-switch"><input id="use-tax" type="checkbox" name="is_ppn" value="1" @checked((bool) old('is_ppn', (float) ($record?->ppn ?? 0) > 0))><span></span><i class="sr-only">Berlaku PPN</i></label><select class="rb-tax-rate" name="ppn" aria-label="Persentase PPN"><option value="0" @selected((float) old('ppn', $record?->ppn ?? 0) === 0.0)>0%</option><option value="{{ $ppn->ppn }}" @selected((float) old('ppn', $record?->ppn ?? 0) === (float) $ppn->ppn)>{{ $ppn->ppn }}%</option></select></div>
                             @endif
@@ -116,14 +121,14 @@
                     <div class="rb-summary-line"><span>Nomor RKBU</span><b>{{ $record?->rkbu?->nomor_rkbu ?? 'Dibuat setelah disimpan' }}</b></div>
                     <div class="rb-summary-line"><span>Status</span><b>{{ $record?->rkbu?->status ? ucfirst($record->rkbu->status) : 'Draft' }}</b></div>
                     @if ($isModalAlkes)<div class="rb-summary-line"><span>Prioritas</span><b id="summary-priority">{{ $record?->rating ?? 'Prioritas —' }}</b></div><div class="rb-summary-line"><span>Total Kuantitas</span><b id="summary-quantity">{{ $record?->jumlah_volume ?? 1 }}</b></div><div class="rb-summary-line"><span>Harga Satuan</span><b id="summary-price">Rp {{ number_format((float) ($record?->harga_satuan ?? 0), 0, ',', '.') }}</b></div>@endif
-                    <div class="rb-summary-total"><small>ESTIMASI TOTAL ANGGARAN</small><strong @if($isModalAlkes) id="summary-total" @endif>Rp {{ number_format($totalEstimate, 0, ',', '.') }}</strong><span>Nilai akhir mengikuti kalkulasi dan konfigurasi pajak sistem.</span></div>
+                    <div class="rb-summary-total"><small>ESTIMASI TOTAL ANGGARAN</small><strong @if($isModalModule) id="summary-total" @endif>Rp {{ number_format($totalEstimate, 0, ',', '.') }}</strong><span>Nilai akhir mengikuti kalkulasi dan konfigurasi pajak sistem.</span></div>
                     <div class="rb-completeness"><b>STATUS KELENGKAPAN FORM</b><p><span>Isian wajib</span><strong>{{ collect($config['fields'])->where('required', true)->count() + ($record ? 0 : 1) }} kolom</strong></p><p><span>Dokumen pendukung</span><strong>{{ count($groups['documents']) }} jenis</strong></p>@if($isModalModule)<p><span>Analisis kebutuhan</span><strong>Wajib diisi</strong></p>@endif</div>
                     <button class="rb-save-button" type="submit" form="{{ $formId }}">{{ $record ? 'Simpan Perubahan' : 'Simpan Draft RKBU' }}</button>
                     <a class="rb-cancel-button" href="{{ route($route . '.index') }}">Batal &amp; kembali ke daftar</a>
                 </div>
             </aside>
         </div>
-        @if ($hasComponentPicker)<dialog class="rb-catalog-dialog" id="{{ $config['route'] === 'persediaan' ? 'persediaanCatalog' : 'alkesCatalog' }}"><form method="dialog"><header><b>Pilih Komponen</b><button aria-label="Tutup">×</button></header><input type="search" id="catalogSearch" placeholder="Cari nama atau kode komponen"><div class="rb-catalog-list">@foreach ($komponens as $component)<button type="button" class="rb-catalog-item" data-component-name="{{ $component->nama_barang }}" data-component-unit="{{ $component->satuan }}" data-component-price="{{ $component->harga_barang }}"><b>{{ $component->nama_barang }}</b><small>{{ $component->kode_barang }} · {{ $component->satuan }} · Rp {{ number_format((float) $component->harga_barang, 0, ',', '.') }}</small></button>@endforeach</div></form></dialog>@endif
+        @if ($hasComponentPicker)<dialog class="rb-catalog-dialog" id="{{ match ($config['route']) {'persediaan' => 'persediaanCatalog', 'modal_kantor' => 'modalKantorCatalog', default => 'alkesCatalog'} }}"><form method="dialog"><header><b>Pilih Komponen</b><button aria-label="Tutup">×</button></header><input type="search" id="catalogSearch" placeholder="Cari nama atau kode komponen"><div class="rb-catalog-list">@foreach ($komponens as $component)<button type="button" class="rb-catalog-item" data-component-name="{{ $component->nama_barang }}" data-component-unit="{{ $component->satuan }}" data-component-price="{{ $component->harga_barang }}"><b>{{ $component->nama_barang }}</b><small>{{ $component->kode_barang }} · {{ $component->satuan }} · Rp {{ number_format((float) $component->harga_barang, 0, ',', '.') }}</small></button>@endforeach</div></form></dialog>@endif
     </main>
 @endsection
 @push('scripts')@if($hasComponentPicker)<script src="{{ asset('js/rkbu-form.js') }}" defer></script>@endif<script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush
