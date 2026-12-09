@@ -102,7 +102,16 @@
                     </div>
                 </div>
             @endif
-            @if($canManageUsulan && Route::has('usulan-belanja.index'))<a class="nav-link @if(request()->routeIs('usulan-belanja.index','usulan-belanja.create','usulan-belanja.show')) is-active @endif" href="{{ route('usulan-belanja.index') }}"><svg><use href="#icon-bag"/></svg><span>Usulan Belanja</span></a>@endif
+            @if($canManageUsulan && Route::has('usulan-belanja.index') && Route::has('usulan-belanja.create'))
+                @php($usulanBelanjaActive = request()->routeIs('usulan-belanja.index', 'usulan-belanja.create', 'usulan-belanja.show'))
+                <div class="nav-disclosure {{ $usulanBelanjaActive ? 'is-open' : '' }}">
+                    <button class="nav-link nav-disclosure-toggle {{ $usulanBelanjaActive ? 'is-active' : '' }}" type="button" aria-expanded="{{ $usulanBelanjaActive ? 'true' : 'false' }}" aria-controls="usulanBelanjaSubmenu"><svg><use href="#icon-bag"/></svg><span>Usulan Belanja</span><svg class="disclosure-chevron"><use href="#icon-chevron-down"/></svg></button>
+                    <div class="nav-submenu" id="usulanBelanjaSubmenu" @if(!$usulanBelanjaActive) hidden @endif>
+                        <a class="nav-sublink @if(request()->routeIs('usulan-belanja.index')) is-active @endif" href="{{ route('usulan-belanja.index') }}">Daftar Usulan</a>
+                        <a class="nav-sublink @if(request()->routeIs('usulan-belanja.create')) is-active @endif" href="{{ route('usulan-belanja.create') }}">Buat Usulan</a>
+                    </div>
+                </div>
+            @endif
             @if($canPlan && Route::has('perencanaan.tugas.index'))<a class="nav-link @if(request()->routeIs('perencanaan.tugas.*')) is-active @endif" href="{{ route('perencanaan.tugas.index') }}"><svg><use href="#icon-list-check"/></svg><span>Tugas Perencanaan</span></a>@endif
             @if($canPlan && Route::has('perencanaan.dokumen.index'))<a class="nav-link @if(request()->routeIs('perencanaan.dokumen.*')) is-active @endif" href="{{ route('perencanaan.dokumen.index') }}"><svg><use href="#icon-folder"/></svg><span>Dokumen Perencanaan</span></a>@endif
         </section>

@@ -7,6 +7,7 @@ use App\DataTables\UsulanBelanjaDataTable;
 use App\Exports\UsulanBelanjaExport;
 use App\Http\Requests\UsulanBelanja\StoreUsulanBelanjaRequest;
 use App\Models\MasterBackend\SettingInput\JudulHeader;
+use App\Models\MasterBackend\SettingInput\Ppn;
 use App\Models\UsulanBelanja\UsulanBelanja;
 use App\Services\Workflow\UsulanBelanjaWorkflowService;
 use Illuminate\Http\Request;
@@ -48,7 +49,34 @@ class UsulanBelanjaController extends Controller
             ->orderBy('sub_kategori_rkbus.nama_sub_kategori_rkbu')
             ->get();
 
-        return view('usulan_belanja.index', compact('tahunAnggarans', 'jenisKategoriRkbus', 'subKategoriRkbus'));
+        $isAdministrator = $request->user()->roles()
+            ->whereIn('nama_role', ['Administrator', 'Super Admin'])
+            ->exists();
+        $usulanQuery = UsulanBelanja::query()
+            ->with(['rkbu.subKategoriRkbu.kategori.jenis_kategori_rkbu', 'sumberDana', 'unit'])
+            ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
+            ->when(! $isAdministrator, fn ($query) => $query->where('user_id', $request->user()->id))
+            ->when($request->filled('status'), fn ($query) => $query->where('status_usulan', $request->input('status')))
+            ->when($request->filled('jenis_kategori_rkbu_id'), fn ($query) => $query->where('jenis_kategori_rkbu_id', $request->input('jenis_kategori_rkbu_id')))
+            ->when($request->filled('sub_kategori_rkbu_id'), fn ($query) => $query->where('sub_kategori_rkbu_id', $request->input('sub_kategori_rkbu_id')))
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $search = trim((string) $request->input('search'));
+                $query->where(function ($nested) use ($search) {
+                    $nested->where('no_usulan_belanja', 'like', '%' . addcslashes($search, '%_\\') . '%')
+                        ->orWhere('nama_pengusul', 'like', '%' . addcslashes($search, '%_\\') . '%');
+                });
+            })
+            ->addSelect([
+                'total_nominal' => DB::table('usulan_belanja_items')
+                    ->selectRaw('COALESCE(SUM(harga_satuan * volume * (1 + COALESCE(ppn, 0) / 100)), 0)')
+                    ->whereColumn('usulan_belanja_items.usulan_belanja_id', 'usulan_belanjas.id')
+                    ->whereNotNull('detail_type')
+                    ->whereNotNull('detail_id'),
+            ])
+            ->latest();
+        $usulans = $usulanQuery->paginate(15)->withQueryString();
+
+        return view('usulan_belanja.index', compact('tahunAnggarans', 'jenisKategoriRkbus', 'subKategoriRkbus', 'usulans', 'isAdministrator'));
     }
 
     public function rekap(Request $request)
@@ -559,6 +587,7 @@ class UsulanBelanjaController extends Controller
 
         $canPrint = $isAdmin || $usulanBelanja->user_id === $user->id || $isValidator;
         $canCreateSpj = app(SpjUsulanBelanjaController::class)->canCreateFor($usulanBelanja);
+        $activePpnRate = (float) (Ppn::query()->where('status', 'aktif')->value('ppn') ?? 0);
 
         $usulanBelanja->load([
             'pengusul',
@@ -701,7 +730,8 @@ class UsulanBelanjaController extends Controller
             'canEditItemValues',
             'availableItems',
             'selectedItems',
-            'itemProgress'
+            'itemProgress',
+            'activePpnRate'
         ));
     }
 
@@ -735,9 +765,21 @@ class UsulanBelanjaController extends Controller
             'items.*' => ['required', 'array'],
             'items.*.harga_satuan' => ['required', 'numeric', 'min:0', 'max:9999999999999999.99'],
             'items.*.volume' => ['required', 'numeric', 'min:0', 'max:999999999999999.999'],
-            'items.*.ppn' => ['required', 'numeric', 'min:0', 'max:100'],
+            'items.*.ppn' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'items.*.is_ppn' => ['nullable', 'boolean'],
             'items.*.spesifikasi' => ['nullable', 'string', 'max:10000'],
         ]);
+
+        $activePpnRate = (float) (Ppn::query()->where('status', 'aktif')->value('ppn') ?? 0);
+        foreach ($validated['items'] as &$itemValues) {
+            if (array_key_exists('is_ppn', $itemValues)) {
+                $itemValues['ppn'] = filter_var($itemValues['is_ppn'], FILTER_VALIDATE_BOOLEAN) ? $activePpnRate : 0;
+                unset($itemValues['is_ppn']);
+            } elseif (! isset($itemValues['ppn'])) {
+                $itemValues['ppn'] = 0;
+            }
+        }
+        unset($itemValues);
 
         $this->workflow->updateItems(
             $usulanBelanja,
