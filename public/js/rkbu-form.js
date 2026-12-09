@@ -1,0 +1,81 @@
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('rkbuBarjasForm');
+    if (!form) return;
+    const $ = (selector) => form.querySelector(selector);
+    const volume = $('.calc-volume');
+    const coefficient = $('.calc-coefficient');
+    const price = $('.calc-price');
+    const useTax = $('#use-tax');
+    const taxRate = $('.rb-tax-rate');
+    const quantityOutput = $('.calc-quantity');
+    const totalOutput = $('.calc-total-field');
+    const money = (value) => `Rp ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Math.max(0, value || 0))}`;
+    const show = (selector, value) => { const el = document.querySelector(selector); if (el) el.textContent = value; };
+    const setValid = (selector, valid, okLabel = 'Valid', pendingLabel = 'Perlu dilengkapi') => {
+        const el = document.querySelector(selector); if (!el) return;
+        el.textContent = valid ? okLabel : pendingLabel; el.classList.toggle('pending', !valid);
+    };
+    const update = () => {
+        const units = Math.max(0, Number(volume?.value || 0));
+        const multiplier = Math.max(1, Number(coefficient?.value || 1));
+        const unitPrice = Math.max(0, Number(price?.value || 0));
+        const quantity = units * multiplier;
+        const subtotal = quantity * unitPrice;
+        const rate = useTax?.checked ? Math.max(0, Number(taxRate?.value || 0)) : 0;
+        const tax = subtotal * rate / 100;
+        const total = subtotal + tax;
+        const unitLabel = $('[name="satuan_1"]')?.value || 'Unit';
+        const multiplierLabel = $('[name="satuan_2"]')?.value || 'Tahun';
+        const name = $('#barjas-name')?.value.trim() || '';
+        const placement = $('[name="penempatan"]')?.value.trim() || '';
+        const rawPriority = form.querySelector('[name="rating"]:checked')?.value || '';
+        const priority = ({ Tinggi: 'Prioritas 1', Sedang: 'Prioritas 2', Rendah: 'Prioritas 3' })[rawPriority] || rawPriority || 'Prioritas —';
+
+        if (quantityOutput) quantityOutput.value = `${new Intl.NumberFormat('id-ID').format(quantity)} ${unitLabel} × ${new Intl.NumberFormat('id-ID').format(multiplier)} ${multiplierLabel} (${new Intl.NumberFormat('id-ID').format(quantity)})`;
+        if (totalOutput) totalOutput.value = money(total);
+        show('#summary-name', name || 'Belum ada nama komponen');
+        show('#summary-placement', placement || 'Unit instalasi belum dipilih');
+        show('#summary-priority', priority);
+        show('#summary-quantity', `${new Intl.NumberFormat('id-ID').format(quantity)} ${unitLabel} × ${new Intl.NumberFormat('id-ID').format(multiplier)} ${multiplierLabel}`);
+        show('#summary-price', money(unitPrice));
+        show('#summary-subtotal', money(subtotal));
+        show('#summary-tax-label', `PPN (${rate}%)`);
+        show('#summary-tax', `+ ${money(tax)}`);
+        show('#summary-total', money(total));
+        show('.rb-tax-description', useTax?.checked ? `Aktif — nilai PPN ${money(tax)} ditambahkan ke Total Anggaran.` : 'Nonaktif — total anggaran belum termasuk PPN.');
+        const category = $('[name="sub_kategori_rkbu_id"]')?.value;
+        setValid('#complete-identity', Boolean(name && category), 'Valid', 'Perlu Nama Item');
+        setValid('#complete-amount', Boolean(units > 0 && unitPrice >= 0 && price?.value !== ''), 'Valid', 'Perlu dilengkapi');
+        const attached = [1, 2, 3].filter((index) => form.querySelector(`[name="upload_file_${index}"]`)?.files?.length).length;
+        show('#complete-files', `${attached} / 3 Berkas`);
+    };
+    form.addEventListener('input', update);
+    form.addEventListener('change', update);
+    update();
+
+    const dialog = document.getElementById('barjasCatalog');
+    document.querySelector('[data-open-catalog]')?.addEventListener('click', () => dialog?.showModal());
+    document.getElementById('catalogSearch')?.addEventListener('input', (event) => {
+        const term = event.target.value.trim().toLocaleLowerCase();
+        dialog?.querySelectorAll('.rb-catalog-item').forEach((item) => {
+            item.hidden = !`${item.dataset.componentName} ${item.textContent}`.toLocaleLowerCase().includes(term);
+        });
+    });
+    dialog?.querySelectorAll('.rb-catalog-item').forEach((item) => item.addEventListener('click', () => {
+        const name = document.getElementById('barjas-name'); if (name) name.value = item.dataset.componentName || '';
+        const unit = form.querySelector('[name="satuan_1"]');
+        if (unit && item.dataset.componentUnit) {
+            const existing = Array.from(unit.options).find((option) => option.value === item.dataset.componentUnit);
+            if (!existing) unit.add(new Option(item.dataset.componentUnit, item.dataset.componentUnit));
+            unit.value = item.dataset.componentUnit;
+        }
+        const componentPrice = form.querySelector('.calc-price');
+        if (componentPrice && item.dataset.componentPrice) componentPrice.value = Math.round(Number(item.dataset.componentPrice));
+        dialog.close(); update();
+    }));
+    form.querySelectorAll('input[type="file"][name^="upload_file_"]').forEach((input) => input.addEventListener('change', () => {
+        const label = input.closest('.rb-upload-card')?.querySelector('[data-file-name]');
+        if (label) label.textContent = input.files?.[0]?.name || 'Belum ada berkas dipilih';
+        update();
+    }));
+});

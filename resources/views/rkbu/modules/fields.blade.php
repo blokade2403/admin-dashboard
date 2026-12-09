@@ -1,0 +1,55 @@
+@foreach ($formFields as $field)
+    @php
+        $name = $field['name'];
+        $label = $field['label'];
+        $analysisFields = $analysisFields ?? false;
+        $analysisLabels = [
+            'latar_belakang' => 'Latar Belakang',
+            'pembahasan_analisis' => 'Pembahasan / Analisis',
+            'maksud_tujuan' => 'Maksud dan Tujuan',
+            'target_sasaran' => 'Target dan Sasaran',
+            'standar_kebutuhan' => 'Standar Kebutuhan (unit)',
+            'eksisting' => 'Eksisting (unit)',
+            'user_pengguna' => 'User / Pengguna',
+            'kondisi_baik' => 'Kondisi Alat Baik (unit)',
+            'kondisi_rusak_berat' => 'Kondisi Alat Rusak Berat (unit)',
+        ];
+        $analysisPlaceholders = [
+            'latar_belakang' => 'Contoh: Peralatan yang tersedia sudah tidak memadai untuk mendukung pelayanan.',
+            'pembahasan_analisis' => 'Contoh: Kebutuhan 2 unit, sementara saat ini hanya tersedia 1 unit dalam kondisi baik.',
+            'maksud_tujuan' => 'Contoh: Menjaga kelancaran dan mutu pelayanan kepada masyarakat.',
+            'target_sasaran' => 'Contoh: Tersedianya 2 unit alat yang laik pakai pada tahun anggaran berjalan.',
+            'standar_kebutuhan' => 'Contoh: 2',
+            'eksisting' => 'Contoh: 1',
+            'user_pengguna' => 'Contoh: Ruang IGD / Poli',
+            'kondisi_baik' => 'Contoh: 1',
+            'kondisi_rusak_berat' => 'Contoh: 0',
+        ];
+        if ($analysisFields) $label = $analysisLabels[$name] ?? $label;
+        $isWide = $field['type'] === 'textarea' || ($analysisFields && in_array($name, ['latar_belakang', 'pembahasan_analisis', 'maksud_tujuan', 'target_sasaran'], true));
+        $placeholder = $analysisFields ? ($analysisPlaceholders[$name] ?? '') : match ($name) {
+            'nama_barang' => 'Masukkan nama barang atau komponen',
+            'nama_pegawai' => 'Masukkan nama pegawai',
+            'spesifikasi' => 'Tuliskan spesifikasi teknis dan keterangan kebutuhan...',
+            'harga_satuan' => 'Masukkan harga satuan',
+            'link_ekatalog' => 'https://e-katalog.lkpp.go.id/...',
+            default => '',
+        };
+    @endphp
+    <label class="rb-field {{ $isWide ? 'rb-wide' : '' }} {{ $field['type'] === 'file' ? 'rb-upload-card' : '' }} {{ $analysisFields ? 'rb-analysis-field' : '' }}">
+        <span>{{ $label }} @if (!empty($field['required']) || $analysisFields)<b>*</b>@endif</span>
+        @if ($field['type'] === 'textarea')
+            <textarea name="{{ $name }}" rows="{{ $analysisFields ? 3 : 4 }}" maxlength="2000" placeholder="{{ $placeholder }}" @required(!empty($field['required']) || $analysisFields)>{{ old($name, $record?->{$name}) }}</textarea>
+        @elseif ($name === 'ppn' && isset($ppn))
+            <select name="ppn" data-searchable><option value="0" @selected((string) old('ppn', $record?->ppn ?? 0) === '0')>Tanpa PPN</option><option value="{{ $ppn->ppn }}" @selected((string) old('ppn', $record?->ppn ?? $ppn->ppn) === (string) $ppn->ppn)>{{ $ppn->ppn }}% PPN</option></select>
+        @elseif ($field['type'] === 'checkbox')
+            <span class="rb-tax-switch"><input type="checkbox" name="{{ $name }}" value="1" @checked(old($name, $record?->{$name}))><span>Dikenakan pajak sesuai konfigurasi</span></span>
+        @else
+            <input type="{{ $field['type'] === 'file' ? 'file' : $field['type'] }}" name="{{ $name }}" value="{{ $field['type'] === 'file' ? '' : old($name, $record?->{$name}) }}" placeholder="{{ $placeholder }}" @if ($field['type'] === 'file') accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" @endif @if ($field['type'] === 'number') step="any" min="{{ $field['min'] ?? 0 }}" inputmode="decimal" @endif @if ($field['type'] !== 'file') maxlength="{{ $analysisFields ? 2000 : 255 }}" @endif @required(!empty($field['required']) || $analysisFields)>
+        @endif
+        @if ($field['type'] === 'file')
+            <small>PDF, JPG, PNG, DOC, XLS; maksimum 5 MB per berkas.@if ($record?->{$name}) Lampiran lama tetap digunakan bila file baru tidak dipilih.@endif</small>
+        @endif
+        @error($name)<small class="rm-error">{{ $message }}</small>@enderror
+    </label>
+@endforeach
