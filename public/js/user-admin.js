@@ -148,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const render = query => {
             const normalizedQuery = query.trim().toLocaleLowerCase('id');
             menu.replaceChildren();
-            const matches = [...select.options].filter(option => option.textContent.toLocaleLowerCase('id').includes(normalizedQuery));
+            const matches = [...select.options].filter(option => !option.hidden && option.textContent.toLocaleLowerCase('id').includes(normalizedQuery));
             matches.forEach(option => {
                 const item = document.createElement('button');
                 item.type = 'button';
@@ -202,6 +202,37 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
     const syncFormSelects = () => form.querySelectorAll('select').forEach(select => select._searchableSync?.());
+    const syncAvailablePaguSubcategories = () => {
+        if (form.dataset.pageType !== 'pagu_subkategori') return;
+        const yearSelect = form.querySelector('[name="tahun_anggaran_id"]');
+        const sourceSelect = form.querySelector('[name="jenis_sumber_dana"]');
+        const subcategorySelect = form.querySelector('[name="sub_kategori_rkbu_id"]');
+        if (!yearSelect || !sourceSelect || !subcategorySelect) return;
+
+        const selectedYear = yearSelect.value;
+        const selectedSource = sourceSelect.value;
+        const selectedSubcategory = subcategorySelect.value;
+        const isEditing = methodField.value.toUpperCase() === 'PUT';
+        const originalScope = form.dataset.originalPaguScope || '';
+        const selectedScope = selectedYear && selectedSource ? `${selectedYear}::${selectedSource}` : '';
+
+        [...subcategorySelect.options].forEach(option => {
+            if (!option.value) return;
+            const usedScopes = (option.dataset.usedScopes || '').split('|').filter(Boolean);
+            const alreadyHasPagu = selectedScope && usedScopes.includes(selectedScope);
+            const isCurrentRecord = isEditing && originalScope === selectedScope && option.value === selectedSubcategory;
+            option.hidden = alreadyHasPagu && !isCurrentRecord;
+        });
+
+        if (selectedSubcategory && subcategorySelect.options[subcategorySelect.selectedIndex]?.hidden) {
+            subcategorySelect.value = '';
+        }
+
+        subcategorySelect._searchableSync?.();
+    };
+    form.querySelector('[name="tahun_anggaran_id"]')?.addEventListener('change', syncAvailablePaguSubcategories);
+    form.querySelector('[name="jenis_sumber_dana"]')?.addEventListener('change', syncAvailablePaguSubcategories);
+    syncAvailablePaguSubcategories();
     form.addEventListener('reset', () => window.setTimeout(syncFormSelects, 0));
     const drawer = document.querySelector('#recordDrawer');
     const drawerBody = document.querySelector('#recordDrawerBody');
@@ -222,6 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
         methodField.value = '';
         idField.value = '';
         form.dataset.validationId = '';
+        delete form.dataset.originalPaguScope;
         form.querySelectorAll('input[name="roles[]"]').forEach(input => { input.checked = false; });
         form.querySelector('[name="parent_id"]')?.querySelectorAll('option').forEach(option => { option.disabled = false; });
         form.querySelectorAll('select').forEach(select => {
@@ -234,6 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (form.querySelector('[name="is_active"]')) form.querySelector('[name="is_active"]').value = '1';
         if (form.querySelector('[name="urutan"]')) form.querySelector('[name="urutan"]').value = '1';
         if (form.querySelector('[name="alasan"]')) form.querySelector('[name="alasan"]').required = false;
+        syncAvailablePaguSubcategories();
         syncFormSelects();
         if (password) { password.required = form.dataset.pageType === 'users'; password.value = ''; }
         if (passwordConfirmation) { passwordConfirmation.required = form.dataset.pageType === 'users'; passwordConfirmation.value = ''; }
@@ -257,6 +290,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (key === 'is_active') input.value = value ? '1' : '0';
             else input.value = value ?? '';
         });
+        if (form.dataset.pageType === 'pagu_subkategori') {
+            form.dataset.originalPaguScope = `${record.tahun_anggaran_id ?? ''}::${record.jenis_sumber_dana ?? ''}`;
+        }
         form.querySelectorAll('[data-status-toggle]').forEach(toggle => {
             const target = form.querySelector(`[name="${toggle.dataset.statusToggle}"]`);
             toggle.checked = target?.value === 'aktif';
@@ -265,6 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const roles = new Set(record.roles.map(String));
             form.querySelectorAll('input[name="roles[]"]').forEach(input => { input.checked = roles.has(input.value); });
         }
+        syncAvailablePaguSubcategories();
         syncFormSelects();
         setSavedImagePreviews(record._image_previews || {});
         if (password) { password.required = false; password.value = ''; }

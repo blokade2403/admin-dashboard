@@ -512,10 +512,11 @@
                     <div class="setting-form-grid">
                         @foreach ($page['fields'] as $field)
                             <label
-                                class="admin-field {{ $field['type'] === 'textarea' ? 'field-wide' : '' }}">{{ $field['label'] }}
+                                class="admin-field {{ $field['type'] === 'textarea' ? 'field-wide' : '' }}"><span class="admin-field-label">{{ $field['label'] }}
                                 @if ($field['required'] ?? true)
                                     <em>*</em>
                                 @endif
+                                </span>
                                 @if ($field['type'] === 'select')
                                     <select name="{{ $field['name'] }}" required>
                                         <option value="">Pilih {{ strtolower($field['label']) }}</option>
@@ -592,5 +593,5 @@
     <link rel="stylesheet" href="{{ asset('css/user-admin.css') }}?v={{ filemtime(public_path('css/user-admin.css')) }}">
 @endpush
 @push('scripts')
-    <script src="{{ asset('js/user-admin.js') }}" defer></script>
+    <script src="{{ asset('js/user-admin.js') }}?v={{ filemtime(public_path('js/user-admin.js')) }}" defer></script>
 @endpush

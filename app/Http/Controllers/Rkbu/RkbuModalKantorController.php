@@ -384,6 +384,10 @@ class RkbuModalKantorController extends Controller
             $detail = RkbuDetailModal::with('rkbu')
                 ->findOrFail($id);
 
+            $request->mergeIfMissing([
+                'sub_kategori_rkbu_id' => $detail->rkbu?->sub_kategori_rkbu_id,
+            ]);
+
             $request->validate([
                 'sub_kategori_rkbu_id' => [
                     'required',

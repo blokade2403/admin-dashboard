@@ -30,6 +30,13 @@ class PaguSubkategoriRkbuController extends Controller
         $years = TahunAnggaran::orderByDesc('nama_tahun_anggaran')->get();
         $yearId = $request->input('tahun_anggaran_id') ?: session('tahun_anggaran_id');
         if (! $years->contains('id', $yearId)) $yearId = $years->firstWhere('status', 'aktif')?->id ?? $years->first()?->id;
+        $usedSubcategoryScopes = PaguSubkategoriRkbu::query()
+            ->get(['tahun_anggaran_id', 'sub_kategori_rkbu_id', 'jenis_sumber_dana'])
+            ->groupBy('sub_kategori_rkbu_id')
+            ->map(fn ($paguRows) => $paguRows
+                ->map(fn ($pagu) => $pagu->tahun_anggaran_id . '::' . $pagu->jenis_sumber_dana)
+                ->unique()
+                ->implode('|'));
         $subPaguBySource = PaguSubkategoriRkbu::query()->where('tahun_anggaran_id', $yearId)
             ->selectRaw('jenis_sumber_dana, SUM(jumlah_pagu) as total_pagu, COUNT(*) as jumlah_input')
             ->groupBy('jenis_sumber_dana')->get()->keyBy('jenis_sumber_dana');
@@ -80,7 +87,15 @@ class PaguSubkategoriRkbuController extends Controller
                 ];
             });
         });
-        $records = $rows->filter(fn ($row) => $row->pagu !== null)->map(fn ($row) => $row->pagu)->values();
+        $summary['pagu_draft'] = (float) $rows->sum('draft');
+        $records = $rows->filter(fn ($row) => $row->pagu !== null)->map(function ($row) {
+            $record = $row->pagu;
+            $record->setAttribute('nilai_rkbu_draft', (float) $row->draft);
+            $record->setAttribute('nilai_rkbu_approved', (float) $row->validated);
+            $record->setAttribute('sisa_pagu_approved', (float) $record->jumlah_pagu - (float) $row->validated);
+
+            return $record;
+        })->values();
 
         return view('master_backend.setting_input.manage', [
             'config' => 'pagu_subkategori',
@@ -88,6 +103,7 @@ class PaguSubkategoriRkbuController extends Controller
             'years' => $years,
             'yearId' => $yearId,
             'subkategoris' => $subkategoris,
+            'usedSubcategoryScopes' => $usedSubcategoryScopes,
             'tahunAnggaranNames' => $years->pluck('nama_tahun_anggaran', 'id'),
             'summary' => $summary,
             'summaryBySource' => $summaryBySource,

@@ -3,13 +3,65 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!app) return;
     const state = { start: 0, length: 10, total: 0, filtered: 0, draw: 0, busy: false, selected: new Set(), activeId: null, activeUrls: {}, action: null, searchTimer: null };
     const rowsNode = document.querySelector('#approvalRows');
-    const params = ['#filterUnit', '#filterModule', '#filterSource', '#filterSubactivity', '#filterSubcategory', '#filterStatus'];
+    const params = ['#filterUnit', '#filterModule', '#filterSource', '#filterSubactivity', '#filterTagging', '#filterSubcategory', '#filterStatus'];
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const numberFormat = new Intl.NumberFormat('id-ID');
     const money = value => `Rp ${numberFormat.format(Math.round(Number(value) || 0))}`;
     const statusLabels = { pending: 'Menunggu', approved: 'Disetujui', rejected: 'Ditolak', revision: 'Perlu revisi' };
     const statusClass = { pending: 'pending', approved: 'approved', rejected: 'rejected', revision: 'revision' };
     const parseMarkup = value => new DOMParser().parseFromString(String(value || ''), 'text/html');
+    const filterSelects = [
+        { id: 'filterUnit', all: 'Semua unit kerja', key: 'units' },
+        { id: 'filterSource', all: 'Semua sumber dana', key: 'sources', includeMissing: true },
+        { id: 'filterSubactivity', all: 'Semua sub kegiatan', key: 'subactivities' },
+        { id: 'filterTagging', all: 'Semua status tagging', key: 'taggingStatuses' },
+        { id: 'filterSubcategory', all: 'Semua subkategori', key: 'subcategories' },
+        { id: 'filterStatus', all: 'Semua status', key: 'approvalStatuses' },
+    ];
+    const searchableSelects = new Map();
+    const enhanceSelect = select => {
+        if (searchableSelects.has(select.id)) return searchableSelects.get(select.id);
+        const wrapper = document.createElement('div'); wrapper.className = 'approval-select2';
+        const input = document.createElement('input'); input.type = 'search'; input.autocomplete = 'off'; input.placeholder = select.options[select.selectedIndex]?.text || 'Pilih...';
+        input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-expanded', 'false');
+        input.setAttribute('aria-label', select.closest('label')?.querySelector('span')?.textContent?.trim() || 'Cari pilihan');
+        const list = document.createElement('div'); list.className = 'approval-select2-options'; list.setAttribute('role', 'listbox');
+        select.parentNode.insertBefore(wrapper, select); wrapper.append(input, list, select); select.tabIndex = -1;
+        const close = () => { wrapper.classList.remove('is-open'); input.setAttribute('aria-expanded', 'false'); };
+        const sync = () => { input.value = select.options[select.selectedIndex]?.text || ''; };
+        const render = term => {
+            list.replaceChildren();
+            const search = (term || '').trim().toLocaleLowerCase();
+            [...select.options].filter(option => !option.disabled && option.text.toLocaleLowerCase().includes(search)).forEach(option => {
+                const item = document.createElement('button'); item.type = 'button'; item.className = 'approval-select2-option'; item.textContent = option.text;
+                item.setAttribute('role', 'option'); item.setAttribute('aria-selected', option.selected ? 'true' : 'false');
+                item.addEventListener('mousedown', event => event.preventDefault());
+                item.addEventListener('click', () => { select.value = option.value; sync(); render(''); close(); select.dispatchEvent(new Event('change', { bubbles: true })); input.focus(); });
+                list.append(item);
+            });
+            if (!list.children.length) { const empty = document.createElement('div'); empty.className = 'approval-select2-empty'; empty.textContent = 'Tidak ada pilihan yang cocok'; list.append(empty); }
+        };
+        const open = () => { render(''); const rect = input.getBoundingClientRect(); list.style.left = `${rect.left}px`; list.style.top = `${rect.bottom + 5}px`; list.style.width = `${rect.width}px`; wrapper.classList.add('is-open'); input.setAttribute('aria-expanded', 'true'); };
+        input.addEventListener('focus', open); input.addEventListener('click', open); input.addEventListener('input', () => { render(input.value); wrapper.classList.add('is-open'); input.setAttribute('aria-expanded', 'true'); });
+        input.addEventListener('keydown', event => { if (event.key === 'Escape') { close(); sync(); } if (event.key === 'ArrowDown') { event.preventDefault(); open(); list.querySelector('.approval-select2-option')?.focus(); } if (event.key === 'Enter' && wrapper.classList.contains('is-open')) { event.preventDefault(); list.querySelector('.approval-select2-option')?.click(); } });
+        select.addEventListener('change', () => { sync(); render(''); });
+        document.addEventListener('click', event => { if (!wrapper.contains(event.target)) { close(); sync(); } });
+        const api = { wrapper, input, list, sync, render, close };
+        searchableSelects.set(select.id, api); sync(); return api;
+    };
+    const syncFilterOptions = options => {
+        if (!options) return;
+        filterSelects.forEach(config => {
+            const select = document.getElementById(config.id);
+            const selected = select.value;
+            const entries = [...(options[config.key] || [])];
+            if (config.includeMissing && options.hasMissingSource) entries.push({ id: '__none', text: 'Belum ditentukan' });
+            select.replaceChildren(new Option(config.all, ''), ...entries.map(item => new Option(item.text, item.id)));
+            select.value = entries.some(item => String(item.id) === selected) ? selected : '';
+            const enhanced = searchableSelects.get(config.id); if (enhanced) { enhanced.sync(); enhanced.render(''); }
+        });
+    };
+    filterSelects.forEach(config => enhanceSelect(document.getElementById(config.id)));
     const setText = (node, value) => { if (node) node.textContent = value == null || value === '' ? '—' : String(value); };
     const sameOriginUrl = value => {
         if (!value) return null;
@@ -68,11 +120,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const nomor = contentDoc.querySelector('.badge-light-primary')?.textContent.replace('Nomor RKBU:', '').trim() || '?';
         const module = contentDoc.querySelector('.badge-light-info')?.textContent.trim() || 'RKBU';
         const source = [...contentDoc.querySelectorAll('.badge-light-warning')].map(n => n.textContent.trim()).join(' ? ');
+        const untagged = contentDoc.querySelector('.badge-untagged')?.textContent.trim();
         const unitLine = [...contentDoc.querySelectorAll('span')].map(n => n.textContent.trim()).find(t => t.startsWith('(Unit:')) || '';
         const requestor = contentDoc.querySelector('.fw-bolder')?.textContent.trim() || 'Pengusul';
         const validationBlock = [...contentDoc.querySelectorAll('.mb-3')].find(el => el.textContent.includes('Status Validasi'));
         const workflowSteps = validationBlock ? [...validationBlock.querySelectorAll('.badge')].map(el => el.textContent.trim()).filter(Boolean) : [];
-        const remainText = contentDoc.querySelector('.text-primary')?.textContent.trim() || '';
         const idText = contentDoc.body.textContent.match(/ID\s*:\s*([0-9a-f-]{8,})/i)?.[1] || '';
         const amountDoc = parseMarkup(row.total);
         const totalAmount = amountDoc.body.textContent.replace(/[^\d.,-]/g, '').trim();
@@ -83,7 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const numberCell = document.createElement('td'); numberCell.className = 'row-number'; numberCell.textContent = String(state.start + rowIndex + 1);
         const itemCell = document.createElement('td'); itemCell.className = 'approval-item-cell';
         const chips = document.createElement('div'); chips.className = 'approval-item-meta';
-        [nomor, module, source].filter(Boolean).forEach((value, i) => { const chip = document.createElement('span'); chip.className = `meta-chip meta-chip-${i}`; chip.textContent = value; chips.append(chip); });
+        [nomor, module, source, untagged].filter(Boolean).forEach((value, i) => { const chip = document.createElement('span'); chip.className = `meta-chip meta-chip-${i}${i === 3 ? ' meta-chip-untagged' : ''}`; chip.textContent = value; chips.append(chip); });
         const title = document.createElement('strong'); title.textContent = itemName;
         const description = document.createElement('small'); description.className = 'item-specification'; description.textContent = specification;
         const subcategory = contentDoc.querySelector('.mb-0')?.textContent.replace(/^Subkategori:\s*/i, '').trim();
@@ -101,7 +153,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const volumeCell = document.createElement('td'); volumeCell.className = 'volume-cell'; const volume = document.createElement('strong'); volume.textContent = parseMarkup(row.satuan).body.textContent.trim() || '?';
         const price = document.createElement('small'); price.textContent = parseMarkup(row.harga_barang).body.textContent.trim() || '?'; volumeCell.append(volume, price);
         const totalCell = document.createElement('td'); totalCell.className = 'align-right total-cell'; const total = document.createElement('strong'); total.textContent = totalAmount ? `Rp ${numberFormat.format(Number(totalAmount.replace(/\./g, '').replace(',', '.')) || 0)}` : '?';
-        const balance = document.createElement('span'); balance.className = 'balance-box'; balance.textContent = remainText ? `Sisa anggaran ${remainText}` : (row.status === 'pending' ? 'Menunggu validasi' : statusLabels[row.status] || ''); totalCell.append(total, balance);
+        const balance = document.createElement('span'); balance.className = 'balance-box';
+        const remainingVolume = String(row.sisa_volume || '').trim();
+        const remainingAmount = String(row.sisa_anggaran || '').trim();
+        if (remainingVolume || remainingAmount) {
+            if (remainingVolume) { const volumeLine = document.createElement('span'); volumeLine.textContent = `Sisa volume ${remainingVolume}`; balance.append(volumeLine); }
+            if (remainingAmount) { const amountLine = document.createElement('span'); amountLine.textContent = `Sisa anggaran ${remainingAmount}`; balance.append(amountLine); }
+        } else balance.textContent = row.status === 'pending' ? 'Menunggu validasi' : (statusLabels[row.status] || '');
+        totalCell.append(total, balance);
         const actions = document.createElement('td'); actions.className = 'approval-actions'; const urls = getActionUrls(row); state.rowUrls ||= new Map(); state.rowUrls.set(String(row.id), urls);
         actions.append(createIconButton('icon-eye', 'Lihat detail', 'table-action action-detail', () => openDetail(String(row.id), urls), !urls.detail));
         if (row.status === 'pending' && app.dataset.isSuperAdmin !== '1') {
@@ -119,6 +178,7 @@ document.addEventListener('DOMContentLoaded', () => {
         query.set('unit_id', document.querySelector('#filterUnit').value);
         query.set('sumber_dana_id', document.querySelector('#filterSource').value);
         query.set('sub_kegiatan_id', document.querySelector('#filterSubactivity').value);
+        query.set('tagging_status', document.querySelector('#filterTagging').value);
         query.set('sub_kategori_rkbu_id', document.querySelector('#filterSubcategory').value);
         query.set('approval_status', document.querySelector('#filterStatus').value);
         query.set('search[value]', document.querySelector('#approvalSearch').value.trim());
@@ -139,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!response.ok) throw new Error(response.status === 403 ? 'Akun ini tidak memiliki kewenangan untuk melihat antrean approval.' : 'Daftar approval belum dapat dimuat. Coba muat ulang.');
             const payload = await response.json();
             if (!Array.isArray(payload.data)) throw new Error(payload.notice || 'Format data antrean tidak dikenali.');
+            syncFilterOptions(payload.filterOptions);
             state.total = Number(payload.recordsTotal || 0); state.filtered = Number(payload.recordsFiltered || 0);
             state.rowUrls = new Map(); state.selected.clear();
             rowsNode.replaceChildren();

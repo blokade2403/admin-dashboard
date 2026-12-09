@@ -11,6 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->redirectGuestsTo('/login');
         $middleware->alias([
             'checkRole' => App\Http\Middleware\UserProfil\CheckRole::class,
             'checkFase' => App\Http\Middleware\UserProfil\CheckFase::class,

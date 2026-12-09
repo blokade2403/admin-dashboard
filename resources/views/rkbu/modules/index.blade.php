@@ -46,11 +46,16 @@
 
         <section class="rb-table-panel">
             <header class="rb-table-heading"><div><h2>{{ $config['title'] }}</h2><span>TA {{ session('tahun_anggaran', 'Aktif') }}{{ session('fase_tahun_anggaran') ? ' - ' . session('fase_tahun_anggaran') : '' }}</span></div>@if($canImport)<details class="rb-export"><summary>⇩ Ekspor &amp; Template <span>⌄</span></summary><div>@unless($isPegawai)<a href="{{ route($route . '.print') }}">Cetak daftar</a>@endunless<a href="{{ route($templateRoute) }}">Unduh Template CSV</a><button type="button" data-open-rkbu-import>Import Data</button></div></details>@endif</header>
-            <form method="get" action="{{ route($route . '.index') }}" class="rb-filter-form">
-                <label><span>Pencarian</span><input type="search" name="q" maxlength="100" value="{{ request('q') }}" placeholder="Nama item atau nomor RKBU"></label>
+            <form method="get" action="{{ route($route . '.index') }}" class="rb-filter-form {{ $config['route'] === 'persediaan' && auth()->user()->hasRole('Super Admin') ? 'has-user-filter' : '' }}">
+                @if ($config['route'] === 'persediaan')
+                    @if (request()->filled('q'))<input type="hidden" name="q" value="{{ request('q') }}">@endif
+                @else
+                    <label><span>Pencarian</span><input type="search" name="q" maxlength="100" value="{{ request('q') }}" placeholder="Cari RKBU..."></label>
+                @endif
                 <label><span>Sub Kategori RKBU</span><select name="sub_kategori_rkbu_id" data-searchable><option value="">Semua Sub Kategori</option>@foreach ($subcategories as $subcategory)<option value="{{ $subcategory->id_sub_kategori_rkbu }}" @selected($selectedSubcategory === $subcategory->id_sub_kategori_rkbu)>{{ $subcategory->kode_sub_kategori_rkbu ?? '' }} {{ $subcategory->nama_sub_kategori_rkbu }}</option>@endforeach</select></label>
                 <label><span>Sumber Dana</span><select name="sumber_dana_id" data-searchable><option value="">Semua Sumber Dana</option>@foreach ($sumberDanaOptions as $source)<option value="{{ $source->id_sumber_dana }}" @selected(($filters['sumber_dana_id'] ?? '') === $source->id_sumber_dana)>{{ $source->nama_sumber_dana }}</option>@endforeach</select></label>
                 <label><span>Status Approval</span><select name="approval_status" data-searchable><option value="">Semua Status</option>@foreach (\App\Support\Rkbu\RkbuListFilters::APPROVAL_STATUSES as $key => $label)<option value="{{ $key }}" @selected(request('approval_status') === $key)>{{ $label }}</option>@endforeach</select></label>
+                @if ($config['route'] === 'persediaan' && auth()->user()->hasRole('Super Admin'))<label><span>User Pengusul</span><select name="pengusul_id" data-searchable><option value="">Semua Pengusul</option>@foreach($pengusulOptions as $pengusul)<option value="{{ $pengusul->id }}" @selected(($filters['pengusul_id'] ?? '') === $pengusul->id)>{{ $pengusul->nama }}</option>@endforeach</select></label>@endif
                 <button type="submit" class="rb-filter-button">Tampilkan Data</button><a class="rb-reset-button" href="{{ route($route . '.index') }}">Reset</a>
             </form>
             <form method="get" action="{{ route($route . '.index') }}" class="rb-search-form">
@@ -58,8 +63,11 @@
                 <label>Tampilkan <select name="per_page" onchange="this.form.submit()">@foreach ([15, 25, 50] as $size)<option value="{{ $size }}" @selected((int) request('per_page', 15) === $size)>{{ $size }}</option>@endforeach</select> data</label>
                 <label class="rb-search-box"><span class="sr-only">Cari RKBU</span><input type="search" name="q" maxlength="100" value="{{ request('q') }}" placeholder="Cari nama item, kode rekening, spesifikasi..."><button type="submit">Cari</button></label>
             </form>
+            @if ($config['route'] === 'persediaan')
+                <div class="rb-bulk-toolbar" data-bulk-toolbar hidden><span class="rb-selected-count" data-selected-count>0 dipilih</span><form id="bulkSubmitForm" method="post" action="{{ route($route . '.bulk-submit') }}" data-rkbu-confirm data-confirm-title="Ajukan RKBU terpilih?" data-confirm-text="RKBU yang memenuhi syarat akan diteruskan ke workflow persetujuan.">@csrf<button type="submit" class="rb-bulk-submit" disabled>✓ Ajukan Terpilih</button></form><button type="button" class="rb-bulk-cancel" data-clear-selection>Batalkan pilihan</button></div>
+            @endif
             <div class="rb-table-scroll"><table class="rb-table">
-                <thead><tr><th class="rb-number">No.</th><th>Detail komponen &amp; status validasi berjenjang</th><th>Pengusul &amp; unit</th><th class="right">Jumlah volume</th><th class="right">Harga satuan</th><th class="right">Total anggaran</th><th>Status</th><th class="right">Aksi</th></tr></thead>
+                <thead><tr>@if ($config['route'] === 'persediaan')<th class="rb-check"><input class="rb-select-all" type="checkbox" aria-label="Pilih seluruh RKBU yang dapat diajukan"></th>@endif<th class="rb-number">No.</th><th>Detail komponen &amp; status validasi berjenjang</th><th>Pengusul &amp; unit</th><th class="right">Jumlah volume</th><th class="right">Harga satuan</th><th class="right">Total anggaran</th><th>Status</th><th class="right">Aksi</th></tr></thead>
                 <tbody>
                     @forelse ($records as $record)
                         @php($rkbu = $record->rkbu)
@@ -68,6 +76,10 @@
                         @php($isOwner = (string) ($rkbu->created_by ?? '') === (string) auth()->id())
                         @php($canEdit = $editableStatus && ($canManageRecords || $isOwner))
                         <tr>
+                            @if ($config['route'] === 'persediaan')
+                                @php($canBulkSubmit = $editableStatus && $isOwner)
+                                <td class="rb-check"><input class="rb-row-check" type="checkbox" value="{{ $record->id }}" data-can-submit="{{ $canBulkSubmit ? '1' : '0' }}" aria-label="Pilih {{ $itemName }}" @disabled(!$canBulkSubmit)></td>
+                            @endif
                             <td class="rb-number">{{ ($records->firstItem() ?? 1) + $loop->index }}</td>
                             <td class="rb-detail"><div class="rb-pills"><span class="rb-code">{{ $rkbu->subKategoriRkbu->kode_sub_kategori_rkbu ?? 'RKBU' }}</span><span class="rb-source">{{ $rkbu->sumberDana->nama_sumber_dana ?? 'BLUD' }}</span>@if ($record->rating)<span class="rb-priority">{{ ['Tinggi' => 'Prioritas 1', 'Sedang' => 'Prioritas 2', 'Rendah' => 'Prioritas 3'][$record->rating] ?? $record->rating }}</span>@endif</div><strong>{{ $itemName }}</strong>@if ($record->spesifikasi)<p>{{ \Illuminate\Support\Str::limit($record->spesifikasi, 120) }}</p>@endif<small>Subkategori: {{ $rkbu->subKategoriRkbu->kode_sub_kategori_rkbu ?? '' }} {{ $rkbu->subKategoriRkbu->nama_sub_kategori_rkbu ?? '—' }}</small></td>
                             <td class="rb-proposer"><b>{{ $rkbu->creator->nama ?? 'Pengusul' }}</b><small>Unit: {{ $rkbu->unit->nama_unit ?? '—' }}</small><time>{{ optional($rkbu->created_at)->format('Y-m-d H:i') }}</time></td>
@@ -88,7 +100,7 @@
                             </div></td>
                         </tr>
                     @empty
-                        <tr><td colspan="8"><div class="rm-empty">Belum ada data RKBU yang sesuai filter.</div></td></tr>
+                        <tr><td colspan="{{ $config['route'] === 'persediaan' ? 9 : 8 }}"><div class="rm-empty">Belum ada data RKBU yang sesuai filter.</div></td></tr>
                     @endforelse
                 </tbody>
             </table></div>

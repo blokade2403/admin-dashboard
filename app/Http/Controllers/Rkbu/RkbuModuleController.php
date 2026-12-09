@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class RkbuModuleController extends Controller
 {
@@ -178,7 +179,9 @@ class RkbuModuleController extends Controller
         $filters = $request->validate([
             'sub_kategori_rkbu_id' => ['nullable', 'uuid', 'exists:sub_kategori_rkbus,id_sub_kategori_rkbu'],
             'sumber_dana_id' => ['nullable', 'uuid', 'exists:sumber_danas,id_sumber_dana'],
-            'approval_status' => ['nullable', 'string', 'max:40'],
+            'approval_status' => ['nullable', Rule::in(array_keys(RkbuListFilters::APPROVAL_STATUSES))],
+            'pengusul_id' => ['nullable', 'uuid', 'exists:users,id'],
+            'q' => ['nullable', 'string', 'max:100'],
         ]);
         $subcategories = RkbuListFilters::availableSubcategories(
             $this->subcategories($module),
@@ -199,6 +202,7 @@ class RkbuModuleController extends Controller
                 fn(Builder $rkbuQuery) => $rkbuQuery->where('sub_kategori_rkbu_id', $selectedSubcategory)
             ))
             ->when($filters['sumber_dana_id'] ?? null, fn(Builder $query, $sourceId) => $query->whereHas('rkbu', fn(Builder $rkbuQuery) => $rkbuQuery->where('sumber_dana_id', $sourceId)))
+            ->when(auth()->user()->hasRole('Super Admin') && !empty($filters['pengusul_id']), fn(Builder $query) => $query->whereHas('rkbu', fn(Builder $rkbuQuery) => $rkbuQuery->where('created_by', $filters['pengusul_id'])))
             ->when($request->filled('q'), function (Builder $query) use ($request, $config) {
                 $term = trim((string) $request->input('q'));
                 $query->where(function (Builder $search) use ($term, $config) {
@@ -219,6 +223,7 @@ class RkbuModuleController extends Controller
             'title' => $config['title'],
             'routePrefix' => 'rkbu.' . $config['route'],
             'sumberDanaOptions' => SumberDana::query()->orderBy('nama_sumber_dana')->get(),
+            'pengusulOptions' => auth()->user()->hasRole('Super Admin') ? RkbuListFilters::availablePengusuls($detailRelation) : collect(),
             'canManageRecords' => $this->canManageAllRecords(),
         ]);
     }

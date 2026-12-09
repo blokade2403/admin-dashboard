@@ -70,7 +70,7 @@
                             @if (!$record)
                                 <label class="rb-field rb-wide"><span>Sub Kategori RKBU <b>*</b></span><select name="sub_kategori_rkbu_id" required data-searchable><option value="">Cari sub kategori...</option>@foreach ($subcategories as $subcategory)<option value="{{ $subcategory->id_sub_kategori_rkbu }}" @selected(old('sub_kategori_rkbu_id') === $subcategory->id_sub_kategori_rkbu)>{{ $subcategory->kode_sub_kategori_rkbu ?? '' }} - {{ $subcategory->nama_sub_kategori_rkbu }}</option>@endforeach</select>@error('sub_kategori_rkbu_id')<small class="rm-error">{{ $message }}</small>@enderror</label>
                             @else
-                                <div class="rb-field rb-wide"><span>Sub Kategori RKBU</span><input type="text" readonly value="{{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu ?? 'Kategori tersimpan' }}"></div>
+                                <div class="rb-field rb-wide"><span>Sub Kategori RKBU</span><input type="text" readonly value="{{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu ?? 'Kategori tersimpan' }}"><input type="hidden" name="sub_kategori_rkbu_id" value="{{ $record->rkbu?->sub_kategori_rkbu_id ?? '' }}"></div>
                             @endif
                             @include('rkbu.modules.fields', ['formFields' => $groups['identity']])
                         </div>

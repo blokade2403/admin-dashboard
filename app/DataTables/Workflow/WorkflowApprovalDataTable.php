@@ -23,6 +23,10 @@ class WorkflowApprovalDataTable
                 'recordsTotal' => 0,
                 'recordsFiltered' => 0,
                 'data' => [],
+                'filterOptions' => [
+                    'units' => [], 'sources' => [], 'hasMissingSource' => false,
+                    'subactivities' => [], 'subcategories' => [], 'approvalStatuses' => [], 'taggingStatuses' => [],
+                ],
                 'notice' => 'Akun Anda tidak memiliki assignment jabatan yang aktif. Hubungi administrator untuk memperbarui penugasan pejabat.',
             ]);
         }
@@ -45,12 +49,15 @@ class WorkflowApprovalDataTable
                 Rule::exists('sub_kategori_rkbus', 'id_sub_kategori_rkbu'),
             ],
             'sub_kegiatan_id' => ['nullable', 'uuid', Rule::exists('sub_kegiatans', 'id_sub_kegiatan')],
+            'tagging_status' => ['nullable', Rule::in(['tagged', 'untagged'])],
             'approval_status' => [
                 'nullable',
                 Rule::in(['pending', 'approved', 'rejected', 'revision']),
             ],
         ]);
 
+        $module = $request->query('module', 'all');
+        abort_unless(in_array($module, ['all', 'barjas', 'pegawai', 'persediaan', 'modal', 'modal-kantor', 'modal-alkes'], true), 404);
         $data = ($isSuperAdmin
             ? $this->approvalsForCurrentYear()
             : $this->approvalsForCurrentPosition($assignments))->with([
@@ -79,9 +86,7 @@ class WorkflowApprovalDataTable
             $data->where('status', $filters['approval_status']);
         }
 
-        $module = $request->query('module', 'all');
-        abort_unless(in_array($module, ['all', 'barjas', 'pegawai', 'persediaan', 'modal', 'modal-kantor', 'modal-alkes'], true), 404);
-        if ($module !== 'all' || ! empty($filters['unit_id']) || ! empty($filters['sumber_dana_id']) || ! empty($filters['sub_kategori_rkbu_id']) || ! empty($filters['sub_kegiatan_id'])) {
+        if ($module !== 'all' || ! empty($filters['unit_id']) || ! empty($filters['sumber_dana_id']) || ! empty($filters['sub_kategori_rkbu_id']) || ! empty($filters['sub_kegiatan_id']) || ! empty($filters['tagging_status'])) {
             $data->whereHas('workflowInstance.rkbu', function ($rkbuQuery) use ($module, $filters) {
                 if (! empty($filters['unit_id'])) {
                     $rkbuQuery->where('unit_id', $filters['unit_id']);
@@ -97,6 +102,11 @@ class WorkflowApprovalDataTable
                 }
                 if (! empty($filters['sub_kegiatan_id'])) {
                     $rkbuQuery->where('sub_kegiatan_id', $filters['sub_kegiatan_id']);
+                }
+                if (($filters['tagging_status'] ?? null) === 'untagged') {
+                    $rkbuQuery->whereNull('sub_kegiatan_id');
+                } elseif (($filters['tagging_status'] ?? null) === 'tagged') {
+                    $rkbuQuery->whereNotNull('sub_kegiatan_id');
                 }
 
                 if ($module !== 'all') {
@@ -141,7 +151,58 @@ class WorkflowApprovalDataTable
             'recordsTotal' => $recordsTotal,
             'recordsFiltered' => $recordsFiltered,
             'data' => $rows->values()->map(fn ($row, $index) => $this->formatApprovalRow($row, $start + $index + 1, $module, $isSuperAdmin))->all(),
+            'filterOptions' => $this->availableFilterOptions($module, $isSuperAdmin, $assignments),
         ]);
+    }
+
+    private function availableFilterOptions(string $module, bool $isSuperAdmin, ?Collection $assignments): array
+    {
+        $approvals = $isSuperAdmin
+            ? $this->approvalsForCurrentYear()
+            : $this->approvalsForCurrentPosition($assignments);
+
+        $rkbuIds = (clone $approvals)
+            ->join('workflow_instances as filter_workflow_instances', 'filter_workflow_instances.id', '=', 'approvals.workflow_instance_id')
+            ->whereNotNull('filter_workflow_instances.dokumen_id')
+            ->select('filter_workflow_instances.dokumen_id')
+            ->distinct();
+
+        $rkbuQuery = Rkbu::query()->whereIn('id', $rkbuIds);
+        if ($module !== 'all') {
+            $this->filterByModule($rkbuQuery, $module);
+        }
+        $records = $rkbuQuery->with(['unit:id,nama_unit', 'sumberDana', 'subKegiatan', 'subKategoriRkbu'])
+            ->get(['id', 'unit_id', 'sumber_dana_id', 'sub_kegiatan_id', 'sub_kategori_rkbu_id']);
+
+        $approvalStatuses = (clone $approvals)
+            ->whereHas('workflowInstance.rkbu', function (Builder $query) use ($module) {
+                if ($module !== 'all') {
+                    $this->filterByModule($query, $module);
+                }
+            })
+            ->select('status')
+            ->distinct()
+            ->pluck('status')
+            ->filter(fn ($status) => in_array($status, ['pending', 'approved', 'revision', 'rejected'], true))
+            ->values();
+
+        $taggingStatuses = [];
+        if ($records->contains(fn ($rkbu) => empty($rkbu->sub_kegiatan_id))) {
+            $taggingStatuses[] = ['id' => 'untagged', 'text' => 'Belum ditagging'];
+        }
+        if ($records->contains(fn ($rkbu) => ! empty($rkbu->sub_kegiatan_id))) {
+            $taggingStatuses[] = ['id' => 'tagged', 'text' => 'Sudah ditagging'];
+        }
+
+        return [
+            'units' => $records->pluck('unit')->filter()->unique('id')->sortBy('nama_unit')->map(fn ($item) => ['id' => $item->id, 'text' => $item->nama_unit])->values(),
+            'sources' => $records->pluck('sumberDana')->filter()->unique('id_sumber_dana')->sortBy('nama_sumber_dana')->map(fn ($item) => ['id' => $item->id_sumber_dana, 'text' => $item->nama_sumber_dana])->values(),
+            'hasMissingSource' => $records->contains(fn ($rkbu) => empty($rkbu->sumber_dana_id)),
+            'subactivities' => $records->pluck('subKegiatan')->filter()->unique('id_sub_kegiatan')->sortBy('kode_sub_kegiatan')->map(fn ($item) => ['id' => $item->id_sub_kegiatan, 'text' => trim($item->kode_sub_kegiatan . ' · ' . $item->nama_sub_kegiatan)])->values(),
+            'subcategories' => $records->pluck('subKategoriRkbu')->filter()->unique('id_sub_kategori_rkbu')->sortBy('kode_sub_kategori_rkbu')->map(fn ($item) => ['id' => $item->id_sub_kategori_rkbu, 'text' => trim($item->kode_sub_kategori_rkbu . ' · ' . $item->nama_sub_kategori_rkbu)])->values(),
+            'approvalStatuses' => $approvalStatuses->map(fn ($status) => ['id' => $status, 'text' => ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'revision' => 'Perlu revisi', 'rejected' => 'Ditolak'][$status]])->values(),
+            'taggingStatuses' => $taggingStatuses,
+        ];
     }
 
     private function formatApprovalRow($row, int $index, string $module, bool $isSuperAdmin): array
@@ -193,6 +254,7 @@ class WorkflowApprovalDataTable
             . '<span class="badge badge-light-info">' . e($this->moduleLabel($rkbu, $details)) . '</span>'
             . ($detail instanceof RkbuDetailPersediaan && $detail->rating ? '<span class="badge badge-light-success">Prioritas ' . e($detail->rating) . '</span>' : '')
             . '<span class="badge badge-light-warning">Sumber Dana: ' . e($rkbu?->sumberDana?->nama_sumber_dana ?? '-') . '</span>'
+            . (! $rkbu?->sub_kegiatan_id ? '<span class="badge badge-light-danger badge-untagged">Belum tagging sub kegiatan</span>' : '')
             . '</div><div class="mb-3"><span class="text-gray-700 fw-bold fs-7 me-2">Status Validasi:</span>'
             . ($validationStatuses !== '' ? $validationStatuses : '<span class="text-muted fs-7">Belum ada data approval.</span>')
             . '</div><div class="mb-0">Subkategori: ' . e($subcategoryLabel) . '</div>'
@@ -224,6 +286,14 @@ class WorkflowApprovalDataTable
             $priceHtml .= '<div class="text-end text-muted fs-7">PPN: ' . e($detail->ppn ?? 0) . '%</div>';
         }
         $totalHtml = '<div class="text-end text-dark fw-bold fs-6">Rp. ' . number_format((float) $details->sum('total_anggaran'), 0, ',', '.') . '</div>';
+        $remainingVolume = $detail
+            ? trim(implode(' ', array_filter([
+                $detail->sisa_vol_rkbu ?? null,
+                $detail->satuan_1 ?? null,
+                $detail->volume_2 ? '× ' . $detail->volume_2 . ' ' . ($detail->satuan_2 ?? '') : null,
+            ], fn ($part) => $part !== null && $part !== '')))
+            : '';
+        $remainingAmount = 'Rp ' . number_format((float) ($detail?->sisa_anggaran_rkbu ?? 0), 0, ',', '.');
         $actions = '<div class="d-flex justify-content-end flex-shrink-0"><button type="button" class="btn btn-icon btn-bg-light btn-active-color-info btn-sm me-1 btn-detail" data-id="' . e($row->id) . '" data-url="' . e(route('workflowapproval.show', $row->id)) . '" title="Detail">Detail</button>';
         if ($row->status === 'pending' && ! $isSuperAdmin) {
             $actions .= '<button type="button" class="btn btn-icon btn-bg-light btn-active-color-success btn-sm me-1 btn-approve" data-id="' . e($row->id) . '" data-url="' . e(route('workflowapproval.approve', $row->id)) . '" title="Approve">?</button>'
@@ -243,6 +313,8 @@ class WorkflowApprovalDataTable
             'satuan' => $volumeHtml,
             'harga_barang' => $priceHtml,
             'total' => $totalHtml,
+            'sisa_volume' => $remainingVolume,
+            'sisa_anggaran' => $remainingAmount,
             'action' => $actions,
         ];
     }

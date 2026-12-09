@@ -120,6 +120,20 @@
         @endif
 
         <section class="user-metrics" aria-label="Ringkasan data">
+            @if ($config === 'pagu_subkategori')
+                <article class="user-metric-card"><span class="user-metric-icon blue"><svg><use href="#icon-landmark" /></svg></span>
+                    <div><small>PAGU ANGGARAN</small><strong>Rp {{ number_format((float) ($summary['pagu_anggaran'] ?? 0), 0, ',', '.') }}</strong><span>Total pagu sumber dana tahun ini</span></div>
+                </article>
+                <article class="user-metric-card"><span class="user-metric-icon violet"><svg><use href="#icon-package" /></svg></span>
+                    <div><small>PAGU SUDAH DIINPUT</small><strong>Rp {{ number_format((float) ($summary['pagu_subkategori'] ?? 0), 0, ',', '.') }}</strong><span>Total alokasi pagu subkategori</span></div>
+                </article>
+                <article class="user-metric-card"><span class="user-metric-icon green"><svg><use href="#icon-check" /></svg></span>
+                    <div><small>SISA PAGU</small><strong>Rp {{ number_format(max(0, (float) ($summary['selisih'] ?? 0)), 0, ',', '.') }}</strong><span>Pagu anggaran dikurangi pagu diinput</span></div>
+                </article>
+                <article class="user-metric-card"><span class="user-metric-icon amber"><svg><use href="#icon-clock" /></svg></span>
+                    <div><small>TOTAL NILAI RKBU DRAFT</small><strong>Rp {{ number_format((float) ($summary['pagu_draft'] ?? 0), 0, ',', '.') }}</strong><span>Nilai RKBU berstatus draft</span></div>
+                </article>
+            @else
             <article class="user-metric-card"><span class="user-metric-icon blue"><svg>
                         <use href="#{{ $page['icon'] }}" />
                     </svg></span>
@@ -146,6 +160,7 @@
                 <div><small>PEMBARUAN</small><strong>{{ now()->format('d M') }}</strong><span>Daftar master saat ini</span>
                 </div>
             </article>
+            @endif
         </section>
 
         <section class="user-table-panel">
@@ -203,6 +218,8 @@
                                 <th>SUB KATEGORI</th>
                                 <th>SUMBER DANA</th>
                                 <th class="text-right">PAGU</th>
+                                <th class="text-right">NILAI RKBU DRAFT</th>
+                                <th class="text-right">SELISIH SETELAH APPROVED</th>
                             @elseif($config === 'komponens')
                                 <th>KODE</th>
                                 <th>NAMA KOMPONEN</th>
@@ -279,10 +296,13 @@
                                         'jenis_sumber_dana' => $record->jenis_sumber_dana,
                                         'jumlah_pagu' => $record->jumlah_pagu,
                                         'detail' => [
-                                            'Tahun Anggaran' => $record->tahun_anggaran_id,
+                                            'Tahun Anggaran' => $tahunAnggaranNames[$record->tahun_anggaran_id] ?? $record->tahun_anggaran_id,
                                             'Sub Kategori' => $record->subKategoriRkbu->nama_sub_kategori_rkbu ?? '—',
                                             'Sumber Dana' => $record->jenis_sumber_dana,
-                                            'Pagu' => 'Rp ' . number_format((float) $record->jumlah_pagu, 0, ',', '.'),
+                                            'Pagu Subkategori' => 'Rp ' . number_format((float) $record->jumlah_pagu, 0, ',', '.'),
+                                            'Nilai RKBU Draft' => 'Rp ' . number_format((float) $record->nilai_rkbu_draft, 0, ',', '.'),
+                                            'RKBU Approved' => 'Rp ' . number_format((float) $record->nilai_rkbu_approved, 0, ',', '.'),
+                                            'Selisih Pagu Setelah Approved' => 'Rp ' . number_format((float) $record->sisa_pagu_approved, 0, ',', '.'),
                                         ],
                                     ],
                                     'komponens' => [
@@ -372,6 +392,8 @@
                                     <td><span class="role-scope-chip">{{ $record->jenis_sumber_dana }}</span></td>
                                     <td class="text-right"><strong>Rp
                                             {{ number_format((float) $record->jumlah_pagu, 0, ',', '.') }}</strong></td>
+                                    <td class="text-right">Rp {{ number_format((float) $record->nilai_rkbu_draft, 0, ',', '.') }}</td>
+                                    <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format((float) $record->sisa_pagu_approved, 0, ',', '.') }}</strong><small class="table-subtext">Pagu subkategori dikurangi approved Rp {{ number_format((float) $record->nilai_rkbu_approved, 0, ',', '.') }}</small></td>
                                 @elseif($config === 'komponens')
                                     <td><strong>{{ $record->kode_komponen }}</strong><small
                                             class="table-subtext">{{ $record->kode_barang }}</small></td>
@@ -605,25 +627,25 @@
                                     <small>{{ $message }}</small>
                                 @enderror
                             </label>
-                            <label class="admin-field">Sub Kategori RKBU <em>*</em><select name="sub_kategori_rkbu_id"
-                                    required>
-                                    <option value="">Pilih sub kategori</option>
-                                    @foreach ($subkategoris as $sub)
-                                        <option value="{{ $sub->id_sub_kategori_rkbu }}" @selected(old('sub_kategori_rkbu_id') === $sub->id_sub_kategori_rkbu)>
-                                            {{ $sub->kode_sub_kategori_rkbu }} · {{ $sub->nama_sub_kategori_rkbu }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('sub_kategori_rkbu_id')
-                                    <small>{{ $message }}</small>
-                                @enderror
-                            </label>
                             <label class="admin-field">Sumber Dana <em>*</em><select name="jenis_sumber_dana" required>
                                     <option value="">Pilih sumber dana</option>
                                     <option value="BLUD" @selected(old('jenis_sumber_dana', request('jenis_sumber_dana')) === 'BLUD')>BLUD</option>
                                     <option value="Non BLUD" @selected(old('jenis_sumber_dana', request('jenis_sumber_dana')) === 'Non BLUD')>Non BLUD</option>
                                 </select>
                                 @error('jenis_sumber_dana')
+                                    <small>{{ $message }}</small>
+                                @enderror
+                            </label>
+                            <label class="admin-field">Sub Kategori RKBU <em>*</em><select name="sub_kategori_rkbu_id"
+                                    required>
+                                    <option value="">Pilih sub kategori</option>
+                                    @foreach ($subkategoris as $sub)
+                                        <option value="{{ $sub->id_sub_kategori_rkbu }}" data-used-scopes="{{ $usedSubcategoryScopes->get($sub->id_sub_kategori_rkbu, '') }}" @selected(old('sub_kategori_rkbu_id') === $sub->id_sub_kategori_rkbu)>
+                                            {{ $sub->kode_sub_kategori_rkbu }} · {{ $sub->nama_sub_kategori_rkbu }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('sub_kategori_rkbu_id')
                                     <small>{{ $message }}</small>
                                 @enderror
                             </label>
@@ -771,5 +793,5 @@
     <link rel="stylesheet" href="{{ asset('css/user-admin.css') }}?v={{ filemtime(public_path('css/user-admin.css')) }}">
 @endpush
 @push('scripts')
-    <script src="{{ asset('js/user-admin.js') }}" defer></script>
+    <script src="{{ asset('js/user-admin.js') }}?v={{ filemtime(public_path('js/user-admin.js')) }}" defer></script>
 @endpush
