@@ -768,7 +768,7 @@
     </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/user-admin.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/user-admin.css') }}?v={{ filemtime(public_path('css/user-admin.css')) }}">
 @endpush
 @push('scripts')
     <script src="{{ asset('js/user-admin.js') }}" defer></script>

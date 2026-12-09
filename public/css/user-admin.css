@@ -229,6 +229,10 @@ body.user-drawer-open{overflow:hidden}
 .user-admin-page .admin-field>input,.user-admin-page .admin-field>select{display:block;margin-top:8px}
 .user-admin-page .admin-field>.admin-field-label{display:block;margin:0;color:inherit;font-size:inherit;font-weight:inherit;line-height:1.4}
 .user-admin-page .admin-field>.admin-field-label em{display:inline!important;position:static!important;margin-left:3px;color:#e11d48;font-style:normal;vertical-align:baseline}
+.user-admin-page .admin-field>em{display:inline!important;position:static!important;margin-left:3px;color:#e11d48;font-style:normal;vertical-align:baseline}
+.setting-input-admin-page .admin-field,.setting-rkbu-admin-page .field{display:block}
+.setting-input-admin-page .admin-field>input,.setting-input-admin-page .admin-field>select,.setting-input-admin-page .admin-field>textarea,.setting-rkbu-admin-page .field>input,.setting-rkbu-admin-page .field>select,.setting-rkbu-admin-page .field>textarea{display:block;margin-top:8px}
+.setting-input-admin-page .admin-field>em,.setting-rkbu-admin-page .field>em{display:inline!important;position:static!important;margin-left:3px;color:#e11d48;font-style:normal;vertical-align:baseline}
 .user-bulk-toolbar{min-height:64px;display:flex;align-items:center;gap:9px;padding:12px 20px;border-bottom:1px solid #e7edf5;background:#fff}
 .user-bulk-toolbar[hidden]{display:none!important}
 .bulk-count{flex:none;padding:8px 13px;border-radius:10px;background:#2563eb;color:#fff;font-size:12px}
