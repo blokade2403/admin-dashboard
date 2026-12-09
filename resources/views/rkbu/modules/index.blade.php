@@ -10,6 +10,14 @@
     @php
         $route = 'rkbu.' . $config['route'];
         $isPegawai = $config['model'] === \App\Models\Rkbu\RkbuDetailPegawai::class;
+        $importModules = ['persediaan', 'modal_kantor', 'modal_alkes', 'pegawai'];
+        $importUser = auth()->user();
+        $canImport = in_array($config['route'], $importModules, true) && $importUser && (
+            $importUser->roles->contains(fn ($role) => in_array(strtolower(trim($role->nama_role)), ['administrator', 'super admin'], true))
+            || ($importUser->status_edit === 'aktif' && $importUser->roles->contains('nama_role', 'Operator'))
+        );
+        $templateRoute = $route . '.template';
+        $importRoute = $route . '.import';
         $approvedCount = $records->getCollection()->filter(fn ($item) => ($item->rkbu?->status ?? '') === 'approved')->count();
         $waitingCount = $records->getCollection()->filter(fn ($item) => !in_array($item->rkbu?->status ?? 'draft', ['approved', 'draft', 'rejected'], true))->count();
         $pageStart = max(1, $records->currentPage() - 2);
@@ -27,7 +35,7 @@
         </header>
         @if (session('success'))<div class="rm-alert success" role="status">{{ session('success') }}</div>@endif
         @if (session('error'))<div class="rm-alert error" role="alert">{{ session('error') }}</div>@endif
-        @if ($errors->any())<div class="rm-alert error" role="alert">Data belum valid. Periksa kembali isian Anda.</div>@endif
+        @if ($errors->any())<div class="rm-alert error" role="alert" @if($errors->has('file')) data-import-error @endif>{{ $errors->has('file') ? $errors->first('file') : 'Data belum valid. Periksa kembali isian Anda.' }}</div>@endif
 
         <section class="rb-kpis" aria-label="Ringkasan RKBU">
             <article><div><small>Total item usulan</small><b class="rb-kpi-icon">▱</b></div><strong>{{ number_format((int) $records->total(), 0, ',', '.') }} Item</strong><footer><span>Modul:</span><b>{{ $config['title'] }}</b></footer></article>
@@ -37,7 +45,7 @@
         </section>
 
         <section class="rb-table-panel">
-            <header class="rb-table-heading"><div><h2>{{ $config['title'] }}</h2><span>TA {{ session('tahun_anggaran', 'Aktif') }}{{ session('fase_tahun_anggaran') ? ' - ' . session('fase_tahun_anggaran') : '' }}</span></div></header>
+            <header class="rb-table-heading"><div><h2>{{ $config['title'] }}</h2><span>TA {{ session('tahun_anggaran', 'Aktif') }}{{ session('fase_tahun_anggaran') ? ' - ' . session('fase_tahun_anggaran') : '' }}</span></div>@if($canImport)<details class="rb-export"><summary>⇩ Ekspor &amp; Template <span>⌄</span></summary><div>@unless($isPegawai)<a href="{{ route($route . '.print') }}">Cetak daftar</a>@endunless<a href="{{ route($templateRoute) }}">Unduh Template CSV</a><button type="button" data-open-rkbu-import>Import Data</button></div></details>@endif</header>
             <form method="get" action="{{ route($route . '.index') }}" class="rb-filter-form">
                 <label><span>Pencarian</span><input type="search" name="q" maxlength="100" value="{{ request('q') }}" placeholder="Nama item atau nomor RKBU"></label>
                 <label><span>Sub Kategori RKBU</span><select name="sub_kategori_rkbu_id" data-searchable><option value="">Semua Sub Kategori</option>@foreach ($subcategories as $subcategory)<option value="{{ $subcategory->id_sub_kategori_rkbu }}" @selected($selectedSubcategory === $subcategory->id_sub_kategori_rkbu)>{{ $subcategory->kode_sub_kategori_rkbu ?? '' }} {{ $subcategory->nama_sub_kategori_rkbu }}</option>@endforeach</select></label>
@@ -89,7 +97,8 @@
             </footer>
         </section>
     </main>
+    @if($canImport)<dialog class="rb-import-dialog" id="rkbuImportDialog" aria-labelledby="rkbuImportTitle"><form method="post" action="{{ route($importRoute) }}" enctype="multipart/form-data" data-rkbu-confirm data-confirm-title="Mulai impor RKBU?" data-confirm-text="File akan divalidasi sebelum data disimpan sebagai draft.">@csrf<header><div><small>IMPOR DATA {{ strtoupper($config['title']) }}</small><h2 id="rkbuImportTitle">Import dari Template</h2></div><button type="button" data-close-rkbu-import aria-label="Tutup">×</button></header><p>Gunakan template CSV {{ $config['title'] }}. Kolom header harus tetap sama. Sistem memeriksa seluruh baris sebelum menyimpan data sebagai draft.</p><a class="rb-template-download" href="{{ route($templateRoute) }}">⇩ Unduh Template {{ $config['title'] }} (CSV)</a><label class="rb-import-file"><span>Pilih file CSV atau Excel <b>*</b></span><input type="file" name="file" accept=".csv,.txt,.xlsx,.xls" required><small>Maksimum 10 MB. Format yang diterima: CSV, TXT, XLSX, XLS.</small><strong data-import-filename>Belum ada file dipilih</strong></label><footer><button type="button" class="rb-import-cancel" data-close-rkbu-import>Batal</button><button type="submit" class="rb-import-submit">Import Data</button></footer></form></dialog>@endif
     <aside class="rm-drawer" id="rkbuDrawer" aria-hidden="true"><header><strong>Detail RKBU</strong><button type="button" data-rm-close aria-label="Tutup">×</button></header><iframe title="Detail RKBU" src="about:blank"></iframe></aside>
     <div class="rm-shade" data-rm-close></div>
 @endsection
-@push('scripts')<script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush
+@push('scripts')@if(in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true))<script src="{{ asset('js/rkbu-form.js') }}" defer></script>@endif<script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush

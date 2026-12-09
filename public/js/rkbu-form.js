@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const form = document.getElementById('rkbuBarjasForm');
+    const form = document.querySelector('#rkbuBarjasForm, #rkbuModalAlkesForm, #rkbuPersediaanForm');
     if (!form) return;
     const $ = (selector) => form.querySelector(selector);
     const volume = $('.calc-volume');
@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const total = subtotal + tax;
         const unitLabel = $('[name="satuan_1"]')?.value || 'Unit';
         const multiplierLabel = $('[name="satuan_2"]')?.value || 'Tahun';
-        const name = $('#barjas-name')?.value.trim() || '';
+        const name = $('#barjas-name')?.value.trim() || $('[name="nama_barang"]')?.value.trim() || '';
         const placement = $('[name="penempatan"]')?.value.trim() || '';
         const rawPriority = form.querySelector('[name="rating"]:checked')?.value || '';
         const priority = ({ Tinggi: 'Prioritas 1', Sedang: 'Prioritas 2', Rendah: 'Prioritas 3' })[rawPriority] || rawPriority || 'Prioritas —';
@@ -53,7 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
     form.addEventListener('change', update);
     update();
 
-    const dialog = document.getElementById('barjasCatalog');
+    const dialog = document.getElementById('barjasCatalog') || document.getElementById('alkesCatalog') || document.getElementById('persediaanCatalog');
     document.querySelector('[data-open-catalog]')?.addEventListener('click', () => dialog?.showModal());
     document.getElementById('catalogSearch')?.addEventListener('input', (event) => {
         const term = event.target.value.trim().toLocaleLowerCase();
@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
     dialog?.querySelectorAll('.rb-catalog-item').forEach((item) => item.addEventListener('click', () => {
-        const name = document.getElementById('barjas-name'); if (name) name.value = item.dataset.componentName || '';
+        const name = form.querySelector('[name="nama_barang"]'); if (name) name.value = item.dataset.componentName || '';
         const unit = form.querySelector('[name="satuan_1"]');
         if (unit && item.dataset.componentUnit) {
             const existing = Array.from(unit.options).find((option) => option.value === item.dataset.componentUnit);

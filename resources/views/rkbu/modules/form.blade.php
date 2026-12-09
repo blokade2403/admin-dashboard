@@ -10,6 +10,9 @@
     @php
         $route = 'rkbu.' . $config['route'];
         $isModalModule = in_array($config['route'], ['modal_kantor', 'modal_alkes'], true);
+        $isModalAlkes = $config['route'] === 'modal_alkes';
+        $hasComponentPicker = in_array($config['route'], ['modal_alkes', 'persediaan'], true);
+        $formId = $isModalAlkes ? 'rkbuModalAlkesForm' : ($config['route'] === 'persediaan' ? 'rkbuPersediaanForm' : 'rkbuModuleForm');
         $analysisNames = ['latar_belakang', 'pembahasan_analisis', 'maksud_tujuan', 'target_sasaran', 'standar_kebutuhan', 'eksisting', 'kondisi_baik', 'kondisi_rusak_berat', 'user_pengguna'];
         $identityNames = ['nama_barang', 'nama_pegawai', 'nip', 'tempat_lahir', 'tanggal_lahir', 'pendidikan', 'status_kawin', 'jabatan', 'nomor_kontrak', 'tmt_pegawai', 'bulan_tmt', 'tahun_tmt'];
         $detailNames = ['spesifikasi', 'rating', 'link_ekatalog', 'penempatan', 'keterangan_status', 'stok', 'rata_rata_pemakaian', 'kebutuhan_per_bulan', 'buffer', 'pengadaan_sebelumnya', 'proyeksi_sisa_stok', 'kebutuhan_plus_buffer', 'kebutuhan_tahun_x1'];
@@ -22,6 +25,12 @@
             elseif (in_array($name, $identityNames, true)) $groups['identity'][] = $field;
             else $groups['details'][] = $field;
         }
+        $groups['identity'] = array_values(array_filter($groups['identity'], fn ($field) => ! $hasComponentPicker || $field['name'] !== 'nama_barang'));
+        $priorityField = collect($groups['details'])->firstWhere('name', 'rating');
+        $groups['details'] = array_values(array_filter($groups['details'], fn ($field) => $field['name'] !== 'rating'));
+        $taxField = collect($groups['calculation'])->firstWhere('name', 'ppn');
+        $groups['calculation'] = array_values(array_filter($groups['calculation'], fn ($field) => $field['name'] !== 'ppn'));
+        $hasVolumeFields = collect($config['fields'])->contains(fn ($field) => in_array($field['name'], ['volume_1', 'volume_2'], true));
         $analysisTextNames = ['latar_belakang', 'pembahasan_analisis', 'maksud_tujuan', 'target_sasaran'];
         $analysisNarratives = array_values(array_filter($groups['analysis'], fn ($field) => in_array($field['name'], $analysisTextNames, true)));
         $analysisMetrics = array_values(array_filter($groups['analysis'], fn ($field) => !in_array($field['name'], $analysisTextNames, true)));
@@ -39,13 +48,20 @@
 
         <div class="rb-form-layout">
             <div class="rb-form-main">
-                <form id="rkbuModuleForm" class="rb-form-card rb-module-form-card" method="post" action="{{ $action }}" enctype="multipart/form-data" data-rkbu-form data-rkbu-confirm data-confirm-title="Simpan data RKBU?" data-confirm-text="Pastikan semua rincian kebutuhan sudah benar sebelum disimpan.">
+                <form id="{{ $formId }}" class="rb-form-card rb-module-form-card" method="post" action="{{ $action }}" enctype="multipart/form-data" data-rkbu-form data-rkbu-confirm data-confirm-title="Simpan data RKBU?" data-confirm-text="Pastikan semua rincian kebutuhan sudah benar sebelum disimpan.">
                     @csrf
                     @if ($method !== 'POST')@method($method)@endif
 
                     <section class="rb-form-section">
                         <header class="rb-section-heading"><span>1</span><div><h2>Identitas Komponen &amp; Klasifikasi</h2><p>Tentukan kelompok kebutuhan dan data identitas komponen.</p></div><b class="rb-catalog-badge">Identitas</b></header>
                         <div class="rb-form-grid">
+                            @if ($hasComponentPicker)
+                                <div class="rb-item-pick rb-wide">
+                                    <label class="rb-field rb-wide"><span>Nama Barang / Komponen <b>*</b></span><input id="barjas-name" name="nama_barang" type="text" list="rkbuComponentList" maxlength="255" required autocomplete="off" value="{{ old('nama_barang', $record?->nama_barang) }}" placeholder="Pilih komponen dari katalog atau ketik nama komponen manual...">@error('nama_barang')<small class="rm-error">{{ $message }}</small>@enderror</label>
+                                    <button type="button" class="rb-pick-button" data-open-catalog>⌕ Pilih Komponen</button>
+                                    <datalist id="rkbuComponentList">@foreach ($komponens as $component)<option value="{{ $component->nama_barang }}">{{ $component->kode_barang }} · {{ $component->satuan }}</option>@endforeach</datalist>
+                                </div>
+                            @endif
                             @if (!$record)
                                 <label class="rb-field rb-wide"><span>Sub Kategori RKBU <b>*</b></span><select name="sub_kategori_rkbu_id" required data-searchable><option value="">Cari sub kategori...</option>@foreach ($subcategories as $subcategory)<option value="{{ $subcategory->id_sub_kategori_rkbu }}" @selected(old('sub_kategori_rkbu_id') === $subcategory->id_sub_kategori_rkbu)>{{ $subcategory->kode_sub_kategori_rkbu ?? '' }} - {{ $subcategory->nama_sub_kategori_rkbu }}</option>@endforeach</select>@error('sub_kategori_rkbu_id')<small class="rm-error">{{ $message }}</small>@enderror</label>
                             @else
@@ -57,12 +73,24 @@
 
                     <section class="rb-form-section">
                         <header class="rb-section-heading"><span>2</span><div><h2>Kalkulasi Volume &amp; Harga Satuan</h2><p>Masukkan volume, koefisien, harga dan informasi pajak sesuai kebutuhan.</p></div><b class="rb-catalog-badge">Perhitungan</b></header>
-                        @if ($groups['calculation'])<div class="rb-form-grid">@include('rkbu.modules.fields', ['formFields' => $groups['calculation']])</div>@else<div class="rb-section-note">Bagian ini tidak memiliki kalkulasi tambahan untuk jenis usulan ini.</div>@endif
+                        @if ($groups['calculation'] || $taxField)
+                            @if ($hasVolumeFields)
+                                <label class="rb-field rb-wide"><span>Jumlah Volume (Otomatis)</span><input class="calc-quantity" type="text" value="1" readonly></label>
+                            @endif
+                            @if ($groups['calculation'])<div class="rb-form-grid">@include('rkbu.modules.fields', ['formFields' => $groups['calculation']])</div>@endif
+                            @if ($isModalAlkes)<label class="rb-field"><span>Total Anggaran</span><input class="calc-total-field" type="text" value="Rp 0" readonly></label>@endif
+                            @if ($taxField && isset($ppn))
+                                <div class="rb-tax-switch"><span class="rb-tax-icon">％</span><div><b>Pajak Pertambahan Nilai (PPN {{ $ppn->ppn }}%)</b><small class="rb-tax-description">Nonaktif — total anggaran belum termasuk PPN.</small></div><label class="rb-switch"><input id="use-tax" type="checkbox" name="is_ppn" value="1" @checked((bool) old('is_ppn', (float) ($record?->ppn ?? 0) > 0))><span></span><i class="sr-only">Berlaku PPN</i></label><select class="rb-tax-rate" name="ppn" aria-label="Persentase PPN"><option value="0" @selected((float) old('ppn', $record?->ppn ?? 0) === 0.0)>0%</option><option value="{{ $ppn->ppn }}" @selected((float) old('ppn', $record?->ppn ?? 0) === (float) $ppn->ppn)>{{ $ppn->ppn }}%</option></select></div>
+                            @endif
+                        @else<div class="rb-section-note">Bagian ini tidak memiliki kalkulasi tambahan untuk jenis usulan ini.</div>@endif
                     </section>
 
                     <section class="rb-form-section">
                         <header class="rb-section-heading"><span>3</span><div><h2>Skala Prioritas &amp; Rincian Kebutuhan</h2><p>Jelaskan spesifikasi, lokasi penggunaan, dan rincian pendukung usulan.</p></div><b class="rb-catalog-badge">Rincian</b></header>
-                        @if ($groups['details'])<div class="rb-form-grid">@include('rkbu.modules.fields', ['formFields' => $groups['details']])</div>@else<div class="rb-section-note">Rincian tambahan dikelola pada bagian identitas dan perhitungan.</div>@endif
+                        @if ($priorityField)
+                            <fieldset class="rb-priority-field"><legend>Skala Prioritas Usulan</legend><div class="rb-priority-grid">@foreach ([['Prioritas 1','Wajib','Usulan mendesak untuk pelayanan medis atau operasional langsung.','Tinggi'],['Prioritas 2','Menengah','Usulan penunjang kelancaran unit kerja.','Sedang'],['Prioritas 3','Cadangan','Dapat disesuaikan dengan ketersediaan pagu.','Rendah']] as $i => $priority)<label class="rb-priority-option p{{ $i + 1 }}"><input type="radio" name="rating" value="{{ $priority[3] }}" @checked(in_array(old('rating', $record?->rating), [$priority[0], $priority[3]], true))><span><b>{{ $priority[0] }}</b><small>{{ $priority[1] }}</small></span><em>{{ $priority[2] }}</em></label>@endforeach</div></fieldset>
+                        @endif
+                        @if ($groups['details'])<div class="rb-form-grid">@include('rkbu.modules.fields', ['formFields' => $groups['details']])</div>@elseif (!$priorityField)<div class="rb-section-note">Rincian tambahan dikelola pada bagian identitas dan perhitungan.</div>@endif
                     </section>
 
                     <section class="rb-form-section">
@@ -83,17 +111,19 @@
                 </form>
             </div>
             <aside class="rb-summary">
-                <header><div><small>RINGKASAN REAL-TIME</small><span>{{ $record ? 'Draft' : 'Usulan baru' }}</span></div><strong>{{ $record?->nama_barang ?? $record?->nama_pegawai ?? 'Belum ada nama kebutuhan' }}</strong><p>{{ $record?->rkbu?->unit?->nama_unit ?? 'Periksa kembali unit dan data usulan' }}</p></header>
+                <header><div><small>RINGKASAN REAL-TIME</small><span>{{ $record ? 'Draft' : 'Usulan baru' }}</span></div><strong @if($isModalAlkes) id="summary-name" @endif>{{ $record?->nama_barang ?? $record?->nama_pegawai ?? 'Belum ada nama kebutuhan' }}</strong><p>{{ $record?->rkbu?->unit?->nama_unit ?? 'Periksa kembali unit dan data usulan' }}</p></header>
                 <div class="rb-summary-content">
                     <div class="rb-summary-line"><span>Nomor RKBU</span><b>{{ $record?->rkbu?->nomor_rkbu ?? 'Dibuat setelah disimpan' }}</b></div>
                     <div class="rb-summary-line"><span>Status</span><b>{{ $record?->rkbu?->status ? ucfirst($record->rkbu->status) : 'Draft' }}</b></div>
-                    <div class="rb-summary-total"><small>ESTIMASI TOTAL ANGGARAN</small><strong>Rp {{ number_format($totalEstimate, 0, ',', '.') }}</strong><span>Nilai akhir mengikuti kalkulasi dan konfigurasi pajak sistem.</span></div>
+                    @if ($isModalAlkes)<div class="rb-summary-line"><span>Prioritas</span><b id="summary-priority">{{ $record?->rating ?? 'Prioritas —' }}</b></div><div class="rb-summary-line"><span>Total Kuantitas</span><b id="summary-quantity">{{ $record?->jumlah_volume ?? 1 }}</b></div><div class="rb-summary-line"><span>Harga Satuan</span><b id="summary-price">Rp {{ number_format((float) ($record?->harga_satuan ?? 0), 0, ',', '.') }}</b></div>@endif
+                    <div class="rb-summary-total"><small>ESTIMASI TOTAL ANGGARAN</small><strong @if($isModalAlkes) id="summary-total" @endif>Rp {{ number_format($totalEstimate, 0, ',', '.') }}</strong><span>Nilai akhir mengikuti kalkulasi dan konfigurasi pajak sistem.</span></div>
                     <div class="rb-completeness"><b>STATUS KELENGKAPAN FORM</b><p><span>Isian wajib</span><strong>{{ collect($config['fields'])->where('required', true)->count() + ($record ? 0 : 1) }} kolom</strong></p><p><span>Dokumen pendukung</span><strong>{{ count($groups['documents']) }} jenis</strong></p>@if($isModalModule)<p><span>Analisis kebutuhan</span><strong>Wajib diisi</strong></p>@endif</div>
-                    <button class="rb-save-button" type="submit" form="rkbuModuleForm">{{ $record ? 'Simpan Perubahan' : 'Simpan Draft RKBU' }}</button>
+                    <button class="rb-save-button" type="submit" form="{{ $formId }}">{{ $record ? 'Simpan Perubahan' : 'Simpan Draft RKBU' }}</button>
                     <a class="rb-cancel-button" href="{{ route($route . '.index') }}">Batal &amp; kembali ke daftar</a>
                 </div>
             </aside>
         </div>
+        @if ($hasComponentPicker)<dialog class="rb-catalog-dialog" id="{{ $config['route'] === 'persediaan' ? 'persediaanCatalog' : 'alkesCatalog' }}"><form method="dialog"><header><b>Pilih Komponen</b><button aria-label="Tutup">×</button></header><input type="search" id="catalogSearch" placeholder="Cari nama atau kode komponen"><div class="rb-catalog-list">@foreach ($komponens as $component)<button type="button" class="rb-catalog-item" data-component-name="{{ $component->nama_barang }}" data-component-unit="{{ $component->satuan }}" data-component-price="{{ $component->harga_barang }}"><b>{{ $component->nama_barang }}</b><small>{{ $component->kode_barang }} · {{ $component->satuan }} · Rp {{ number_format((float) $component->harga_barang, 0, ',', '.') }}</small></button>@endforeach</div></form></dialog>@endif
     </main>
 @endsection
-@push('scripts')<script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush
+@push('scripts')@if($hasComponentPicker)<script src="{{ asset('js/rkbu-form.js') }}" defer></script>@endif<script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush

@@ -657,7 +657,9 @@ class RkbuModuleController extends Controller
             $values['total_anggaran'] = $totalGajiPokok + $totalRemunerasi;
         } else {
             $values['ppn'] = in_array('ppn', $fieldNames, true)
-                ? (float) Ppn::query()->where('status', 'aktif')->firstOrFail()->ppn
+                ? ($request->boolean('is_ppn')
+                    ? (float) ($request->input('ppn') ?? Ppn::query()->where('status', 'aktif')->firstOrFail()->ppn)
+                    : 0)
                 : 0;
             $values['harga_satuan'] = (float) ($request->input('harga_satuan') ?? 0);
             $subtotal = $quantity * $values['harga_satuan'];

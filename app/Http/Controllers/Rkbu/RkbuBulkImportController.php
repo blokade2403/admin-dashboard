@@ -23,8 +23,8 @@ class RkbuBulkImportController extends Controller
 {
     private const FIELDS = [
         'barjas' => ['kode_sub_kategori_rkbu','nama_barang','spesifikasi','volume_1','satuan_1','volume_2','satuan_2','harga_satuan','ppn','rating','link_ekatalog','penempatan'],
-        'modal_kantor' => ['kode_sub_kategori_rkbu','nama_barang','spesifikasi','volume_1','satuan_1','volume_2','satuan_2','harga_satuan','ppn','rating','link_ekatalog','penempatan','standar_kebutuhan','eksisting','kondisi_baik','kondisi_rusak_berat'],
-        'modal_alkes' => ['kode_sub_kategori_rkbu','nama_barang','spesifikasi','volume_1','satuan_1','volume_2','satuan_2','harga_satuan','ppn','rating','link_ekatalog','penempatan','standar_kebutuhan','eksisting','kondisi_baik','kondisi_rusak_berat'],
+        'modal_kantor' => ['kode_sub_kategori_rkbu','nama_barang','spesifikasi','volume_1','satuan_1','volume_2','satuan_2','harga_satuan','ppn','rating','link_ekatalog','penempatan','standar_kebutuhan','eksisting','kondisi_baik','kondisi_rusak_berat','latar_belakang','pembahasan_analisis','maksud_tujuan','target_sasaran','user_pengguna'],
+        'modal_alkes' => ['kode_sub_kategori_rkbu','nama_barang','spesifikasi','volume_1','satuan_1','volume_2','satuan_2','harga_satuan','ppn','rating','link_ekatalog','penempatan','standar_kebutuhan','eksisting','kondisi_baik','kondisi_rusak_berat','latar_belakang','pembahasan_analisis','maksud_tujuan','target_sasaran','user_pengguna'],
         'pegawai' => ['kode_sub_kategori_rkbu','nama_pegawai','nip','bulan','tempat_lahir','tanggal_lahir','pendidikan','jabatan','status_kawin','nomor_kontrak','tmt_pegawai','bulan_tmt','tahun_tmt','gaji_pokok','remunerasi','koefisien_remunerasi','koefisien_gaji','bpjs_kesehatan','bpjs_tk','bpjs_jht'],
     ];
 
@@ -85,9 +85,18 @@ class RkbuBulkImportController extends Controller
             }
             $sub = $codeMatches->first();
             $nameField = $module === 'pegawai' ? 'nama_pegawai' : 'nama_barang';
-            $requiredNumbers = $module === 'pegawai' ? ['bulan','koefisien_remunerasi','koefisien_gaji'] : ['volume_1','harga_satuan'];
+            $requiredNumbers = $module === 'pegawai'
+                ? ['bulan','koefisien_remunerasi','koefisien_gaji']
+                : (in_array($module, ['modal_kantor', 'modal_alkes'], true)
+                    ? ['volume_1','harga_satuan','standar_kebutuhan','eksisting','kondisi_baik','kondisi_rusak_berat']
+                    : ['volume_1','harga_satuan']);
             if (trim((string) ($r[$nameField] ?? '')) === '') $errors[] = "Baris {$line}: {$nameField} wajib diisi.";
             foreach ($requiredNumbers as $field) if (!is_numeric($r[$field] ?? null) || (float) $r[$field] < ($field === 'bulan' || $field === 'volume_1' ? 1 : 0)) $errors[] = "Baris {$line}: {$field} harus bernilai valid.";
+            if (in_array($module, ['modal_kantor', 'modal_alkes'], true)) {
+                foreach (['latar_belakang','pembahasan_analisis','maksud_tujuan','target_sasaran','user_pengguna'] as $field) {
+                    if (trim((string) ($r[$field] ?? '')) === '') $errors[] = "Baris {$line}: {$field} wajib diisi.";
+                }
+            }
             foreach (['volume_2','gaji_pokok','remunerasi','bpjs_kesehatan','bpjs_tk','bpjs_jht','eksisting','standar_kebutuhan'] as $field) if (isset($r[$field]) && $r[$field] !== '' && (!is_numeric($r[$field]) || (float) $r[$field] < 0)) $errors[] = "Baris {$line}: {$field} harus >= 0.";
             if (count($errors) === $rowErrorCount) $data[] = [$r, $sub];
         }
