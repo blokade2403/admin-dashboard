@@ -2,12 +2,11 @@
 
 namespace App\Providers;
 
-use App\View\Composers\ApprovalNotificationComposer;
-use App\Models\MasterBackend\SettingInput\JudulHeader;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\View;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,32 +23,28 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Carbon::setLocale('id');
-        View::composer('layouts.header', ApprovalNotificationComposer::class);
-        View::composer(['layouts.sidebar', 'login.index'], function ($view) {
-            $imageColumn = $view->name() === 'layouts.sidebar' ? 'gambar3' : 'gambar4';
-            $image = Schema::hasTable('judul_headers')
-                ? JudulHeader::query()->value($imageColumn)
-                : null;
+        $this->configureDefaults();
+    }
 
-            if (! $image) {
-                $fallbackLogo = $view->name() === 'login.index'
-                    ? 'assets/media/logos/logo-1.svg'
-                    : 'assets/media/logos/logo-1-dark.svg';
-                $logoUrl = asset($fallbackLogo);
-            } elseif (preg_match('/^(https?:)?\\/\\//i', $image) || str_starts_with($image, '/')) {
-                $logoUrl = $image;
-            } elseif (str_starts_with($image, 'assets/')) {
-                $logoUrl = asset($image);
-            } elseif (str_starts_with($image, 'storage/')) {
-                $logoUrl = asset($image);
-            } else {
-                $image = ltrim(str_replace('\\', '/', $image), '/');
-                $image = preg_replace('#^public/#', '', $image);
-                $logoUrl = asset('storage/' . $image);
-            }
+    /**
+     * Configure default behaviors for production-ready applications.
+     */
+    protected function configureDefaults(): void
+    {
+        Date::use(CarbonImmutable::class);
 
-            $view->with('header6LogoUrl', $logoUrl);
-        });
+        DB::prohibitDestructiveCommands(
+            app()->isProduction(),
+        );
+
+        Password::defaults(fn (): ?Password => app()->isProduction()
+            ? Password::min(12)
+                ->mixedCase()
+                ->letters()
+                ->numbers()
+                ->symbols()
+                ->uncompromised()
+            : null,
+        );
     }
 }

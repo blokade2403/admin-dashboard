@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\MasterBackend\UserProfil\User;
+use App\Models\User;
 
 return [
 
