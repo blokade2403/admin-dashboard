@@ -569,47 +569,47 @@
                 @csrf<input type="hidden" name="_record_id" id="recordId" value="{{ old('_record_id') }}"><input
                     type="hidden" name="_method" id="recordMethod" value="">
                 <div class="user-modal-body">
-                    @if ($isUnitPage)<label class="admin-field">Nama unit
-                            <em>*</em><input name="nama_unit" maxlength="255" required value="{{ old('nama_unit') }}"
+                    @if ($isUnitPage)<label class="admin-field"><span class="admin-field-label">Nama unit <em>*</em></span>
+                            <input name="nama_unit" maxlength="255" required value="{{ old('nama_unit') }}"
                                 autocomplete="off">
                             @error('nama_unit')
                                 <small>{{ $message }}</small>
                             @enderror
                         </label>
                     @elseif($isRolePage)
-                        <label class="admin-field">Nama role <em>*</em><input name="nama_role" maxlength="255" required
+                        <label class="admin-field"><span class="admin-field-label">Nama role <em>*</em></span><input name="nama_role" maxlength="255" required
                                 value="{{ old('nama_role') }}" autocomplete="off">
                             @error('nama_role')
                                 <small>{{ $message }}</small>
                             @enderror
                         </label>
                     @elseif($isPhasePage)
-                        <label class="admin-field">Nama fase <em>*</em><input name="nama_fase" maxlength="255" required
+                        <label class="admin-field"><span class="admin-field-label">Nama fase <em>*</em></span><input name="nama_fase" maxlength="255" required
                                 value="{{ old('nama_fase') }}">
                             @error('nama_fase')
                                 <small>{{ $message }}</small>
                             @enderror
                         </label>
-                        <label class="admin-field">Urutan <em>*</em><input name="urutan" type="number" min="1"
+                        <label class="admin-field"><span class="admin-field-label">Urutan <em>*</em></span><input name="urutan" type="number" min="1"
                                 max="255" step="1" required value="{{ old('urutan', 1) }}">
                             @error('urutan')
                                 <small>{{ $message }}</small>
                             @enderror
                         </label>
                     @elseif($isPositionPage)
-                        <label class="admin-field">Nama jabatan <em>*</em><input name="nama_jabatan" maxlength="255"
+                        <label class="admin-field"><span class="admin-field-label">Nama jabatan <em>*</em></span><input name="nama_jabatan" maxlength="255"
                                 required value="{{ old('nama_jabatan') }}">
                             @error('nama_jabatan')
                                 <small>{{ $message }}</small>
                             @enderror
                         </label>
-                        <label class="admin-field">Level jabatan <em>*</em><input name="level_jabatan" maxlength="255"
+                        <label class="admin-field"><span class="admin-field-label">Level jabatan <em>*</em></span><input name="level_jabatan" maxlength="255"
                                 required value="{{ old('level_jabatan') }}">
                             @error('level_jabatan')
                                 <small>{{ $message }}</small>
                             @enderror
                         </label>
-                        <label class="admin-field">Unit kerja <em>*</em><select name="unit_id" required>
+                        <label class="admin-field"><span class="admin-field-label">Unit kerja <em>*</em></span><select name="unit_id" required>
                                 <option value="">Pilih unit</option>
                                 @foreach ($units as $unit)
                                     <option value="{{ $unit->id }}" @selected(old('unit_id') === $unit->id)>
@@ -632,7 +632,7 @@
                             @enderror
                         </label>
                     @elseif($isAssignmentPage)
-                        <label class="admin-field">Pejabat <em>*</em><select name="user_id" required>
+                        <label class="admin-field"><span class="admin-field-label">Pejabat <em>*</em></span><select name="user_id" required>
                                 <option value="">Pilih pengguna aktif</option>
                                 @foreach ($users as $userOption)
                                     <option value="{{ $userOption->id }}" @selected(old('user_id') === $userOption->id)>
@@ -643,7 +643,7 @@
                                 <small>{{ $message }}</small>
                             @enderror
                         </label>
-                        <label class="admin-field">Jabatan <em>*</em><select name="position_id" required>
+                        <label class="admin-field"><span class="admin-field-label">Jabatan <em>*</em></span><select name="position_id" required>
                                 <option value="">Pilih jabatan</option>
                                 @foreach ($positions as $position)
                                     <option value="{{ $position->id }}" @selected(old('position_id') === $position->id)>
@@ -655,7 +655,7 @@
                                 <small>{{ $message }}</small>
                             @enderror
                         </label>
-                        <div class="admin-field-grid"><label class="admin-field">Tanggal mulai <em>*</em><input
+                        <div class="admin-field-grid"><label class="admin-field"><span class="admin-field-label">Tanggal mulai <em>*</em></span><input
                                     type="date" name="tanggal_mulai" required
                                     value="{{ old('tanggal_mulai', now()->toDateString()) }}">
                                 @error('tanggal_mulai')
@@ -668,7 +668,7 @@
                                     <small>{{ $message }}</small>
                                 @enderror
                             </label>
-                        </div><label class="admin-field">Status penugasan <em>*</em><select name="is_active" required>
+                        </div><label class="admin-field"><span class="admin-field-label">Status penugasan <em>*</em></span><select name="is_active" required>
                                 <option value="1" @selected(old('is_active', '1') === '1')>Aktif</option>
                                 <option value="0" @selected(old('is_active') === '0')>Nonaktif</option>
                             </select>
@@ -681,21 +681,21 @@
                             <section class="user-form-column">
                                 <h3>1. IDENTITAS KEPEGAWAIAN &amp; KREDENSIAL</h3>
                                 <div class="admin-field-grid">
-                                    <label class="admin-field field-wide">Nama Lengkap &amp; Gelar <em>*</em><input
+                                    <label class="admin-field field-wide"><span class="admin-field-label">Nama Lengkap &amp; Gelar <em>*</em></span><input
                                             name="nama" maxlength="255" required value="{{ old('nama') }}"
                                             placeholder="Contoh: dr. Nama Pegawai" autocomplete="name">
                                         @error('nama')
                                             <small>{{ $message }}</small>
                                         @enderror
                                     </label>
-                                    <label class="admin-field">NIP / ID Pegawai <em>*</em><input name="nip"
+                                    <label class="admin-field"><span class="admin-field-label">NIP / ID Pegawai <em>*</em></span><input name="nip"
                                             maxlength="255" required value="{{ old('nip') }}"
                                             placeholder="Contoh: 209908048" autocomplete="off">
                                         @error('nip')
                                             <small>{{ $message }}</small>
                                         @enderror
                                     </label>
-                                    <label class="admin-field">Username <em>*</em><input name="username" maxlength="255"
+                                    <label class="admin-field"><span class="admin-field-label">Username <em>*</em></span><input name="username" maxlength="255"
                                             required value="{{ old('username') }}" placeholder="Contoh: nama.pegawai"
                                             autocomplete="username">
                                         @error('username')
@@ -721,7 +721,7 @@
                                             name="password_confirmation" id="userPasswordConfirmation" type="password"
                                             minlength="8" maxlength="255" placeholder="Ulangi password"
                                             autocomplete="new-password"></label>
-                                    <label class="admin-field">Unit Kerja <em>*</em><select name="unit_id" required>
+                                    <label class="admin-field"><span class="admin-field-label">Unit Kerja <em>*</em></span><select name="unit_id" required>
                                             <option value="">Pilih Unit Kerja...</option>
                                             @foreach ($units as $unit)
                                                 <option value="{{ $unit->id }}" @selected(old('unit_id') === $unit->id)>
@@ -732,7 +732,7 @@
                                             <small>{{ $message }}</small>
                                         @enderror
                                     </label>
-                                    <label class="admin-field">Jabatan <em>*</em><select name="position_id" required>
+                                    <label class="admin-field"><span class="admin-field-label">Jabatan <em>*</em></span><select name="position_id" required>
                                             <option value="">Pilih Jabatan...</option>
                                             @foreach ($positions as $position)
                                                 <option value="{{ $position->id }}" @selected(old('position_id') === $position->id)>
@@ -829,7 +829,7 @@
     </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/user-admin.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/user-admin.css') }}?v={{ filemtime(public_path('css/user-admin.css')) }}">
 @endpush
 @push('scripts')
     <script src="{{ asset('js/user-admin.js') }}" defer></script>

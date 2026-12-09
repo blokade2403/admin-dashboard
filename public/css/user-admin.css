@@ -121,6 +121,8 @@ body.user-drawer-open{overflow:hidden}
 .user-metric-card strong{margin-top:8px;font-size:24px;letter-spacing:-.03em}
 .user-metric-card>div>span{display:flex;justify-content:space-between;gap:8px;margin-top:14px;padding-top:11px;border-top:1px solid #edf1f6;color:#64748b;font-size:11px;white-space:normal}
 .user-metric-card>div>span b{color:#059669;text-align:right;font-weight:700}
+.user-metric-card>.user-metric-icon{display:flex;align-items:center;justify-content:center;align-self:center;line-height:0}
+.user-metric-card>.user-metric-icon svg{display:block;flex:none;margin:0}
 .user-table-panel{border-radius:20px;box-shadow:none}
 .user-table-header{padding:18px 22px 12px}
 .user-table-header h2{font-size:17px}
@@ -219,6 +221,14 @@ body.user-drawer-open{overflow:hidden}
 @media(max-width:760px){.user-admin-heading{flex-wrap:wrap;padding:16px;border-radius:16px}.user-heading-title h1{font-size:21px}.user-heading-main p{font-size:11px}.user-heading-actions{width:100%;justify-content:flex-end}.user-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.user-metric-card{min-height:115px;padding:14px}.user-metric-card strong{font-size:19px}.user-filter-bar{grid-template-columns:repeat(2,minmax(0,1fr));padding:13px}.user-form-layout{grid-template-columns:1fr;gap:20px}.user-modal-large{width:min(640px,100%);height:95vh}.user-modal{max-height:95vh}.user-modal-body{overflow:auto}.user-modal-footer{padding:13px 16px}}
 @media(max-width:520px){.user-admin-heading{gap:14px}.user-heading-main{align-items:flex-start}.user-heading-icon{width:42px;height:42px}.user-heading-title h1{font-size:18px}.user-heading-main p{font-size:10px}.user-heading-actions{justify-content:stretch}.user-export-menu{flex:1}.user-export-menu summary{justify-content:center;padding:0 8px;font-size:10px}.user-add-button{flex:1;justify-content:center;padding:0 8px;font-size:10px}.user-metrics{gap:8px}.user-metric-card{gap:9px;padding:11px;border-radius:14px}.user-metric-icon{width:36px;height:36px}.user-metric-card small{font-size:9px}.user-metric-card strong{font-size:16px}.user-metric-card>div>span{font-size:9px}.user-filter-bar{grid-template-columns:1fr}.user-filter-field>select,.user-filter-search .user-search{height:40px}.user-table-header{padding:14px}.user-table-footer{align-items:flex-start;flex-direction:column}.user-pagination-controls{width:100%;justify-content:space-between;gap:8px}.user-pagination-controls>label{font-size:10px}.user-pagination button{min-width:30px;height:31px;padding:0 7px;font-size:10px}.user-modal-header{min-height:80px;padding:13px}.modal-heading-icon{width:39px;height:39px}.user-modal-header h2{font-size:16px}.user-modal-header p{font-size:10px}.user-modal-body{padding:14px}.user-form-column h3{font-size:10px}.user-form-column .admin-field-grid{grid-template-columns:1fr}.user-form-column .field-wide{grid-column:auto}.user-modal-footer{padding:11px 14px}.user-modal-footer button{height:40px;font-size:11px}}
 @media print{.sidebar,.admin-topbar,.user-heading-actions,.user-filter-bar,.user-row-actions,.user-select-cell,.user-number-heading,.user-pagination-controls,.user-modal-backdrop,.user-drawer-backdrop{display:none!important}.user-admin-page{gap:10px}.user-table-panel,.user-admin-heading,.user-metric-card{box-shadow:none;break-inside:avoid}}
+
+/* Keep summary glyphs centered and required markers on the field label line. */
+.user-metric-card>.user-metric-icon{position:relative;display:block;align-self:center;line-height:normal}
+.user-metric-card>.user-metric-icon svg{position:absolute;top:50%;left:50%;display:block;transform:translate(-50%,-50%)}
+.user-admin-page .admin-field{display:block}
+.user-admin-page .admin-field>input,.user-admin-page .admin-field>select{display:block;margin-top:8px}
+.user-admin-page .admin-field>.admin-field-label{display:block;margin:0;color:inherit;font-size:inherit;font-weight:inherit;line-height:1.4}
+.user-admin-page .admin-field>.admin-field-label em{display:inline!important;position:static!important;margin-left:3px;color:#e11d48;font-style:normal;vertical-align:baseline}
 .user-bulk-toolbar{min-height:64px;display:flex;align-items:center;gap:9px;padding:12px 20px;border-bottom:1px solid #e7edf5;background:#fff}
 .user-bulk-toolbar[hidden]{display:none!important}
 .bulk-count{flex:none;padding:8px 13px;border-radius:10px;background:#2563eb;color:#fff;font-size:12px}

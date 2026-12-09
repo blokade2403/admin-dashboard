@@ -10,13 +10,13 @@ use App\Models\MasterBackend\SettingInput\JudulHeader;
 use App\Models\MasterBackend\SettingInput\Ppn;
 use App\Models\UsulanBelanja\UsulanBelanja;
 use App\Services\Workflow\UsulanBelanjaWorkflowService;
+use BaconQrCode\Renderer\GDLibRenderer;
+use BaconQrCode\Writer as BaconQrCodeWriter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Maatwebsite\Excel\Facades\Excel;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Endroid\QrCode\QrCode;
-use Endroid\QrCode\Writer\PngWriter;
 
 
 class UsulanBelanjaController extends Controller
@@ -52,10 +52,25 @@ class UsulanBelanjaController extends Controller
         $isAdministrator = $request->user()->roles()
             ->whereIn('nama_role', ['Administrator', 'Super Admin'])
             ->exists();
-        $usulanQuery = UsulanBelanja::query()
-            ->with(['rkbu.subKategoriRkbu.kategori.jenis_kategori_rkbu', 'sumberDana', 'unit'])
+        $usulanScope = UsulanBelanja::query()
             ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
-            ->when(! $isAdministrator, fn ($query) => $query->where('user_id', $request->user()->id))
+            ->when(! $isAdministrator, fn ($query) => $query->where('user_id', $request->user()->id));
+        $itemTotals = DB::table('usulan_belanja_items')
+            ->select('usulan_belanja_id')
+            ->selectRaw('SUM(harga_satuan * volume * (1 + COALESCE(ppn, 0) / 100)) as total_nominal')
+            ->whereNotNull('detail_type')
+            ->whereNotNull('detail_id')
+            ->groupBy('usulan_belanja_id');
+        $summary = (clone $usulanScope)
+            ->leftJoinSub($itemTotals, 'item_totals', fn ($join) => $join->on('item_totals.usulan_belanja_id', '=', 'usulan_belanjas.id'))
+            ->selectRaw('COUNT(usulan_belanjas.id) as total_usulan')
+            ->selectRaw('COALESCE(SUM(item_totals.total_nominal), 0) as total_nominal')
+            ->selectRaw("SUM(CASE WHEN usulan_belanjas.status_usulan = 'approved' THEN 1 ELSE 0 END) as approved_usulan")
+            ->selectRaw("SUM(CASE WHEN usulan_belanjas.status_usulan = 'draft' THEN 1 ELSE 0 END) as draft_usulan")
+            ->first();
+
+        $usulanQuery = (clone $usulanScope)
+            ->with(['rkbu.subKategoriRkbu.kategori.jenis_kategori_rkbu', 'sumberDana', 'unit', 'pengusul'])
             ->when($request->filled('status'), fn ($query) => $query->where('status_usulan', $request->input('status')))
             ->when($request->filled('jenis_kategori_rkbu_id'), fn ($query) => $query->where('jenis_kategori_rkbu_id', $request->input('jenis_kategori_rkbu_id')))
             ->when($request->filled('sub_kategori_rkbu_id'), fn ($query) => $query->where('sub_kategori_rkbu_id', $request->input('sub_kategori_rkbu_id')))
@@ -76,7 +91,7 @@ class UsulanBelanjaController extends Controller
             ->latest();
         $usulans = $usulanQuery->paginate(15)->withQueryString();
 
-        return view('usulan_belanja.index', compact('tahunAnggarans', 'jenisKategoriRkbus', 'subKategoriRkbus', 'usulans', 'isAdministrator'));
+        return view('usulan_belanja.index', compact('tahunAnggarans', 'jenisKategoriRkbus', 'subKategoriRkbus', 'usulans', 'isAdministrator', 'summary'));
     }
 
     public function rekap(Request $request)
@@ -179,10 +194,11 @@ class UsulanBelanjaController extends Controller
             ->where('workflow_instance_id', $usulanBelanja->workflow_instance_id)
             ->where('validator_user_id', $user->id)
             ->exists();
+        $isApproved = $usulanBelanja->status_usulan === 'approved';
 
         abort_unless(
             $usulanBelanja->workflow_instance_id
-                && ($isAdministrator || $usulanBelanja->user_id === $user->id || $isValidator),
+                && ($isAdministrator || $usulanBelanja->user_id === $user->id || $isValidator || $isApproved),
             403
         );
 
@@ -384,16 +400,19 @@ class UsulanBelanjaController extends Controller
         };
 
         $fileNumber = preg_replace('/[^A-Za-z0-9._-]+/', '-', (string) $usulanBelanja->no_usulan_belanja);
+        $qrCodeData = static function (string $payload): string {
+            $writer = new BaconQrCodeWriter(new GDLibRenderer(220, 4));
 
-        $signatures = $signatures->map(function (array $signature) use ($usulanBelanja) {
+            return 'data:image/png;base64,' . base64_encode($writer->writeString($payload));
+        };
+
+        $signatures = $signatures->map(function (array $signature) use ($usulanBelanja, $qrCodeData) {
             $signature['qr_code'] = null;
             $signature['qr_caption'] = 'divalidasi oleh';
             if ($signature['status'] === 'approved' && $signature['nama'] !== 'Belum ditentukan') {
                 $qrPayload = 'Nomor usulan belanja ' . $usulanBelanja->no_usulan_belanja
                     . ' sudah divalidasi oleh ' . $signature['nama'] . '.';
-                $signature['qr_code'] = 'data:image/png;base64,' . base64_encode(
-                    (new PngWriter())->write(new QrCode($qrPayload))->getString()
-                );
+                $signature['qr_code'] = $qrCodeData($qrPayload);
             }
 
             return $signature;
@@ -410,9 +429,7 @@ class UsulanBelanjaController extends Controller
             'tanggal' => null,
             'catatan' => '',
             'qr_code' => $usulanBelanja->workflow_instance_id
-                ? 'data:image/png;base64,' . base64_encode(
-                    (new PngWriter())->write(new QrCode($pengusulQrPayload))->getString()
-                )
+                ? $qrCodeData($pengusulQrPayload)
                 : null,
             'qr_caption' => 'diajukan untuk validasi oleh',
         ];
@@ -462,13 +479,7 @@ class UsulanBelanjaController extends Controller
             'anggaranRkbu' => $anggaranRkbu,
             'sisaAnggaran' => $sisaAnggaran,
             'printedAt' => now(),
-            'downloadUrl' => route('usulan-belanja.print', ['usulanBelanja' => $usulanBelanja->id, 'download' => 1]),
         ];
-
-        $pdf = Pdf::loadView('usulan_belanja.print', $viewData)->setPaper('a4', 'portrait');
-        if (request()->boolean('download')) {
-            return $pdf->download('usulan-belanja-' . trim($fileNumber, '-._') . '.pdf');
-        }
 
         return view('usulan_belanja.print', $viewData + ['preview' => true]);
     }
@@ -585,7 +596,8 @@ class UsulanBelanjaController extends Controller
             403
         );
 
-        $canPrint = $isAdmin || $usulanBelanja->user_id === $user->id || $isValidator;
+        $canPrint = (bool) $usulanBelanja->workflow_instance_id
+            && ($isAdmin || $isSuperAdminForUsulan || $usulanBelanja->user_id === $user->id || $isValidator || $usulanBelanja->status_usulan === 'approved');
         $canCreateSpj = app(SpjUsulanBelanjaController::class)->canCreateFor($usulanBelanja);
         $activePpnRate = (float) (Ppn::query()->where('status', 'aktif')->value('ppn') ?? 0);
 
