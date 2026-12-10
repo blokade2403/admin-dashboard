@@ -13,4 +13,10 @@
     </tbody></table></div></section>
 </div>
 @endsection
-@push('styles')<link rel="stylesheet" href="{{ asset('css/rba-ikhtisar.css') }}?v={{ filemtime(public_path('css/rba-ikhtisar.css')) }}">@endpush
+@push('styles')
+    @if (is_file(public_path('css/rba-ikhtisar.css')))
+        <link rel="stylesheet" href="{{ asset('css/rba-ikhtisar.css') }}?v={{ filemtime(public_path('css/rba-ikhtisar.css')) }}">
+    @else
+        <style>{!! file_get_contents(resource_path('css/rba-ikhtisar.css')) !!}</style>
+    @endif
+@endpush

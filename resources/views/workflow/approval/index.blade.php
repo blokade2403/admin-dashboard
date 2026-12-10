@@ -61,5 +61,13 @@
 <div class="approval-modal-backdrop" id="taggingModal" hidden><section class="approval-action-modal" role="dialog" aria-modal="true" aria-labelledby="taggingTitle"><div class="drawer-header"><div><span class="approval-kicker">PENGELOMPOKAN USULAN</span><h2 id="taggingTitle">Tagging RKBU massal</h2></div><button type="button" id="closeTagging" aria-label="Tutup">?</button></div><p>Filter menentukan RKBU yang akan diperbarui. Perubahan hanya mengisi sumber dana dan sub kegiatan.</p><div class="tagging-fields"><label>Sumber dana tujuan<select id="tagTargetSource"><option value="">Pilih sumber dana</option>@foreach($sumberDanas as $source)<option value="{{ $source->id_sumber_dana }}">{{ $source->nama_sumber_dana }}</option>@endforeach</select></label><label>Sub kegiatan tujuan<select id="tagTargetSubactivity"><option value="">Pilih sub kegiatan</option>@foreach($subKegiatans as $activity)<option value="{{ $activity->id_sub_kegiatan }}">{{ $activity->kode_sub_kegiatan }} - {{ $activity->nama_sub_kegiatan }}</option>@endforeach</select></label></div><div class="tagging-preview" id="taggingPreview" role="status"></div><div class="modal-buttons"><button type="button" id="cancelTagging">Batal</button><button type="button" id="previewTagging" class="button-primary">Pratinjau jumlah</button><button type="button" id="confirmTagging" class="button-primary" disabled>Terapkan perubahan</button></div><div class="modal-error" id="taggingError" role="alert" hidden></div></section></div>
 @endif
 @endsection
-@push('styles')<link rel="stylesheet" href="{{ asset('css/approval-page.css') }}?v={{ filemtime(public_path('css/approval-page.css')) }}">@endpush
-@push('scripts')<script src="{{ asset('js/approval-page.js') }}?v={{ filemtime(public_path('js/approval-page.js')) }}" defer></script>@endpush
+@push('styles')
+    @if (is_file(public_path('css/approval-page.css')))
+        <link rel="stylesheet" href="{{ asset('css/approval-page.css') }}?v={{ filemtime(public_path('css/approval-page.css')) }}">
+    @endif
+@endpush
+@push('scripts')
+    @if (is_file(public_path('js/approval-page.js')))
+        <script src="{{ asset('js/approval-page.js') }}?v={{ filemtime(public_path('js/approval-page.js')) }}" defer></script>
+    @endif
+@endpush

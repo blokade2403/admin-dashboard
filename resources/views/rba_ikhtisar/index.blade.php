@@ -57,5 +57,15 @@
 <div class="rba-modal-backdrop" id="rbaItemModal" @if($errors->any()) data-reopen="1" @else hidden @endif><form class="rba-item-modal" id="rbaItemForm" method="post" action="{{ route('rba-ikhtisar.items.store') }}" data-update-template="{{ route('rba-ikhtisar.items.update', ['item' => '__ID__']) }}"><header><span class="rba-modal-icon"><svg><use href="#icon-list-check"/></svg></span><div><h2 id="rbaModalTitle">Tambah baris Ikhtisar</h2><p>Atur informasi dan posisi baris di laporan.</p></div><button type="button" data-close-rba-modal aria-label="Tutup">×</button></header>@csrf<div id="rbaItemMethod"></div><input type="hidden" name="editing_item_id" id="editingRbaItemId" value="{{ old('editing_item_id') }}"><div class="rba-modal-fields"><label>Bagian *<select name="section" required>@foreach($sectionLabels as $key => $label)<option value="{{ $key }}" @selected(old('section') === $key)>{{ $label }}</option>@endforeach</select></label><label>Jenis baris *<select name="jenis_baris" required><option value="detail" @selected(old('jenis_baris', 'detail') === 'detail')>Detail</option><option value="header" @selected(old('jenis_baris') === 'header')>Header bagian</option><option value="total" @selected(old('jenis_baris') === 'total')>Baris total</option></select></label><label>Kode<input name="kode_ikhtisar" maxlength="50" value="{{ old('kode_ikhtisar') }}" placeholder="Opsional"></label><label>Urutan *<input type="number" name="urutan" min="0" max="65535" required value="{{ old('urutan') }}"></label><label class="wide">Nama uraian *<input name="nama_ikhtisar" maxlength="500" required value="{{ old('nama_ikhtisar') }}"></label><label>Level indentasi<input type="number" name="level" min="0" max="255" value="{{ old('level', 0) }}"></label></div><footer><button type="button" class="rba-secondary" data-close-rba-modal>Batal</button><button type="submit" class="rba-primary"><svg><use href="#icon-check"/></svg>Simpan baris</button></footer></form></div>
 @endif
 @endsection
-@push('styles')<link rel="stylesheet" href="{{ asset('css/rba-ikhtisar.css') }}?v={{ filemtime(public_path('css/rba-ikhtisar.css')) }}">@endpush
-@push('scripts')<script src="{{ asset('js/rba-ikhtisar.js') }}?v={{ filemtime(public_path('js/rba-ikhtisar.js')) }}" defer></script>@endpush
+@push('styles')
+    @if (is_file(public_path('css/rba-ikhtisar.css')))
+        <link rel="stylesheet" href="{{ asset('css/rba-ikhtisar.css') }}?v={{ filemtime(public_path('css/rba-ikhtisar.css')) }}">
+    @else
+        <style>{!! file_get_contents(resource_path('css/rba-ikhtisar.css')) !!}</style>
+    @endif
+@endpush
+@push('scripts')
+    @if (is_file(public_path('js/rba-ikhtisar.js')))
+        <script src="{{ asset('js/rba-ikhtisar.js') }}?v={{ filemtime(public_path('js/rba-ikhtisar.js')) }}" defer></script>
+    @endif
+@endpush
