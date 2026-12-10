@@ -135,6 +135,8 @@ class SpjUsulanBelanjaController extends Controller
                 'spj.pengadaan_step',
                 'spj.pengadaan_workflow_step_id',
                 'spj.no_surat_pesanan as pengadaan_no_surat_pesanan',
+                'spj.idpaket',
+                'spj.rincian_belanja',
                 'spj.tgl_surat_pesanan as pengadaan_tgl_surat_pesanan',
                 'spj.foto_barang_datang as pengadaan_foto_barang_datang',
                 'spj.tgl_barang_datang as pengadaan_tgl_barang_datang',
@@ -149,6 +151,11 @@ class SpjUsulanBelanjaController extends Controller
                 'perusahaan.nama_perusahaan',
                 'master.id as master_spj_id',
                 'master.nomor_spk',
+                'master.bruto',
+                'master.harga_bersih',
+                'master.jumlah_pajak',
+                'master.ppn as tarif_ppn',
+                'master.idpaket as master_idpaket',
                 'master.status_verifikasi_pengurus_barang',
                 'master.status_verifikasi_ppk',
                 'master.status_verifikasi_ppbj',
@@ -404,7 +411,6 @@ class SpjUsulanBelanjaController extends Controller
             $lastGroupNumber = (int) DB::table('spjs')
                 ->where('usulan_belanja_id', $lockedUsulan->id)
                 ->max('nomor_urut');
-            $firstMappedWorkflowStepId = $this->firstMappedPengadaanWorkflowStepId($lockedUsulan->sub_kategori_rkbu_id);
             $createdSpjIds = [];
 
             foreach ($groups as $index => $group) {
@@ -420,8 +426,9 @@ class SpjUsulanBelanjaController extends Controller
                     'no_usulan_belanja' => $lockedUsulan->no_usulan_belanja,
                     'nomor_urut' => $groupNumber,
                     'status_spj' => 'Proses SPJ',
-                    'pengadaan_step' => $firstMappedWorkflowStepId ? 'workflow' : 'input_pesanan',
-                    'pengadaan_workflow_step_id' => $firstMappedWorkflowStepId,
+                    // Surat pesanan is the operational first stage; the configured validator workflow starts after it.
+                    'pengadaan_step' => 'input_pesanan',
+                    'pengadaan_workflow_step_id' => null,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
@@ -1150,33 +1157,6 @@ class SpjUsulanBelanjaController extends Controller
             ->orderBy('ws.step_order')
             ->select('ws.*', 'r.nama_role as system_role_name', 'vr.nama_validator')
             ->first();
-    }
-
-    private function firstMappedPengadaanWorkflowStepId(?string $subcategoryId): ?string
-    {
-        if (! $subcategoryId || ! Schema::hasTable('workflow_step_sub_kategori_rkbu')) {
-            return null;
-        }
-
-        $workflowId = DB::table('workflows')
-            ->whereRaw('LOWER(nama_workflow) = ?', ['workflow pengadaan'])
-            ->value('id');
-        if (! $workflowId) {
-            $workflowId = DB::table('workflows')
-                ->whereRaw('LOWER(modul) = ?', ['pengadaan'])
-                ->orderByDesc('updated_at')
-                ->value('id');
-        }
-        if (! $workflowId) {
-            return null;
-        }
-
-        return DB::table('workflow_steps as ws')
-            ->join('workflow_step_sub_kategori_rkbu as mapping', 'mapping.workflow_step_id', '=', 'ws.id')
-            ->where('ws.workflow_id', $workflowId)
-            ->where('mapping.sub_kategori_rkbu_id', $subcategoryId)
-            ->orderBy('ws.step_order')
-            ->value('ws.id');
     }
 
     private function userMatchesFirstPengadaanStep($user, object $step, UsulanBelanja $usulan): bool

@@ -64,6 +64,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const passwordHint = document.querySelector('#passwordHint');
     const submitText = document.querySelector('#recordSubmitText');
     const search = document.querySelector('#userTableSearch');
+    const paguSourceTabs = [...document.querySelectorAll('[data-pagu-source-tab]')];
+    let activePaguSource = paguSourceTabs.find(tab => tab.getAttribute('aria-selected') === 'true')?.dataset.paguSourceTab || '';
     const statusFilter = document.querySelector('#userStatusFilter');
     const unitFilter = document.querySelector('#userUnitFilter');
     const roleFilter = document.querySelector('#userRoleFilter');
@@ -438,6 +440,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 && (!unit || row.dataset.unitId === unit)
                 && (!role || row.dataset.roleIds.split(',').includes(role))
                 && (!editStatus || row.dataset.editStatus === editStatus)
+                && (!activePaguSource || row.dataset.fundingSource === activePaguSource)
                 && (!yearFilter?.value || row.dataset.yearId === yearFilter.value);
             return matches;
         });
@@ -509,6 +512,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (selectAll) selectAll.checked = pageRows.length > 0 && pageRows.every(row => row.querySelector('.row-select')?.checked);
     };
     search?.addEventListener('input', filterRows);
+    paguSourceTabs.forEach(tab => tab.addEventListener('click', () => {
+        activePaguSource = tab.dataset.paguSourceTab || '';
+        paguSourceTabs.forEach(item => {
+            const selected = item === tab;
+            item.classList.toggle('is-active', selected);
+            item.setAttribute('aria-selected', selected ? 'true' : 'false');
+        });
+        filterRows();
+    }));
     statusFilter?.addEventListener('change', filterRows);
     unitFilter?.addEventListener('change', filterRows);
     roleFilter?.addEventListener('change', filterRows);

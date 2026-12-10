@@ -823,6 +823,31 @@ class UsulanBelanjaWorkflowService
         $approvers = $this->resolveApprovers($step, $usulan);
 
         if ($approvers->isEmpty() && $step->is_required) {
+            if ($step->is_pptk_step) {
+                $subcategory = DB::table('sub_kategori_rkbus')
+                    ->where('id_sub_kategori_rkbu', $usulan->sub_kategori_rkbu_id)
+                    ->first(['kode_sub_kategori_rkbu', 'nama_sub_kategori_rkbu']);
+                $positionNames = DB::table('position_sub_kategori_rkbus as mapping')
+                    ->join('positions as position', 'position.id', '=', 'mapping.position_id')
+                    ->where('mapping.id_sub_kategori_rkbu', $usulan->sub_kategori_rkbu_id)
+                    ->pluck('position.nama_jabatan');
+                $subcategoryLabel = trim(($subcategory->kode_sub_kategori_rkbu ?? '') . ' ' . ($subcategory->nama_sub_kategori_rkbu ?? ''));
+
+                if ($positionNames->isEmpty()) {
+                    throw new RuntimeException(
+                        'Validator tidak ditemukan untuk tahap workflow: ' . $step->step_order
+                        . '. Jabatan PPTK belum dipetakan untuk subkategori ' . $subcategoryLabel
+                        . '. Atur melalui Position Sub Kategori RKBU.'
+                    );
+                }
+
+                throw new RuntimeException(
+                    'Validator tidak ditemukan untuk tahap workflow: ' . $step->step_order
+                    . '. Subkategori ' . $subcategoryLabel . ' sudah dipetakan ke ' . $positionNames->implode(', ')
+                    . ', tetapi belum ada pegawai dengan penugasan aktif pada jabatan tersebut. Periksa Position Assignment, status aktif, tanggal mulai, dan tanggal selesai.'
+                );
+            }
+
             throw new RuntimeException(
                 'Validator tidak ditemukan untuk tahap workflow: '
                     . $step->step_order
@@ -1000,10 +1025,27 @@ class UsulanBelanjaWorkflowService
                 ]);
             }
 
+            $assignments = DB::table('position_assignments')
+                ->where('user_id', $user->id)
+                ->where('is_active', true)
+                ->whereDate('tanggal_mulai', '<=', today())
+                ->where(fn ($query) => $query->whereNull('tanggal_selesai')->orWhereDate('tanggal_selesai', '>=', today()))
+                ->get(['id', 'position_id']);
+            $assignmentIds = $assignments->pluck('id');
+            $positionIds = $assignments->pluck('position_id')->filter()->unique();
+
             $approval = DB::table('approvals')
                 ->where('workflow_instance_id', $instance->id)
                 ->where('workflow_step_id', $instance->current_step_id)
-                ->where('validator_user_id', $user->id)
+                ->where(function ($query) use ($user, $assignmentIds, $positionIds) {
+                    $query->where('validator_user_id', $user->id);
+                    if ($assignmentIds->isNotEmpty()) {
+                        $query->orWhereIn('position_assignment_id', $assignmentIds);
+                    }
+                    if ($positionIds->isNotEmpty()) {
+                        $query->orWhereIn('position_id', $positionIds);
+                    }
+                })
                 ->where('status', 'pending')
                 ->where('is_current', true)
                 ->lockForUpdate()

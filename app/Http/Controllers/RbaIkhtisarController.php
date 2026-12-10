@@ -33,6 +33,7 @@ class RbaIkhtisarController extends Controller
         $items = RbaIkhtisarItem::query()->where('is_active', true)
             ->with('mappings')
             ->orderBy('urutan')->get();
+        $canManage = $request->user()?->hasRole('Administrator') || $request->user()?->hasRole('Super Admin');
 
         $subcategoryIds = $items->flatMap(fn ($item) => $item->mappings->pluck('sub_kategori_rkbu_id'))->filter()->unique();
         $incomeAccountIds = $items->flatMap(fn ($item) => $item->mappings->pluck('rekening_pendapatan_id'))->filter()->unique();
@@ -108,14 +109,64 @@ class RbaIkhtisarController extends Controller
                 && $candidate->urutan > $item->urutan))->count();
 
         return view('rba_ikhtisar.index', compact(
-            'years', 'year', 'yearId', 'realizationYear', 'realizationYearId', 'reportRows', 'unmappedCount'
+            'years', 'year', 'yearId', 'realizationYear', 'realizationYearId', 'reportRows', 'unmappedCount', 'canManage'
         ));
+    }
+
+    public function storeItem(Request $request)
+    {
+        $this->authorizeSettings();
+        RbaIkhtisarItem::create($this->validatedItem($request));
+
+        return $this->backToIkhtisar($request)->with('success', 'Baris Ikhtisar RBA berhasil ditambahkan.');
+    }
+
+    public function updateItem(Request $request, RbaIkhtisarItem $item)
+    {
+        $this->authorizeSettings();
+        $item->update($this->validatedItem($request, $item));
+
+        return $this->backToIkhtisar($request)->with('success', 'Baris Ikhtisar RBA berhasil diperbarui.');
+    }
+
+    public function destroyItem(Request $request, RbaIkhtisarItem $item)
+    {
+        $this->authorizeSettings();
+        $item->update(['is_active' => false]);
+
+        return $this->backToIkhtisar($request)->with('success', 'Baris Ikhtisar RBA dinonaktifkan. Pemetaan dan histori realisasi tetap tersimpan.');
+    }
+
+    private function validatedItem(Request $request, ?RbaIkhtisarItem $item = null): array
+    {
+        $validated = $request->validate([
+            'section' => ['required', Rule::in(['pendapatan', 'belanja_operasi', 'belanja_modal', 'penerimaan_pembiayaan', 'pengeluaran_pembiayaan', 'ringkasan'])],
+            'urutan' => [
+                'required', 'integer', 'min:0', 'max:65535',
+                Rule::unique('rba_ikhtisar_items', 'urutan')
+                    ->where(fn ($query) => $query->where('section', $request->input('section')))
+                    ->ignore($item?->id),
+            ],
+            'kode_ikhtisar' => ['nullable', 'string', 'max:50'],
+            'nama_ikhtisar' => ['required', 'string', 'max:500'],
+            'jenis_baris' => ['required', Rule::in(['header', 'detail', 'total'])],
+            'level' => ['required', 'integer', 'min:0', 'max:255'],
+        ]);
+
+        $validated['is_active'] = true;
+
+        return $validated;
+    }
+
+    private function backToIkhtisar(Request $request)
+    {
+        return redirect()->route('rba-ikhtisar.index', $request->only(['tahun_anggaran_id', 'realisasi_tahun_anggaran_id']));
     }
 
     public function mappings(Request $request)
     {
         $this->authorizeSettings();
-        $items = RbaIkhtisarItem::query()->where('jenis_baris', 'detail')->where('section', '!=', 'ringkasan')
+        $items = RbaIkhtisarItem::query()->where('is_active', true)->where('jenis_baris', 'detail')->where('section', '!=', 'ringkasan')
             ->with('mappings.subkategori')->orderBy('urutan')->get();
         return view('rba_ikhtisar.mappings', compact('items'));
     }

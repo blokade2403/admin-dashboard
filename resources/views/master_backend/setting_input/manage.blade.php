@@ -163,6 +163,42 @@
             @endif
         </section>
 
+        @if ($config === 'pagu_subkategori')
+            <section class="pagu-source-summary" aria-labelledby="paguSourceSummaryTitle">
+                <h2 id="paguSourceSummaryTitle">Ringkasan per Sumber Dana</h2>
+                <div class="user-table-scroll">
+                    <table class="user-table pagu-source-summary-table">
+                        <thead><tr>
+                            <th>Sumber Dana</th><th class="text-right">Pagu Anggaran</th>
+                            <th class="text-right">Pagu Subkategori Terinput</th><th class="text-right">Selisih</th>
+                            <th class="text-right">Jumlah Subkategori Terisi</th>
+                        </tr></thead>
+                        <tbody>
+                            @foreach (['BLUD', 'Non BLUD'] as $source)
+                                @php
+                                    $sourceSummary = $summaryBySource[$source];
+                                @endphp
+                                <tr>
+                                    <td><span class="pagu-source-badge {{ $source === 'BLUD' ? 'is-blud' : 'is-non-blud' }}">{{ $source }}</span></td>
+                                    <td class="text-right">Rp {{ number_format($sourceSummary['pagu_anggaran'], 0, ',', '.') }}</td>
+                                    <td class="text-right">Rp {{ number_format($sourceSummary['pagu_subkategori'], 0, ',', '.') }}</td>
+                                    <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format($sourceSummary['selisih'], 0, ',', '.') }}</strong></td>
+                                    <td class="text-right">{{ number_format($sourceSummary['jumlah_input'], 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                            <tr class="pagu-summary-total">
+                                <td>Total</td>
+                                <td class="text-right">Rp {{ number_format($summary['pagu_anggaran'], 0, ',', '.') }}</td>
+                                <td class="text-right">Rp {{ number_format($summary['pagu_subkategori'], 0, ',', '.') }}</td>
+                                <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format($summary['selisih'], 0, ',', '.') }}</strong></td>
+                                <td class="text-right">{{ number_format($summary['jumlah_input'], 0, ',', '.') }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @endif
+
         <section class="user-table-panel">
             <div class="user-table-header">
                 <div><span class="user-table-kicker">DATA MASTER</span>
@@ -170,6 +206,17 @@
                     <p>Gunakan pencarian untuk menemukan data, lalu pilih aksi pada baris.</p>
                 </div>
             </div>
+            @if ($config === 'pagu_subkategori')
+                <div class="pagu-source-tabs" role="tablist" aria-label="Filter sumber dana">
+                    @foreach (['BLUD', 'Non BLUD'] as $source)
+                        <button type="button" class="pagu-source-tab {{ $loop->first ? 'is-active' : '' }}" role="tab"
+                            id="pagu-tab-{{ $loop->index }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}"
+                            data-pagu-source-tab="{{ $source }}">
+                            {{ $source }} <span>{{ number_format($summaryBySource[$source]['jumlah_input']) }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            @endif
             <div class="user-filter-bar setting-input-filter">
                 <label class="user-filter-field user-filter-search"><span>Pencarian Real-Time</span><span
                         class="user-search"><svg>
@@ -358,6 +405,7 @@
                                         ($record->id_tahun_anggaran ?? ($record->id ?? '')));
                             @endphp
                             <tr data-search-row data-record-status="{{ $statusValue }}"
+                                @if ($config === 'pagu_subkategori') data-funding-source="{{ $record->jenis_sumber_dana }}" @endif
                                 data-year-id="{{ $yearValue }}">
                                 <td class="user-row-number">{{ $loop->iteration }}</td>
                                 @if ($config === 'tahun_anggarans')

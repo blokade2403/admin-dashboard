@@ -6,6 +6,7 @@
     $canManageUsulan = $isAdmin || $user->hasRole('Perencana') || $user->hasRole('Bendahara') || $user->hasRole('Validator');
     $canValidateRkbu = $user->hasRole('Super Admin') || $user->hasRole('Administrator') || $user->validatorRoles()->exists() || $user->hasRole('Validator');
     $canValidateSpending = $user->hasRole('Super Admin') || $user->hasRole('Validator') || $user->hasRole('Bendahara');
+    $canAccessSpj = $isAdmin || $user->hasRole('Admin Pengadaan') || $user->hasRole('PPK') || $user->hasRole('PPBJ') || $user->hasRole('Pengurus Barang');
 @endphp
 <div class="sidebar-overlay" id="sidebarOverlay" hidden></div>
 <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
@@ -79,6 +80,7 @@
                     @if(Route::has('judul_headers.index'))<a class="nav-sublink @if(request()->routeIs('judul_headers.*')) is-active @endif" href="{{ route('judul_headers.index') }}">Judul Headers</a>@endif
                     @if(Route::has('workflows.index'))<a class="nav-sublink @if(request()->routeIs('workflows.*')) is-active @endif" href="{{ route('workflows.index') }}">Workflow</a>@endif
                     @if(Route::has('workflow_steps.index'))<a class="nav-sublink @if(request()->routeIs('workflow_steps.*')) is-active @endif" href="{{ route('workflow_steps.index') }}">Workflow Step</a>@endif
+                    @if(Route::has('usulan-belanja.pengadaan.assignments'))<a class="nav-sublink @if(request()->routeIs('usulan-belanja.pengadaan.assignments*')) is-active @endif" href="{{ route('usulan-belanja.pengadaan.assignments') }}">Penugasan Pendukung PPK</a>@endif
                     @if(Route::has('workflow-step-sub-kategori-rkbu.index'))<a class="nav-sublink @if(request()->routeIs('workflow-step-sub-kategori-rkbu.*')) is-active @endif" href="{{ route('workflow-step-sub-kategori-rkbu.index') }}">Workflow Step Sub Kategori RKBU</a>@endif
                     @if(Route::has('position_sub_kategori_rkbu.index'))<a class="nav-sublink @if(request()->routeIs('position_sub_kategori_rkbu.*')) is-active @endif" href="{{ route('position_sub_kategori_rkbu.index') }}">Position Sub Kategori RKBU</a>@endif
                     @if(Route::has('rba-ikhtisar.mappings'))<a class="nav-sublink @if(request()->routeIs('rba-ikhtisar.mappings')) is-active @endif" href="{{ route('rba-ikhtisar.mappings') }}">Pemetaan RBA</a>@endif
@@ -124,7 +126,7 @@
         <section class="nav-group"><h2>Pelaporan</h2>
             @if(Route::has('pendapatan.index'))<a class="nav-link @if(request()->routeIs('pendapatan.*')) is-active @endif" href="{{ route('pendapatan.index') }}"><svg><use href="#icon-landmark"/></svg><span>Keuangan Rekapitulasi</span></a>@endif
             @if(Route::has('usulan-belanja.rekap') && ($isAdmin || $user->hasRole('Bendahara')))<a class="nav-link @if(request()->routeIs('usulan-belanja.rekap*')) is-active @endif" href="{{ route('usulan-belanja.rekap') }}"><svg><use href="#icon-file-spreadsheet"/></svg><span>Rekap Usulan Belanja</span></a>@endif
-            @if(($isAdmin || $user->hasRole('Bendahara') || $user->hasRole('PPK Keuangan')) && Route::has('usulan-belanja.spj.index'))
+            @if($canAccessSpj && Route::has('usulan-belanja.spj.index'))
                 @php($spjMenuActive = request()->routeIs('usulan-belanja.spj.*'))
                 <div class="nav-disclosure {{ $spjMenuActive ? 'is-open' : '' }}">
                     <button class="nav-link nav-disclosure-toggle {{ $spjMenuActive ? 'is-active' : '' }}" type="button" aria-expanded="{{ $spjMenuActive ? 'true' : 'false' }}" aria-controls="dataSpjSubmenu"><svg><use href="#icon-receipt"/></svg><span>Data SPJ</span><svg class="disclosure-chevron"><use href="#icon-chevron-down"/></svg></button>
@@ -134,7 +136,17 @@
                     </div>
                 </div>
             @endif
-            @if(($isAdmin || $user->hasRole('PPK') || $user->hasRole('Admin Pengadaan') || $user->hasRole('Bendahara')) && Route::has('usulan-belanja.pengadaan.index'))<a class="nav-link @if(request()->routeIs('usulan-belanja.pengadaan.*')) is-active @endif" href="{{ route('usulan-belanja.pengadaan.index') }}"><svg><use href="#icon-truck"/></svg><span>Data Pengadaan</span></a>@endif
+            @if(($isAdmin || $user->hasRole('PPK') || $user->hasRole('Admin Pengadaan') || $user->hasRole('Pendukung PPK') || $user->hasRole('Bendahara')) && Route::has('usulan-belanja.pengadaan.index'))
+                @php($pengadaanMenuActive = request()->routeIs('usulan-belanja.pengadaan.*', 'perusahaans.*'))
+                <div class="nav-disclosure {{ $pengadaanMenuActive ? 'is-open' : '' }}">
+                    <button class="nav-link nav-disclosure-toggle {{ $pengadaanMenuActive ? 'is-active' : '' }}" type="button" aria-expanded="{{ $pengadaanMenuActive ? 'true' : 'false' }}" aria-controls="dataPengadaanSubmenu"><svg><use href="#icon-truck"/></svg><span>Data Pengadaan</span><svg class="disclosure-chevron"><use href="#icon-chevron-down"/></svg></button>
+                    <div class="nav-submenu" id="dataPengadaanSubmenu" @if(!$pengadaanMenuActive) hidden @endif>
+                        <a class="nav-sublink @if(request()->routeIs('usulan-belanja.pengadaan.index','usulan-belanja.pengadaan.show')) is-active @endif" href="{{ route('usulan-belanja.pengadaan.index') }}">Daftar Pengadaan</a>
+                        @if($isAdmin && Route::has('usulan-belanja.pengadaan.assignments'))<a class="nav-sublink @if(request()->routeIs('usulan-belanja.pengadaan.assignments*')) is-active @endif" href="{{ route('usulan-belanja.pengadaan.assignments') }}">Penugasan Pendukung PPK</a>@endif
+                        @if(Route::has('perusahaans.index'))<a class="nav-sublink @if(request()->routeIs('perusahaans.*')) is-active @endif" href="{{ route('perusahaans.index') }}">Data Perusahaan</a>@endif
+                    </div>
+                </div>
+            @endif
         </section>
     </nav>
 

@@ -303,6 +303,16 @@ class WorkflowApprovalDataTable
         $actions .= '</div>';
         $checkbox = '<div class="form-check form-check-sm form-check-custom form-check-solid"><input class="form-check-input approval-row-checkbox" type="checkbox" value="' . e($row->id) . '" ' . ($row->status === 'pending' ? '' : 'disabled') . '></div>';
 
+        $analysisUrls = [];
+        $rowModule = $this->moduleKey($rkbu, $details);
+        if ($detail && in_array($rowModule, ['modal-kantor', 'modal-alkes'], true)) {
+            $routePrefix = $rowModule === 'modal-alkes' ? 'rkbu.modal_alkes' : 'rkbu.modal_kantor';
+            $analysisUrls = [
+                'analysis_preview' => route($routePrefix . '.analysis-preview', $detail->getKey()),
+                'analysis_download' => route($routePrefix . '.analysis-download', $detail->getKey()),
+            ];
+        }
+
         return [
             'DT_RowIndex' => $index,
             'id' => (string) $row->id,
@@ -316,6 +326,7 @@ class WorkflowApprovalDataTable
             'sisa_volume' => $remainingVolume,
             'sisa_anggaran' => $remainingAmount,
             'action' => $actions,
+            ...$analysisUrls,
         ];
     }
 

@@ -14,7 +14,14 @@ class ApprovalNotificationComposer
         $user = auth()->user();
         $notifications = [];
         if (! $user) {
-            $view->with(['approvalNotifications' => $notifications, 'approvalNotificationTotal' => 0]);
+            $view->with([
+                'approvalNotifications' => $notifications,
+                'approvalNotificationTotal' => 0,
+                'rkbuApprovalCount' => 0,
+                'usulanBelanjaApprovalCount' => 0,
+                'pengadaanApprovalCount' => 0,
+                'spjAvailableCount' => 0,
+            ]);
             return;
         }
 
@@ -30,6 +37,11 @@ class ApprovalNotificationComposer
         $assignment = Schema::hasTable('position_assignments')
             ? app(PositionAssignmentService::class)->getUserAssignment($user)
             : null;
+        $userAssignments = Schema::hasTable('position_assignments')
+            ? app(PositionAssignmentService::class)->getCurrentAssignments()
+            : collect();
+        $assignmentIds = $userAssignments->pluck('id');
+        $positionIds = $userAssignments->pluck('position_id')->filter()->unique();
 
         $rkbuCount = 0;
         if ($pending && Schema::hasTable('rkbus')) {
@@ -70,10 +82,18 @@ class ApprovalNotificationComposer
         if ($pending && Schema::hasTable('usulan_belanjas')) {
             $usulanCount = (clone $pending)->whereIn(DB::raw('LOWER(workflow.modul)'), ['usulan_belanja', 'validasi_usulan_belanja'])
                 ->join('usulan_belanjas as usulan', 'usulan.workflow_instance_id', '=', 'instance.id')
-                ->where('approval.validator_user_id', $user->id)
                 ->where('approval.is_current', true)
                 ->where('usulan.status_usulan', 'proses')
                 ->when($yearId, fn ($query) => $query->where('usulan.tahun_anggaran_id', $yearId))
+                ->where(function ($query) use ($user, $assignmentIds, $positionIds) {
+                    $query->where('approval.validator_user_id', $user->id);
+                    if ($assignmentIds->isNotEmpty()) {
+                        $query->orWhereIn('approval.position_assignment_id', $assignmentIds);
+                    }
+                    if ($positionIds->isNotEmpty()) {
+                        $query->orWhereIn('approval.position_id', $positionIds);
+                    }
+                })
                 ->distinct()->count('approval.workflow_instance_id');
         }
         if ($usulanCount > 0) {
@@ -85,9 +105,37 @@ class ApprovalNotificationComposer
             $notifications[] = ['label' => 'Approval Pengadaan', 'count' => $pengadaanCount, 'url' => route('usulan-belanja.pengadaan.index'), 'icon' => 'ki-cheque'];
         }
 
+        $isSpjAccessRole = $user->hasRole('Administrator')
+            || $user->hasRole('Super Admin')
+            || $user->hasRole('Admin Pengadaan')
+            || $user->hasRole('PPK')
+            || $user->hasRole('PPBJ');
+        $spjAvailableCount = 0;
+        if ($isSpjAccessRole && Schema::hasTable('usulan_belanjas') && Schema::hasTable('workflow_instances') && Schema::hasTable('usulan_belanja_items') && Schema::hasTable('spj_details')) {
+            $spjAvailableCount = DB::table('usulan_belanjas as usulan')
+                ->join('workflow_instances as instance', 'instance.id', '=', 'usulan.workflow_instance_id')
+                ->where('usulan.tahun_anggaran_id', $yearId)
+                ->where('usulan.status_usulan', 'approved')
+                ->where('instance.status', 'approved')
+                ->whereExists(function ($query) {
+                    $query->selectRaw('1')
+                        ->from('usulan_belanja_items as item')
+                        ->whereColumn('item.usulan_belanja_id', 'usulan.id')
+                        ->whereNotNull('item.detail_type')
+                        ->whereNotNull('item.detail_id')
+                        ->whereRaw('COALESCE(item.volume, 0) > COALESCE((SELECT SUM(spj_detail.volume) FROM spj_details as spj_detail WHERE spj_detail.usulan_belanja_item_id = item.id), 0)');
+                })
+                ->distinct()
+                ->count('usulan.id');
+        }
+
         $view->with([
             'approvalNotifications' => $notifications,
             'approvalNotificationTotal' => array_sum(array_column($notifications, 'count')),
+            'rkbuApprovalCount' => $rkbuCount,
+            'usulanBelanjaApprovalCount' => $usulanCount,
+            'pengadaanApprovalCount' => $pengadaanCount,
+            'spjAvailableCount' => $spjAvailableCount,
         ]);
     }
 

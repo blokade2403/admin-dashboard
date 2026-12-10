@@ -20,8 +20,8 @@ class PengadaanWorkflowController extends Controller
 {
     private const STEPS = [
         'input_pesanan' => 'Input surat pesanan',
-        'upload_foto' => 'Unggah foto barang datang',
-        'validasi_barang' => 'Validasi Pengurus Barang',
+        'upload_foto' => 'Unggah foto dokumentasi barang datang',
+        'validasi_barang' => 'Verifikasi Pengurus Barang',
         'input_bast' => 'Input data BAST',
         'input_tukar_faktur' => 'Update Tukar Faktur',
         'input_penyerahan_spj_admin' => 'Penyerahan Dokumen SPJ oleh Admin Pengadaan',
@@ -110,7 +110,7 @@ class PengadaanWorkflowController extends Controller
         $this->authorizeView($spj);
 
         $documents = [
-            'surat-pesanan' => ['view' => 'usulan_belanja.pengadaan.pdf.surat_pesanan', 'title' => 'Surat Pesanan'],
+            'surat-pesanan' => ['view' => 'master_spj.print.print_surat_pesanan', 'title' => 'Surat Pesanan'],
             'pemeriksaan-pekerjaan' => ['view' => 'usulan_belanja.pengadaan.pdf.bast', 'title' => 'Berita Acara Pemeriksaan Pekerjaan'],
             'serah-terima-barang' => ['view' => 'usulan_belanja.pengadaan.pdf.bast', 'title' => 'Berita Acara Serah Terima Barang Pekerjaan'],
             'serah-terima-hasil' => ['view' => 'usulan_belanja.pengadaan.pdf.bast', 'title' => 'Berita Acara Serah Terima Hasil Pekerjaan'],
@@ -267,6 +267,9 @@ class PengadaanWorkflowController extends Controller
         $html = view($documents[$document]['view'], $viewData)->render();
         $safeReference = Str::slug((string) $spj->no_usulan_belanja, '-') ?: 'spj-' . $spj->getKey();
         $filename = Str::slug($documents[$document]['title'], '-') . '-' . $safeReference;
+        if ($request->boolean('download_pdf')) {
+            return Pdf::loadHTML($html)->setPaper('a4', 'portrait')->download($filename . '.pdf');
+        }
         if ($request->boolean('download')) {
             return response($html, 200, [
                 'Content-Type' => 'application/msword; charset=UTF-8',
@@ -339,18 +342,25 @@ class PengadaanWorkflowController extends Controller
         $workflowStep = $step === 'validasi_barang' && ! $this->hasCustomWorkflowForSpj($spj)
             ? null
             : $this->currentWorkflowStep($spj);
+        if ($step === 'upload_foto') {
+            $workflowStep = $this->workflowStepByIdentity('pendukung ppk', $spj) ?: $workflowStep;
+        } elseif ($step === 'validasi_barang') {
+            $workflowStep = $this->workflowStepByIdentity('pengurus barang', $spj) ?: $workflowStep;
+        }
         if (! $workflowStep && $step === 'input_bast') $workflowStep = $this->workflowStepAfterIdentity('pengurus barang', $spj);
         if (! $workflowStep && str_starts_with($step, 'validasi_') && $step !== 'validasi_barang') $workflowStep = $this->legacyWorkflowStep($step, $spj);
         $workflowStep = $this->skipCompletedBastStep($spj, $workflowStep);
         $workflowStepName = $workflowStep ? $this->workflowStepName($workflowStep) : null;
-        if ($workflowStep && ($spj->pengadaan_step === 'workflow'
-            || ($this->hasCustomWorkflowForSpj($spj) && in_array($spj->pengadaan_step, ['input_pesanan', 'upload_foto', 'validasi_barang', 'input_bast'], true))
+        if ($spj->pengadaan_step === 'input_pesanan') {
+            $step = 'input_pesanan';
+        } elseif ($workflowStep && $this->hasCustomWorkflowForSpj($spj)
+            && ! in_array($spj->pengadaan_step, ['input_tukar_faktur', 'input_penyerahan_spj_admin', 'pembayaran', 'selesai'], true)) {
+            $step = $this->workflowStageKind($workflowStep, $spj);
+        } elseif ($workflowStep && ($spj->pengadaan_step === 'workflow'
             || $spj->pengadaan_step === 'input_bast'
             || ($spj->pengadaan_step === 'input_penyerahan_spj_admin' && strtolower(trim($workflowStepName)) !== 'admin pengadaan')
             || (str_starts_with($spj->pengadaan_step, 'validasi_') && $spj->pengadaan_step !== 'validasi_barang'))) {
-            $step = $this->isBastWorkflowStep($workflowStep, $spj)
-                ? 'input_bast'
-                : 'workflow';
+            $step = $this->isBastWorkflowStep($workflowStep, $spj) ? 'input_bast' : 'workflow';
         }
         $isAdmin = auth()->user()->hasRole('Administrator') || auth()->user()->hasRole('Super Admin');
         $canEditBast = auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Admin Pengadaan');
@@ -364,8 +374,9 @@ class PengadaanWorkflowController extends Controller
             'step' => $step,
             'steps' => self::STEPS,
             'logs' => $logs,
-            'canPesanan' => $isAdmin || auth()->user()->hasRole('Admin Pengadaan'),
-            'canFoto' => $isAdmin || $this->isAssignedPendukung($spj),
+            'canPesanan' => $isAdmin || auth()->user()->hasRole('Admin Pengadaan')
+                || ($workflowStep && $step === 'input_pesanan' && $this->userCanApproveWorkflowStep($workflowStep, $spj)),
+            'canFoto' => auth()->user()->hasRole('Super Admin') || $this->isAssignedPendukung($spj),
             'canValidasi' => $isAdmin || $this->userCanApproveIdentity('pengurus barang', $spj) || auth()->user()->hasRole('Pengurus Barang'),
             'canBast' => $isAdmin || auth()->user()->hasRole('Admin Pengadaan'),
             'canEditBast' => $canEditBast,
@@ -451,6 +462,11 @@ class PengadaanWorkflowController extends Controller
         $currentOrder = $spj->pengadaan_workflow_step_id
             ? $steps->first(fn ($step) => $step->id === $spj->pengadaan_workflow_step_id)?->step_order
             : null;
+        if ($spj->pengadaan_step === 'upload_foto') {
+            $currentOrder = $this->workflowStepByIdentity('pendukung ppk', $spj)?->step_order ?? $currentOrder;
+        } elseif ($spj->pengadaan_step === 'validasi_barang') {
+            $currentOrder = $this->workflowStepByIdentity('pengurus barang', $spj)?->step_order ?? $currentOrder;
+        }
         $pengurusOrder = $steps->first(fn ($step) => strtolower(trim((string) ($step->level_jabatan ?: $step->system_role_name ?: $step->nama_validator ?: ''))) === 'pengurus barang')?->step_order;
         $terminal = strtolower(trim((string) $spj->pengadaan_step)) === 'selesai'
             || in_array(strtolower(trim((string) $spj->status_spj)), ['sudah di bayar', 'selesai', 'paid'], true);
@@ -514,14 +530,25 @@ class PengadaanWorkflowController extends Controller
                 'status' => $approval?->status ?? ($done ? 'Selesai' : 'Menunggu'),
                 'acted_at' => $approval?->acted_at,
             ];
+        })->filter(function (array $stage) use ($pengurusOrder) {
+            $isInitialPesananStage = strtolower(trim((string) $stage['name'])) === 'admin pengadaan'
+                && ($pengurusOrder === null || $stage['order'] < $pengurusOrder);
+
+            return ! $isInitialPesananStage;
         })->values();
     }
 
     public function storePesanan(Request $request, Spj $spj)
     {
         $this->authorizeRole('Admin Pengadaan');
-        abort_unless(! $this->hasCustomWorkflowForSpj($spj), 403, 'SPJ ini mengikuti langkah workflow khusus subkategori dan tidak melalui tahap default input surat pesanan.');
-        abort_unless(in_array($spj->pengadaan_step ?: 'input_pesanan', ['input_pesanan'], true), 403, 'Tahap pesanan sudah ditutup.');
+        $customWorkflow = $this->hasCustomWorkflowForSpj($spj);
+        $workflowStep = $customWorkflow ? $this->currentWorkflowStep($spj) : null;
+        $pesananUsesWorkflowSlot = $customWorkflow && $workflowStep
+            && $this->workflowStageKind($workflowStep, $spj) === 'input_pesanan';
+        $legacyWorkflowPesanan = $spj->pengadaan_step === 'workflow'
+            && $pesananUsesWorkflowSlot
+            && blank($spj->no_surat_pesanan);
+        abort_unless(($spj->pengadaan_step ?: 'input_pesanan') === 'input_pesanan' || $legacyWorkflowPesanan, 403, 'Tahap pesanan sudah ditutup.');
         $data = $request->validate([
             'no_surat_pesanan' => ['required', 'string', 'max:255'],
             'tgl_surat_pesanan' => ['nullable', 'date'],
@@ -541,23 +568,48 @@ class PengadaanWorkflowController extends Controller
             ]);
         }
         $from = $spj->pengadaan_step ?: 'input_pesanan';
+        $nextWorkflowStep = $customWorkflow
+            ? ($pesananUsesWorkflowSlot ? $this->nextWorkflowStep($workflowStep, $spj) : $workflowStep)
+            : null;
+        if ($customWorkflow) {
+            $nextWorkflowStep = $this->workflowStepByIdentity('pendukung ppk', $spj) ?: $nextWorkflowStep;
+        }
+        $nextPengadaanStep = $customWorkflow && $nextWorkflowStep
+            ? $this->workflowStageKind($nextWorkflowStep, $spj)
+            : 'upload_foto';
+        if (! in_array($nextPengadaanStep, ['upload_foto', 'validasi_barang', 'input_bast'], true)) {
+            $nextPengadaanStep = 'workflow';
+        }
         $spjData = $data;
         unset($spjData['jangka_waktu_pekerjaan']);
-        $spj->update($spjData + ['pengadaan_step' => 'upload_foto']);
+        $spj->update($spjData + [
+            'pengadaan_step' => $nextPengadaanStep,
+            'pengadaan_workflow_step_id' => $customWorkflow ? $nextWorkflowStep?->id : null,
+        ]);
         DB::table('master_spjs')->where('spj_id', $spj->id)->update([
             'no_surat_pesanan' => $data['no_surat_pesanan'],
+            'rincian_belanja' => $data['rincian_belanja'],
             'tgl_surat_pesanan' => $data['tgl_surat_pesanan'] ?? null,
             'idpaket' => $data['idpaket'],
             'jangka_waktu_pekerjaan' => $data['jangka_waktu_pekerjaan'] ?? null,
             'updated_at' => now(),
         ]);
-        $this->log($spj, 'Input surat pesanan', $from, 'upload_foto', 'Nomor: ' . $data['no_surat_pesanan'] . '; ID paket: ' . $data['idpaket']);
-        return back()->with('success', 'Data surat pesanan tersimpan. Tugas diteruskan kepada Pendukung PPK sesuai subkategori.');
+        $nextName = $nextWorkflowStep ? $this->workflowStepName($nextWorkflowStep) : 'Pendukung PPK';
+        $this->log($spj, 'Input surat pesanan', $from, $nextPengadaanStep, 'Nomor: ' . $data['no_surat_pesanan'] . '; ID paket: ' . $data['idpaket']);
+        return back()->with('success', 'Data surat pesanan tersimpan. Tugas diteruskan kepada ' . $nextName . '.');
     }
 
     public function storeFoto(Request $request, Spj $spj)
     {
-        abort_unless($this->isAssignedPendukung($spj) || auth()->user()->hasRole('Administrator') || auth()->user()->hasRole('Super Admin'), 403);
+        $customWorkflow = $this->hasCustomWorkflowForSpj($spj);
+        $workflowStep = $customWorkflow && $spj->pengadaan_step === 'upload_foto'
+            ? $this->workflowStepByIdentity('pendukung ppk', $spj)
+            : $this->currentWorkflowStep($spj);
+        $isWorkflowPendukung = $workflowStep
+            && $customWorkflow
+            && $this->workflowStageKind($workflowStep, $spj) === 'upload_foto';
+        abort_unless(auth()->user()->hasRole('Super Admin') || $this->isAssignedPendukung($spj), 403,
+            'Form penerimaan hanya dapat diakses Pendukung PPK yang ditugaskan pada subkategori SPJ ini.');
         abort_unless($spj->pengadaan_step === 'upload_foto', 403, 'SPJ belum berada pada tahap unggah foto.');
         $data = $request->validate([
             'foto_barang_datang' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
@@ -574,7 +626,8 @@ class PengadaanWorkflowController extends Controller
         }
         $receiptId = (string) Str::uuid();
         $isComplete = $data['status_penerimaan'] === 'selesai';
-        DB::transaction(function () use ($spj, $data, $paths, $receiptId, $isComplete, $from) {
+        $nextWorkflowStep = $isComplete && $isWorkflowPendukung ? $this->nextWorkflowStep($workflowStep, $spj) : null;
+        DB::transaction(function () use ($spj, $data, $paths, $receiptId, $isComplete, $from, $isWorkflowPendukung, $workflowStep, $nextWorkflowStep) {
             DB::table('spj_barang_datang')->insert([
                 'id' => $receiptId, 'spj_id' => $spj->id, 'tanggal_datang' => $data['tgl_barang_datang'],
                 'status_penerimaan' => $data['status_penerimaan'],
@@ -584,6 +637,15 @@ class PengadaanWorkflowController extends Controller
             ]);
             $firstReceipt = DB::table('spj_barang_datang')->where('spj_id', $spj->id)->count() === 1;
             $updates = ['pengadaan_step' => $isComplete ? 'validasi_barang' : 'upload_foto'];
+            if ($isWorkflowPendukung && $isComplete) {
+                $updates['pengadaan_workflow_step_id'] = $nextWorkflowStep?->id;
+                if (Schema::hasTable('pengadaan_workflow_approvals')) {
+                    DB::table('pengadaan_workflow_approvals')->updateOrInsert(
+                        ['spj_id' => $spj->id, 'workflow_step_id' => $workflowStep->id],
+                        ['id' => (string) Str::uuid(), 'user_id' => auth()->id(), 'status' => 'Selesai', 'catatan' => $data['keterangan_barang_datang'] ?? null, 'acted_at' => now(), 'updated_at' => now(), 'created_at' => now()]
+                    );
+                }
+            }
             if ($firstReceipt) {
                 $updates += [
                     'foto_barang_datang' => $paths['foto_barang_datang'],
@@ -1150,7 +1212,7 @@ class PengadaanWorkflowController extends Controller
     {
         $this->authorizeAdmin();
         $subKategoris = SubKategoriRkbu::query()->with('pendukungPpk')->orderBy('nama_sub_kategori_rkbu')->get();
-        $users = User::query()->whereHas('roles', fn($q) => $q->where('nama_role', 'Pendukung PPK'))
+        $users = User::query()->where('status_user', 'aktif')->whereHas('roles', fn($q) => $q->where('nama_role', 'Pendukung PPK'))
             ->orderBy('nama')->get(['id', 'nama', 'username']);
         return view('usulan_belanja.pengadaan.assignments', compact('subKategoris', 'users'));
     }
@@ -1163,7 +1225,7 @@ class PengadaanWorkflowController extends Controller
             DB::table('sub_kategori_pendukung_ppk')->where('sub_kategori_rkbu_id', $subKategori->id_sub_kategori_rkbu)->delete();
             return back()->with('success', 'Penugasan Pendukung PPK dihapus.');
         }
-        abort_unless(User::query()->whereKey($data['user_id'])->whereHas('roles', fn($q) => $q->where('nama_role', 'Pendukung PPK'))->exists(), 422, 'User harus memiliki role Pendukung PPK.');
+        abort_unless(User::query()->whereKey($data['user_id'])->where('status_user', 'aktif')->whereHas('roles', fn($q) => $q->where('nama_role', 'Pendukung PPK'))->exists(), 422, 'Pilih pengguna aktif dengan role Pendukung PPK.');
         DB::table('sub_kategori_pendukung_ppk')->updateOrInsert(
             ['sub_kategori_rkbu_id' => $subKategori->id_sub_kategori_rkbu],
             ['id' => (string) Str::uuid(), 'user_id' => $data['user_id'], 'updated_at' => now(), 'created_at' => now()]
@@ -1397,6 +1459,25 @@ class PengadaanWorkflowController extends Controller
         $steps = $this->workflowStepQuery()->where('ws.workflow_id', $step->workflow_id)->orderBy('ws.step_order')->get();
         $pengurusStep = $steps->first(fn ($candidate) => $this->matchesWorkflowIdentity($candidate, 'pengurus barang'));
         return $pengurusStep && $step->step_order > $pengurusStep->step_order;
+    }
+
+    private function workflowStageKind(object $step, Spj $spj): string
+    {
+        $name = strtolower(trim($this->workflowStepName($step)));
+        if (str_contains($name, 'pendukung ppk')) return 'upload_foto';
+        if (str_contains($name, 'pengurus barang')) return 'validasi_barang';
+        if ($name === 'admin pengadaan') {
+            $steps = $this->workflowStepsForSpj($spj, $step->workflow_id);
+            $pengurusStep = $steps->first(fn ($candidate) => $this->matchesWorkflowIdentity($candidate, 'pengurus barang'));
+            if (! $pengurusStep || $step->step_order < $pengurusStep->step_order) return 'input_pesanan';
+
+            $bastStep = $steps->first(fn ($candidate) => $this->isBastWorkflowStep($candidate, $spj));
+            return $bastStep && (string) $bastStep->id === (string) $step->id
+                ? 'input_bast'
+                : 'input_penyerahan_spj_admin';
+        }
+
+        return 'workflow';
     }
 
     private function isBendaharaReceiptStep(?string $stepName): bool

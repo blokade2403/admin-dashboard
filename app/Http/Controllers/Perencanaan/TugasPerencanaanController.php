@@ -18,7 +18,8 @@ class TugasPerencanaanController extends Controller
             ->orderBy('dateline_tugas')->get();
         $now = now();
         $urgentTasks = $tasks->filter(fn ($task) => !$task->tanggal_selesai && $task->dateline_tugas->lte($now->copy()->addDay()));
-        $month = request()->query('month', $year ? $year.'-01' : now()->format('Y-m'));
+        $defaultMonth = $year === (int) now()->format('Y') ? now()->format('Y-m') : ($year ? $year.'-01' : now()->format('Y-m'));
+        $month = request()->query('month', $defaultMonth);
         try {
             $calendarMonth = \Carbon\Carbon::createFromFormat('Y-m', $month)->startOfMonth();
         } catch (\Throwable $e) {

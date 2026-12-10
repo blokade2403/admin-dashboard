@@ -8,6 +8,7 @@ use App\Models\UsulanBelanja\UsulanBelanja;
 use App\Services\Workflow\UsulanBelanjaWorkflowService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class ValidasiUsulanBelanjaController extends Controller
 {
@@ -20,16 +21,39 @@ class ValidasiUsulanBelanjaController extends Controller
         $userId = auth()->id();
         $tahunAnggaranId = session('tahun_anggaran_id');
 
-        $ids = DB::table('approvals')
-            ->where('validator_user_id', $userId)
-            ->where('status', 'pending')
-            ->where('is_current', true)
-            ->pluck('workflow_instance_id')
+        $assignments = DB::table('position_assignments')
+            ->where('user_id', $userId)
+            ->where('is_active', true)
+            ->whereDate('tanggal_mulai', '<=', today())
+            ->where(fn ($query) => $query->whereNull('tanggal_selesai')->orWhereDate('tanggal_selesai', '>=', today()))
+            ->get(['id', 'position_id']);
+        $assignmentIds = $assignments->pluck('id');
+        $positionIds = $assignments->pluck('position_id')->filter()->unique();
+
+        $ids = DB::table('approvals as approval')
+            ->join('workflow_instances as instance', 'instance.id', '=', 'approval.workflow_instance_id')
+            ->join('usulan_belanjas as usulan', 'usulan.workflow_instance_id', '=', 'instance.id')
+            ->where('approval.status', 'pending')
+            ->where('approval.is_current', true)
+            ->whereColumn('approval.workflow_step_id', 'instance.current_step_id')
+            ->where('instance.status', 'proses')
+            ->where('usulan.status_usulan', 'proses')
+            ->where(function ($query) use ($userId, $assignmentIds, $positionIds) {
+                $query->where('approval.validator_user_id', $userId);
+                if ($assignmentIds->isNotEmpty()) {
+                    $query->orWhereIn('approval.position_assignment_id', $assignmentIds);
+                }
+                if ($positionIds->isNotEmpty()) {
+                    $query->orWhereIn('approval.position_id', $positionIds);
+                }
+            })
+            ->when($tahunAnggaranId, fn ($query) => $query->where('usulan.tahun_anggaran_id', $tahunAnggaranId))
+            ->pluck('approval.workflow_instance_id')
             ->unique();
 
         $baseQuery = UsulanBelanja::query()
             ->whereIn('workflow_instance_id', $ids)
-            ->where('tahun_anggaran_id', $tahunAnggaranId)
+            ->when($tahunAnggaranId, fn ($query) => $query->where('tahun_anggaran_id', $tahunAnggaranId))
             ->where('status_usulan', 'proses');
 
         $jenisKategoriRkbus = DB::table('usulan_belanjas as usulan')
@@ -81,12 +105,26 @@ class ValidasiUsulanBelanjaController extends Controller
         ValidasiUsulanBelanjaRequest $request,
         UsulanBelanja $usulanBelanja
     ) {
-        $this->workflow->prosesKeputusan(
-            $usulanBelanja->id,
-            $request->validated('aksi'),
-            $request->validated('catatan'),
-            $request->user()
-        );
+        try {
+            $this->workflow->prosesKeputusan(
+                $usulanBelanja->id,
+                $request->validated('aksi'),
+                $request->validated('catatan'),
+                $request->user()
+            );
+        } catch (RuntimeException $exception) {
+            if (str_starts_with($exception->getMessage(), 'Validator tidak ditemukan')) {
+                return back()->with('sweet_alert', [
+                    'title' => str_contains($exception->getMessage(), 'penugasan aktif')
+                        ? 'Pejabat PPTK belum aktif'
+                        : 'Validator belum ditentukan',
+                    'text' => $exception->getMessage(),
+                    'icon' => 'warning',
+                ]);
+            }
+
+            return back()->with('error', $exception->getMessage());
+        }
 
         return redirect()
             ->route('usulan-belanja.show', $usulanBelanja->id)

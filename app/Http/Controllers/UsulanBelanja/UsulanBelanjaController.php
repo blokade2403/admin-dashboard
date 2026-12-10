@@ -847,6 +847,16 @@ class UsulanBelanjaController extends Controller
                 auth()->user()
             );
         } catch (RuntimeException $exception) {
+            if (str_starts_with($exception->getMessage(), 'Validator tidak ditemukan')) {
+                return back()->with('sweet_alert', [
+                    'title' => str_contains($exception->getMessage(), 'penugasan aktif')
+                        ? 'Pejabat PPTK belum aktif'
+                        : 'Validator belum ditentukan',
+                    'text' => $exception->getMessage(),
+                    'icon' => 'warning',
+                ]);
+            }
+
             return back()->with('error', $exception->getMessage());
         }
 

@@ -9,7 +9,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/admin-dashboard.css') }}">
     <link rel="stylesheet" href="{{ asset('css/admin-shell.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/header-notifications.css') }}">
     @stack('styles')
+    <link rel="stylesheet" href="{{ asset('css/card-hover.css') }}?v={{ filemtime(public_path('css/card-hover.css')) }}">
 </head>
 <body class="admin-body">
 <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -25,6 +27,7 @@
     <symbol id="icon-package" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="M3 8v9l9 5 9-5V8m-9 5v9m-4-17 9 5"/></symbol>
     <symbol id="icon-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/></symbol>
     <symbol id="icon-bag" viewBox="0 0 24 24"><path d="M5 8h14l1 13H4L5 8zM9 9V6a3 3 0 0 1 6 0v3"/></symbol>
+    <symbol id="icon-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 9H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/></symbol>
     <symbol id="icon-list-check" viewBox="0 0 24 24"><path d="m3 6 2 2 4-4M3 12l2 2 4-4M3 18l2 2 4-4m4-9h8m-8 6h8m-8 6h8"/></symbol>
     <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 5h6l2 2h10v12H3z"/><path d="M3 9h18"/></symbol>
     <symbol id="icon-clipboard-check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 4.5h6a1.5 1.5 0 0 0-3-1 1.5 1.5 0 0 0-3 1zM8 13l2.5 2.5L16 10"/></symbol>
@@ -53,17 +56,77 @@
     <symbol id="icon-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
     <symbol id="icon-user-plus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m7-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m11-3v6m-3-3h6"/></symbol>
     <symbol id="icon-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 9-9L22 4l-2 2 2 2-3 3-2-2-4 4"/></symbol>
+    <symbol id="icon-wallet" viewBox="0 0 24 24"><path d="M4 5.5h15a2 2 0 0 1 2 2v12H5a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2h14v4"/><path d="M21 11h-5a2 2 0 0 0 0 4h5z"/><path d="M16 13h.01"/></symbol>
+    <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></symbol>
 </svg>
 <div class="app-shell">
     @include('layouts.partials.sidebar')
     <main class="main-area">
         <header class="topbar admin-topbar">
             <div class="topbar-left"><button class="topbar-menu" type="button" data-sidebar-toggle aria-label="Buka navigasi"><svg><use href="#icon-panel-left"/></svg></button><nav class="crumb" aria-label="Breadcrumb"><span>Si-Penguin</span><svg><use href="#icon-chevron-right"/></svg><strong>@yield('breadcrumb', 'Dashboard')</strong></nav></div>
-            <div class="topbar-right"><span class="period-chip"><svg><use href="#icon-calendar"/></svg>{{ session('tahun_anggaran', 'Tahun aktif') }}@if(session('fase_tahun_anggaran')) · {{ session('fase_tahun_anggaran') }}@endif</span><a class="topbar-profile" href="{{ route('profile.edit') }}"><span class="top-avatar">{{ mb_strtoupper(mb_substr(session('nama', 'P'), 0, 1)) }}</span><span class="topbar-profile-copy"><strong>{{ session('nama', 'Pengguna') }}</strong><small>{{ session('nama_jabatan', 'Pengguna') }}</small></span><svg class="profile-chevron"><use href="#icon-chevron-down"/></svg></a></div>
+            <div class="topbar-right">
+                <span class="period-chip"><svg><use href="#icon-calendar"/></svg>{{ session('tahun_anggaran', 'Tahun aktif') }}@if(session('fase_tahun_anggaran')) | {{ session('fase_tahun_anggaran') }}@endif</span>
+                @php($headerApprovalTotal = (int) ($rkbuApprovalCount ?? 0) + (int) ($usulanBelanjaApprovalCount ?? 0))
+                <details class="header-notifications">
+                    <summary aria-label="Notifikasi approval" title="Notifikasi approval">
+                        <svg><use href="#icon-bell"/></svg>
+                        @if($headerApprovalTotal > 0)<span class="header-notification-total">{{ $headerApprovalTotal > 99 ? '99+' : $headerApprovalTotal }}</span>@endif
+                    </summary>
+                    <div class="header-notifications-menu">
+                        <div class="header-notifications-heading"><strong>Notifikasi</strong><span>{{ number_format($headerApprovalTotal) }} menunggu</span></div>
+                        @if(($rkbuApprovalCount ?? 0) > 0 && Route::has('workflowapproval.index'))
+                            <a class="header-notification-item" href="{{ route('workflowapproval.index') }}">
+                                <span class="header-notification-icon"><svg><use href="#icon-bell"/></svg></span>
+                                <span class="header-notification-copy"><strong>Approval RKBU</strong><small>Menunggu validasi</small></span>
+                                <b>{{ $rkbuApprovalCount > 99 ? '99+' : $rkbuApprovalCount }}</b>
+                            </a>
+                        @endif
+                        @if(($usulanBelanjaApprovalCount ?? 0) > 0 && Route::has('usulan-belanja.validasi.index'))
+                            <a class="header-notification-item" href="{{ route('usulan-belanja.validasi.index') }}">
+                                <span class="header-notification-icon is-cart"><svg><use href="#icon-cart"/></svg></span>
+                                <span class="header-notification-copy"><strong>Approval Usulan Belanja</strong><small>Menunggu validasi</small></span>
+                                <b>{{ $usulanBelanjaApprovalCount > 99 ? '99+' : $usulanBelanjaApprovalCount }}</b>
+                            </a>
+                        @endif
+                        @if($headerApprovalTotal === 0)<p class="header-notifications-empty">Tidak ada approval yang menunggu.</p>@endif
+                    </div>
+                </details>
+                @php($spjWorkflowPendingCount = (int) ($pengadaanApprovalCount ?? 0))
+                @php($spjNotificationTotal = $spjWorkflowPendingCount + (int) ($spjAvailableCount ?? 0))
+                @php($canSeeSpjNotifications = auth()->user() && (auth()->user()->hasRole('Administrator') || auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Admin Pengadaan') || auth()->user()->hasRole('Pendukung PPK') || auth()->user()->hasRole('Pengurus Barang') || auth()->user()->hasRole('PPK') || auth()->user()->hasRole('PPBJ') || auth()->user()->hasRole('PPTK') || auth()->user()->hasRole('Verifikator') || auth()->user()->hasRole('Verifikator Pengadaan') || auth()->user()->hasRole('PPK Keuangan') || auth()->user()->hasRole('Bendahara')))
+                @if(($spjNotificationTotal > 0 || $canSeeSpjNotifications) && Route::has('usulan-belanja.spj.index'))
+                    <details class="header-notifications header-notifications-spj">
+                        <summary aria-label="Notifikasi SPJ tersedia" title="Notifikasi SPJ tersedia">
+                            <svg><use href="#icon-cart"/></svg>
+                            @if($spjNotificationTotal > 0)<span class="header-notification-total">{{ $spjNotificationTotal > 99 ? '99+' : $spjNotificationTotal }}</span>@endif
+                        </summary>
+                        <div class="header-notifications-menu">
+                            <div class="header-notifications-heading"><strong>Notifikasi SPJ</strong><span>{{ number_format($spjNotificationTotal) }} menunggu</span></div>
+                            @if($spjWorkflowPendingCount > 0 && Route::has('usulan-belanja.pengadaan.index'))
+                                <a class="header-notification-item" href="{{ route('usulan-belanja.pengadaan.index') }}">
+                                    <span class="header-notification-icon is-cart"><svg><use href="#icon-cart"/></svg></span>
+                                    <span class="header-notification-copy"><strong>Tahap SPJ menunggu tindakan Anda</strong><small>Verifikasi atau lengkapi tahap pengadaan yang ditugaskan.</small></span>
+                                    <b>{{ $spjWorkflowPendingCount > 99 ? '99+' : $spjWorkflowPendingCount }}</b>
+                                </a>
+                            @endif
+                            @if(($spjAvailableCount ?? 0) > 0)
+                                <a class="header-notification-item" href="{{ route('usulan-belanja.spj.index') }}">
+                                    <span class="header-notification-icon is-cart"><svg><use href="#icon-cart"/></svg></span>
+                                    <span class="header-notification-copy"><strong>Usulan siap dibuatkan SPJ</strong><small>Masih ada volume item yang belum dialokasikan.</small></span>
+                                    <b>{{ $spjAvailableCount > 99 ? '99+' : $spjAvailableCount }}</b>
+                                </a>
+                            @endif
+                            @if($spjNotificationTotal === 0)<p class="header-notifications-empty">Tidak ada tahap SPJ yang menunggu tindakan Anda.</p>@endif
+                        </div>
+                    </details>
+                @endif
+                <a class="topbar-profile" href="{{ route('profile.edit') }}"><span class="top-avatar">{{ mb_strtoupper(mb_substr(session('nama', 'P'), 0, 1)) }}</span><span class="topbar-profile-copy"><strong>{{ session('nama', 'Pengguna') }}</strong><small>{{ session('nama_jabatan', 'Pengguna') }}</small></span><svg class="profile-chevron"><use href="#icon-chevron-down"/></svg></a>
+            </div>
         </header>
         <div class="content-wrap">@yield('content')</div>
     </main>
 </div>
 <script src="{{ asset('js/admin-dashboard.js') }}" defer></script>
 @stack('scripts')
+@include('layouts.partials.sweet-alert')
 </body></html>

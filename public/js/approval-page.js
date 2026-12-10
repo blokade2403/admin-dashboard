@@ -97,6 +97,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const use = document.createElementNS('http://www.w3.org/2000/svg', 'use'); use.setAttribute('href', `#${icon}`); svg.append(use); button.append(svg);
         button.addEventListener('click', handler); return button;
     };
+    const createIconLink = (icon, label, url, className, newTab = false) => {
+        const link = document.createElement('a');
+        link.className = className; link.href = url; link.title = label; link.setAttribute('aria-label', label);
+        if (newTab) { link.target = '_blank'; link.rel = 'noopener'; }
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use'); use.setAttribute('href', `#${icon}`); svg.append(use); link.append(svg);
+        return link;
+    };
     const getActionUrls = row => {
         const doc = parseMarkup(row.action);
         const urls = {};
@@ -163,6 +172,12 @@ document.addEventListener('DOMContentLoaded', () => {
         totalCell.append(total, balance);
         const actions = document.createElement('td'); actions.className = 'approval-actions'; const urls = getActionUrls(row); state.rowUrls ||= new Map(); state.rowUrls.set(String(row.id), urls);
         actions.append(createIconButton('icon-eye', 'Lihat detail', 'table-action action-detail', () => openDetail(String(row.id), urls), !urls.detail));
+        const previewUrl = sameOriginUrl(row.analysis_preview);
+        const downloadUrl = sameOriginUrl(row.analysis_download);
+        if (previewUrl && downloadUrl) {
+            actions.append(createIconLink('icon-file-chart', 'Preview analisa', previewUrl, 'table-action action-analysis-preview', true));
+            actions.append(createIconLink('icon-download', 'Download analisa', downloadUrl, 'table-action action-analysis-download'));
+        }
         if (row.status === 'pending' && app.dataset.isSuperAdmin !== '1') {
             if (urls.approve) actions.append(createIconButton('icon-check', 'Setujui usulan', 'table-action action-approve', () => openAction('approve', String(row.id), urls)));
             if (urls.reject) actions.append(createIconButton('icon-x', 'Tolak usulan', 'table-action action-reject', () => openAction('reject', String(row.id), urls)));

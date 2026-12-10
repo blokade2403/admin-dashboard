@@ -68,6 +68,7 @@
                                     'user' => $workflowStep->validatorRole->nama_validator ?? $workflowStep->position->nama_jabatan ?? 'Validator belum dipilih',
                                     default => 'Validator belum dipilih',
                                 };
+                                if ($workflowStep->is_pptk_step) $validatorName = 'PPTK sesuai pemetaan subkategori';
                                 $stepPayload = ['id' => $workflowStep->getRouteKey()];
                                 foreach ($page['fields'] as $field) $stepPayload[$field['name']] = $workflowStep->getAttribute($field['name']);
                             @endphp

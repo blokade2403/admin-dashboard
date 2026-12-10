@@ -154,6 +154,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/monitoring-anggaran/keseluruhan', [MonitoringAnggaranController::class, 'keseluruhan'])->name('monitoring-anggaran.keseluruhan');
     Route::get('/monitoring-anggaran/laporan-bulanan', LaporanRealisasiBulananController::class)->name('monitoring-anggaran.laporan-bulanan');
     Route::get('/rba-ikhtisar', [RbaIkhtisarController::class, 'index'])->name('rba-ikhtisar.index');
+    Route::post('/rba-ikhtisar/items', [RbaIkhtisarController::class, 'storeItem'])->name('rba-ikhtisar.items.store');
+    Route::put('/rba-ikhtisar/items/{item}', [RbaIkhtisarController::class, 'updateItem'])->name('rba-ikhtisar.items.update');
+    Route::delete('/rba-ikhtisar/items/{item}', [RbaIkhtisarController::class, 'destroyItem'])->name('rba-ikhtisar.items.destroy');
     Route::get('/setting-input/rba-ikhtisar', [RbaIkhtisarController::class, 'mappings'])->name('rba-ikhtisar.mappings');
     Route::get('/setting-input/rba-ikhtisar/{item}/mapping', [RbaIkhtisarController::class, 'editMapping'])->name('rba-ikhtisar.mapping.edit');
     Route::put('/setting-input/rba-ikhtisar/{item}/mapping', [RbaIkhtisarController::class, 'updateMappings'])->name('rba-ikhtisar.mapping.update');
@@ -357,8 +360,10 @@ Route::middleware('auth')->group(function () {
             ])->name('rekap.show');
 
             Route::get('/spj', [SpjUsulanBelanjaController::class, 'index'])
+                ->middleware('checkRole:Admin Pengadaan,PPK,PPBJ,Pengurus Barang,Administrator,Super Admin')
                 ->name('spj.index');
             Route::get('/spj/penyedia', [SpjUsulanBelanjaController::class, 'byProvider'])
+                ->middleware('checkRole:Admin Pengadaan,PPK,PPBJ,Pengurus Barang,Administrator,Super Admin')
                 ->name('spj.providers');
             Route::get('/spj/{spj}', [SpjUsulanBelanjaController::class, 'show'])
                 ->name('spj.show');

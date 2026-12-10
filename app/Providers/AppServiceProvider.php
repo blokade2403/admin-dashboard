@@ -25,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Carbon::setLocale('id');
-        View::composer('layouts.header', ApprovalNotificationComposer::class);
+        View::composer('layouts.admin', ApprovalNotificationComposer::class);
         View::composer(['layouts.sidebar', 'login.index'], function ($view) {
             $imageColumn = $view->name() === 'layouts.sidebar' ? 'gambar3' : 'gambar4';
             $image = Schema::hasTable('judul_headers')
