@@ -59,13 +59,13 @@
 @endsection
 @push('styles')
     @if (is_file(public_path('css/rba-ikhtisar.css')))
-        <link rel="stylesheet" href="{{ asset('css/rba-ikhtisar.css') }}?v={{ filemtime(public_path('css/rba-ikhtisar.css')) }}">
+        <link rel="stylesheet" href="{{ asset('css/rba-ikhtisar.css') }}">
     @else
         <style>{!! file_get_contents(resource_path('css/rba-ikhtisar.css')) !!}</style>
     @endif
 @endpush
 @push('scripts')
     @if (is_file(public_path('js/rba-ikhtisar.js')))
-        <script src="{{ asset('js/rba-ikhtisar.js') }}?v={{ filemtime(public_path('js/rba-ikhtisar.js')) }}" defer></script>
+        <script src="{{ asset('js/rba-ikhtisar.js') }}" defer></script>
     @endif
 @endpush

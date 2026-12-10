@@ -62,12 +62,8 @@
 @endif
 @endsection
 @push('styles')
-    @if (is_file(public_path('css/approval-page.css')))
-        <link rel="stylesheet" href="{{ asset('css/approval-page.css') }}?v={{ filemtime(public_path('css/approval-page.css')) }}">
-    @endif
+    <link rel="stylesheet" href="{{ asset('css/approval-page.css') }}">
 @endpush
 @push('scripts')
-    @if (is_file(public_path('js/approval-page.js')))
-        <script src="{{ asset('js/approval-page.js') }}?v={{ filemtime(public_path('js/approval-page.js')) }}" defer></script>
-    @endif
+    <script src="{{ asset('js/approval-page.js') }}" defer></script>
 @endpush
