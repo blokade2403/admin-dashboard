@@ -4,7 +4,11 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}">
     <link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/rkbu-modules.css') }}?v={{ filemtime(public_path('css/rkbu-modules.css')) }}">
+    @if (is_file(public_path('css/rkbu-modules.css')))
+        <link rel="stylesheet" href="{{ asset('css/rkbu-modules.css') }}">
+    @else
+        <style>{!! file_get_contents(resource_path('css/rkbu-modules.css')) !!}</style>
+    @endif
 @endpush
 @section('content')
     @php
