@@ -11,7 +11,9 @@
     <link rel="stylesheet" href="{{ asset('css/admin-shell.css') }}">
     <link rel="stylesheet" href="{{ asset('css/header-notifications.css') }}">
     @stack('styles')
-    <link rel="stylesheet" href="{{ asset('css/card-hover.css') }}?v={{ filemtime(public_path('css/card-hover.css')) }}">
+    @if (is_file(public_path('css/card-hover.css')))
+        <link rel="stylesheet" href="{{ asset('css/card-hover.css') }}?v={{ filemtime(public_path('css/card-hover.css')) }}">
+    @endif
 </head>
 <body class="admin-body">
 <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

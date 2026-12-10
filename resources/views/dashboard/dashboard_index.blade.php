@@ -37,5 +37,13 @@
     <footer class="dash-footer"><span>Si-Penguin • Ringkasan operasional</span><span>Data ditampilkan sesuai tahun anggaran terpilih dan hak akses akun.</span></footer>
 </div>
 @endsection
-@push('styles')<link rel="stylesheet" href="{{ asset('css/dashboard-overview.css') }}?v={{ filemtime(public_path('css/dashboard-overview.css')) }}">@endpush
-@push('scripts')<script src="{{ asset('js/dashboard-overview.js') }}?v={{ filemtime(public_path('js/dashboard-overview.js')) }}" defer></script>@endpush
+@push('styles')
+    @if (is_file(public_path('css/dashboard-overview.css')))
+        <link rel="stylesheet" href="{{ asset('css/dashboard-overview.css') }}?v={{ filemtime(public_path('css/dashboard-overview.css')) }}">
+    @endif
+@endpush
+@push('scripts')
+    @if (is_file(public_path('js/dashboard-overview.js')))
+        <script src="{{ asset('js/dashboard-overview.js') }}?v={{ filemtime(public_path('js/dashboard-overview.js')) }}" defer></script>
+    @endif
+@endpush

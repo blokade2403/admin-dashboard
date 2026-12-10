@@ -15,7 +15,11 @@ return [
     |
     */
 
-    'default' => env('CACHE_STORE', 'database'),
+    // Keep database caching when available, and fall back to files if the
+    // hosting database has not had Laravel's cache tables created yet.
+    'default' => env('CACHE_STORE', 'failover') === 'database'
+        ? 'failover'
+        : env('CACHE_STORE', 'failover'),
 
     /*
     |--------------------------------------------------------------------------
@@ -95,7 +99,7 @@ return [
             'driver' => 'failover',
             'stores' => [
                 'database',
-                'array',
+                'file',
             ],
         ],
 
