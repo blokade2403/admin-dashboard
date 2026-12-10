@@ -829,8 +829,16 @@
     </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/user-admin.css') }}?v={{ filemtime(public_path('css/user-admin.css')) }}">
+    @if (is_file(public_path('css/user-admin.css')))
+        <link rel="stylesheet" href="{{ asset('css/user-admin.css') }}">
+    @else
+        <style>{!! file_get_contents(resource_path('css/user-admin.css')) !!}</style>
+    @endif
 @endpush
 @push('scripts')
-    <script src="{{ asset('js/user-admin.js') }}" defer></script>
+    @if (is_file(public_path('js/user-admin.js')))
+        <script src="{{ asset('js/user-admin.js') }}" defer></script>
+    @else
+        <script>{!! file_get_contents(resource_path('js/user-admin.js')) !!}</script>
+    @endif
 @endpush
