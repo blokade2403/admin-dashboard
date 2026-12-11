@@ -305,7 +305,7 @@ class RkbuModalAlkesController extends Controller
             'kondisi_baik',
             'kondisi_rusak_berat',
             'user_pengguna',
-        ]), $this->analysisRules());
+        ]), $this->analysisSubmissionRules());
         if ($validator->fails()) {
             return response()->json(['success' => false, 'message' => 'Wajib untuk Input Analisa Kebutuhan RKBU'], 422);
         }
@@ -339,7 +339,7 @@ class RkbuModalAlkesController extends Controller
                 continue;
             }
 
-            $hasIncompleteAnalysis = ! auth()->user()->hasRole('Super Admin') && collect($details[$id]->only([
+            $hasIncompleteAnalysis = validator($details[$id]->only([
                 'latar_belakang',
                 'pembahasan_analisis',
                 'maksud_tujuan',
@@ -349,7 +349,7 @@ class RkbuModalAlkesController extends Controller
                 'kondisi_baik',
                 'kondisi_rusak_berat',
                 'user_pengguna',
-            ]))->contains(fn($value) => $value === null || $value === '');
+            ]), $this->analysisSubmissionRules())->fails();
             if ($hasIncompleteAnalysis) {
                 $results[] = ['id' => $id, 'success' => false, 'message' => 'Wajib untuk Input Analisa Kebutuhan RKBU'];
                 continue;
@@ -700,18 +700,31 @@ class RkbuModalAlkesController extends Controller
 
     private function analysisRules(): array
     {
-        $required = auth()->user()->hasRole('Super Admin') ? 'nullable' : 'required';
-
         return [
-            'latar_belakang' => $required . '|string',
-            'pembahasan_analisis' => $required . '|string',
-            'maksud_tujuan' => $required . '|string',
-            'target_sasaran' => $required . '|string',
-            'standar_kebutuhan' => $required . '|integer|min:0',
-            'eksisting' => $required . '|integer|min:0',
-            'kondisi_baik' => $required . '|integer|min:0',
-            'kondisi_rusak_berat' => $required . '|integer|min:0',
-            'user_pengguna' => $required . '|string',
+            'latar_belakang' => 'nullable|string',
+            'pembahasan_analisis' => 'nullable|string',
+            'maksud_tujuan' => 'nullable|string',
+            'target_sasaran' => 'nullable|string',
+            'standar_kebutuhan' => 'nullable|integer|min:0',
+            'eksisting' => 'nullable|integer|min:0',
+            'kondisi_baik' => 'nullable|integer|min:0',
+            'kondisi_rusak_berat' => 'nullable|integer|min:0',
+            'user_pengguna' => 'nullable|string',
+        ];
+    }
+
+    private function analysisSubmissionRules(): array
+    {
+        return [
+            'latar_belakang' => 'required|string',
+            'pembahasan_analisis' => 'required|string',
+            'maksud_tujuan' => 'required|string',
+            'target_sasaran' => 'required|string',
+            'standar_kebutuhan' => 'required|integer|min:0',
+            'eksisting' => 'required|integer|min:0',
+            'kondisi_baik' => 'required|integer|min:0',
+            'kondisi_rusak_berat' => 'required|integer|min:0',
+            'user_pengguna' => 'required|string',
         ];
     }
 

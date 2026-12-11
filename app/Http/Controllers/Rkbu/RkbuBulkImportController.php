@@ -88,16 +88,16 @@ class RkbuBulkImportController extends Controller
             $requiredNumbers = $module === 'pegawai'
                 ? ['bulan','koefisien_remunerasi','koefisien_gaji']
                 : (in_array($module, ['modal_kantor', 'modal_alkes'], true)
-                    ? ['volume_1','harga_satuan','standar_kebutuhan','eksisting','kondisi_baik','kondisi_rusak_berat']
+                    ? ['volume_1','harga_satuan']
                     : ['volume_1','harga_satuan']);
             if (trim((string) ($r[$nameField] ?? '')) === '') $errors[] = "Baris {$line}: {$nameField} wajib diisi.";
             foreach ($requiredNumbers as $field) if (!is_numeric($r[$field] ?? null) || (float) $r[$field] < ($field === 'bulan' || $field === 'volume_1' ? 1 : 0)) $errors[] = "Baris {$line}: {$field} harus bernilai valid.";
+            foreach (['volume_2','gaji_pokok','remunerasi','bpjs_kesehatan','bpjs_tk','bpjs_jht','eksisting','standar_kebutuhan','kondisi_baik','kondisi_rusak_berat'] as $field) if (isset($r[$field]) && trim((string) $r[$field]) !== '' && (!is_numeric($r[$field]) || (float) $r[$field] < 0)) $errors[] = "Baris {$line}: {$field} harus >= 0.";
             if (in_array($module, ['modal_kantor', 'modal_alkes'], true)) {
-                foreach (['latar_belakang','pembahasan_analisis','maksud_tujuan','target_sasaran','user_pengguna'] as $field) {
-                    if (trim((string) ($r[$field] ?? '')) === '') $errors[] = "Baris {$line}: {$field} wajib diisi.";
+                foreach (['standar_kebutuhan','eksisting','kondisi_baik','kondisi_rusak_berat','latar_belakang','pembahasan_analisis','maksud_tujuan','target_sasaran','user_pengguna'] as $field) {
+                    if (trim((string) ($r[$field] ?? '')) === '') $r[$field] = null;
                 }
             }
-            foreach (['volume_2','gaji_pokok','remunerasi','bpjs_kesehatan','bpjs_tk','bpjs_jht','eksisting','standar_kebutuhan'] as $field) if (isset($r[$field]) && $r[$field] !== '' && (!is_numeric($r[$field]) || (float) $r[$field] < 0)) $errors[] = "Baris {$line}: {$field} harus >= 0.";
             if (count($errors) === $rowErrorCount) $data[] = [$r, $sub];
         }
         if ($errors) return back()->withErrors(['file' => implode(' ', array_slice($errors, 0, 8)) . (count($errors) > 8 ? ' Kesalahan lainnya: ' . (count($errors) - 8) : '')]);
