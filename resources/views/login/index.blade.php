@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/admin-dashboard.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/admin-dashboard.css') }}?v=2">
     @if (is_file(public_path('css/card-hover.css')))
         <link rel="stylesheet" href="{{ asset('css/card-hover.css') }}">
     @endif
@@ -91,7 +91,7 @@
                 </div>
                 <div class="auth-field">
                     <label for="tahun_anggaran_id">Tahun anggaran</label>
-                    <div class="auth-input-wrap select-wrap"><svg class="field-icon"><use href="#icon-calendar"/></svg><select id="tahun_anggaran_id" name="tahun_anggaran_id" required @disabled($tahun->isEmpty())><option value="" disabled @selected(!old('tahun_anggaran_id'))>Pilih tahun anggaran</option>@foreach($tahun as $item)<option value="{{ $item->id }}" @selected((string) old('tahun_anggaran_id') === (string) $item->id)>{{ $item->nama_tahun_anggaran }}</option>@endforeach</select><svg class="select-chevron"><use href="#icon-chevron"/></svg></div>
+                    <div class="auth-input-wrap select-wrap auth-year-select"><svg class="field-icon"><use href="#icon-calendar"/></svg><input id="tahun_anggaran_search" type="search" role="combobox" aria-autocomplete="list" aria-controls="tahun_anggaran_options" aria-expanded="false" autocomplete="off" placeholder="Pilih tahun anggaran" required @disabled($tahun->isEmpty())><select id="tahun_anggaran_id" name="tahun_anggaran_id" required @disabled($tahun->isEmpty())><option value="" disabled @selected(!old('tahun_anggaran_id'))>Pilih tahun anggaran</option>@foreach($tahun as $item)<option value="{{ $item->id }}" @selected((string) old('tahun_anggaran_id') === (string) $item->id)>{{ $item->nama_tahun_anggaran }}</option>@endforeach</select><div class="auth-year-options" id="tahun_anggaran_options" role="listbox"></div><svg class="select-chevron"><use href="#icon-chevron"/></svg></div>
                     @error('tahun_anggaran_id')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <button id="submitBtn" class="auth-submit" type="submit" @disabled($tahun->isEmpty())><span id="submitBtnText">Masuk ke Sistem</span><svg id="submitBtnArrow"><use href="#icon-arrow"/></svg></button>
@@ -102,6 +102,6 @@
         <footer class="auth-footer"><span>© {{ now()->year }} Sistem RKBU</span><span>Perencanaan kebutuhan barang dan jasa</span></footer>
     </section>
 </main>
-<script src="{{ asset('js/login.js') }}" defer></script>
+<script src="{{ asset('js/login.js') }}?v=2" defer></script>
 </body>
 </html>

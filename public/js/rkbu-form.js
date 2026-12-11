@@ -102,7 +102,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const term = search.value.trim().toLocaleLowerCase();
         catalog?.querySelectorAll('.rb-catalog-item').forEach((item) => {
             const searchableText = `${item.dataset.componentName || ''} ${item.textContent || ''}`.toLocaleLowerCase();
-            item.hidden = !searchableText.includes(term);
+            const matches = searchableText.includes(term);
+            item.hidden = !matches;
+            item.style.display = matches ? '' : 'none';
         });
     });
     document.addEventListener('keydown', (event) => {
