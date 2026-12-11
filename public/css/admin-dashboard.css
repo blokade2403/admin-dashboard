@@ -23,3 +23,4 @@
 .auth-year-option:hover,.auth-year-option:focus,.auth-year-option[aria-selected=true]{background:#eff6ff;color:#1d4ed8;outline:0}
 .auth-year-option[aria-selected=true]{font-weight:700}
 .auth-year-empty{padding:10px 12px;color:#7b8da6;font-size:11px}
+.auth-year-select>input[type=hidden]{display:none!important}

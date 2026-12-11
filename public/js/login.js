@@ -19,10 +19,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const yearSearch = document.getElementById('tahun_anggaran_search');
     const yearList = document.getElementById('tahun_anggaran_options');
     const yearWrap = yearSearch?.closest('.auth-year-select');
+    const yearOptions = Array.from(document.querySelectorAll('#tahun_anggaran_data [data-value]'))
+        .map((option) => ({ value: option.dataset.value, label: option.textContent.trim() }));
 
     if (yearSelect && yearSearch && yearList && yearWrap) {
-        yearSelect.required = false;
-        yearSearch.value = yearSelect.selectedOptions[0]?.value ? yearSelect.selectedOptions[0].textContent.trim() : '';
+        yearSearch.value = yearOptions.find((option) => option.value === yearSelect.value)?.label || '';
 
         const closeYearOptions = () => {
             yearWrap.classList.remove('is-open');
@@ -31,19 +32,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const renderYearOptions = (query = yearSearch.value) => {
             const term = query.trim().toLocaleLowerCase();
             yearList.replaceChildren();
-            Array.from(yearSelect.options)
-                .filter((option) => option.value && option.textContent.toLocaleLowerCase().includes(term))
+            yearOptions
+                .filter((option) => option.label.toLocaleLowerCase().includes(term))
                 .forEach((option) => {
                     const button = document.createElement('button');
                     button.type = 'button';
                     button.className = 'auth-year-option';
                     button.setAttribute('role', 'option');
-                    button.setAttribute('aria-selected', option.selected ? 'true' : 'false');
-                    button.textContent = option.textContent.trim();
+                    button.setAttribute('aria-selected', option.value === yearSelect.value ? 'true' : 'false');
+                    button.textContent = option.label;
                     button.addEventListener('mousedown', (event) => event.preventDefault());
                     button.addEventListener('click', () => {
                         yearSelect.value = option.value;
-                        yearSearch.value = option.textContent.trim();
+                        yearSearch.value = option.label;
                         yearSearch.setCustomValidity('');
                         yearSelect.dispatchEvent(new Event('change', { bubbles: true }));
                         closeYearOptions();

@@ -8,7 +8,18 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/admin-dashboard.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('css/admin-dashboard.css') }}?v=3">
+    <style>
+        .auth-year-select{position:relative;z-index:5;overflow:visible}
+        .auth-year-select>input[type="search"]{flex:1;min-width:0;width:100%;padding-left:42px;padding-right:42px}
+        .auth-year-select>input[type="hidden"],.auth-year-select>#tahun_anggaran_data[hidden]{display:none!important}
+        .auth-year-options{position:absolute;display:none;top:calc(100% + 7px);left:0;right:0;z-index:50;max-height:210px;overflow:auto;padding:5px;border:1px solid #d8e2f0;border-radius:11px;background:#fff;box-shadow:0 12px 28px #14213d20}
+        .auth-year-select.is-open .auth-year-options{display:grid;gap:2px}
+        .auth-year-option{display:block;width:100%;padding:10px 12px;border:0;border-radius:7px;background:#fff;color:#526783;text-align:left;font:500 12px Inter,system-ui;cursor:pointer}
+        .auth-year-option:hover,.auth-year-option:focus,.auth-year-option[aria-selected="true"]{background:#eff6ff;color:#1d4ed8;outline:0}
+        .auth-year-option[aria-selected="true"]{font-weight:700}
+        .auth-year-empty{padding:10px 12px;color:#7b8da6;font-size:11px}
+    </style>
     @if (is_file(public_path('css/card-hover.css')))
         <link rel="stylesheet" href="{{ asset('css/card-hover.css') }}">
     @endif
@@ -90,8 +101,8 @@
                     @error('password')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="auth-field">
-                    <label for="tahun_anggaran_id">Tahun anggaran</label>
-                    <div class="auth-input-wrap select-wrap auth-year-select"><svg class="field-icon"><use href="#icon-calendar"/></svg><input id="tahun_anggaran_search" type="search" role="combobox" aria-autocomplete="list" aria-controls="tahun_anggaran_options" aria-expanded="false" autocomplete="off" placeholder="Pilih tahun anggaran" required @disabled($tahun->isEmpty())><select id="tahun_anggaran_id" name="tahun_anggaran_id" required @disabled($tahun->isEmpty())><option value="" disabled @selected(!old('tahun_anggaran_id'))>Pilih tahun anggaran</option>@foreach($tahun as $item)<option value="{{ $item->id }}" @selected((string) old('tahun_anggaran_id') === (string) $item->id)>{{ $item->nama_tahun_anggaran }}</option>@endforeach</select><div class="auth-year-options" id="tahun_anggaran_options" role="listbox"></div><svg class="select-chevron"><use href="#icon-chevron"/></svg></div>
+                    <label for="tahun_anggaran_search">Tahun anggaran</label>
+                    <div class="auth-input-wrap select-wrap auth-year-select"><svg class="field-icon"><use href="#icon-calendar"/></svg><input id="tahun_anggaran_search" type="search" role="combobox" aria-autocomplete="list" aria-controls="tahun_anggaran_options" aria-expanded="false" autocomplete="off" placeholder="Pilih tahun anggaran" required @disabled($tahun->isEmpty())><input type="hidden" id="tahun_anggaran_id" name="tahun_anggaran_id" value="{{ old('tahun_anggaran_id') }}" @disabled($tahun->isEmpty())><div id="tahun_anggaran_data" hidden>@foreach($tahun as $item)<span data-value="{{ $item->id }}">{{ $item->nama_tahun_anggaran }}</span>@endforeach</div><div class="auth-year-options" id="tahun_anggaran_options" role="listbox"></div><svg class="select-chevron"><use href="#icon-chevron"/></svg></div>
                     @error('tahun_anggaran_id')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <button id="submitBtn" class="auth-submit" type="submit" @disabled($tahun->isEmpty())><span id="submitBtnText">Masuk ke Sistem</span><svg id="submitBtnArrow"><use href="#icon-arrow"/></svg></button>
@@ -102,6 +113,6 @@
         <footer class="auth-footer"><span>© {{ now()->year }} Sistem RKBU</span><span>Perencanaan kebutuhan barang dan jasa</span></footer>
     </section>
 </main>
-<script src="{{ asset('js/login.js') }}?v=2" defer></script>
+<script src="{{ asset('js/login.js') }}?v=3" defer></script>
 </body>
 </html>
