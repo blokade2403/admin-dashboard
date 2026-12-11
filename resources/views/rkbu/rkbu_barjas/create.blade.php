@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 @section('title', (isset($barjas) ? 'Ubah' : 'Tambah') . ' RKBU Barjas')
 @section('breadcrumb', 'Perencanaan / ' . (isset($barjas) ? 'Ubah' : 'Tambah') . ' RKBU Barjas')
-@push('styles')<link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}"><link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}">@endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}"><link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=2">@endpush
 @section('content')
 @php
     $editing = isset($barjas);
@@ -39,4 +39,4 @@
 </main>
 <dialog class="rb-catalog-dialog" id="barjasCatalog"><form method="dialog"><header><b>Pilih Komponen</b><button aria-label="Tutup">×</button></header><input type="search" id="catalogSearch" placeholder="Cari nama atau kode komponen"><div class="rb-catalog-list">@foreach($komponens as $component)<button type="button" class="rb-catalog-item" data-component-name="{{ $component->nama_barang }}" data-component-unit="{{ $component->satuan }}" data-component-price="{{ $component->harga_barang }}"><b>{{ $component->nama_barang }}</b><small>{{ $component->kode_barang }} · {{ $component->satuan }} · Rp {{ number_format((float) $component->harga_barang, 0, ',', '.') }}</small></button>@endforeach</div></form></dialog>
 @endsection
-@push('scripts')<script src="{{ asset('js/rkbu-form.js') }}" defer></script><script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush
+@push('scripts')<script src="{{ asset('js/rkbu-form.js') }}?v=3" defer></script><script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush

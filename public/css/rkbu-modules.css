@@ -17,6 +17,8 @@
 .rb-module-index .rb-action-download:hover{border-color:#9be6c8!important;background:#f0fdf7!important}
 .rb-module-index .rb-table-footer{display:flex;justify-content:space-between;gap:14px;padding:14px 20px;color:#647792;font-size:12px}
 .rb-module-form .rb-form-card{padding:23px;border:1px solid #dfe7f1;border-radius:18px;background:#fff}
+.rb-module-form .rb-field{gap:10px}
+.rb-module-form .rb-field>span{display:block;line-height:1.45}
 .rb-module-form .rb-section-heading>div{display:flex;align-items:center;gap:12px}
 .rb-module-form .rb-section-heading h2{margin:0;color:#13233e;font-size:18px}
 .rb-module-form .rb-section-heading p{margin:4px 0 0;color:#71839b;font-size:12px;font-weight:400}

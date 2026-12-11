@@ -39,6 +39,7 @@ class RkbuModuleController extends Controller
             'route' => 'pegawai',
             'title' => 'RKBU Pegawai',
             'model' => RkbuDetailPegawai::class,
+            'jenis_kategori' => 'Pegawai',
             'quantity' => 'koefisien_remunerasi',
             'fields' => [
                 ['name' => 'nama_pegawai', 'label' => 'Nama Pegawai', 'type' => 'text'],
@@ -110,6 +111,7 @@ class RkbuModuleController extends Controller
             'route' => 'modal_kantor',
             'title' => 'RKBU Modal Kantor',
             'model' => RkbuDetailModal::class,
+            'jenis_kategori' => 'Modal Kantor',
             'category' => ['kantor', 'peralatan kantor'],
             'quantity' => 'volume',
             'fields' => self::MODAL_FIELDS,
@@ -516,7 +518,16 @@ class RkbuModuleController extends Controller
             ->with('kategori.jenis_kategori_rkbu')
             ->whereHas('kategori.jenis_kategori_rkbu');
 
-        if (isset(self::MODULES[$module]['category'])) {
+        if (isset(self::MODULES[$module]['jenis_kategori'])) {
+            $jenisKategori = self::MODULES[$module]['jenis_kategori'];
+            $query->whereHas('kategori.jenis_kategori_rkbu', function (Builder $typeQuery) use ($jenisKategori) {
+                $typeQuery->where('nama_jenis_kategori_rkbu', $jenisKategori);
+            });
+        } elseif ($module === 'persediaan') {
+            $query->whereHas('kategori.jenis_kategori_rkbu', function (Builder $typeQuery) {
+                $typeQuery->where('nama_jenis_kategori_rkbu', 'like', '%persediaan%');
+            });
+        } elseif (isset(self::MODULES[$module]['category'])) {
             $this->applyLabelFilter($query, self::MODULES[$module]['category']);
         }
 
@@ -602,7 +613,17 @@ class RkbuModuleController extends Controller
         $options = [];
 
         if (in_array('nama_barang', $fieldNames, true)) {
-            $options['komponens'] = Komponen::all();
+            $jenisKategoriIds = $this->subcategories($config['route'])
+                ->get()
+                ->pluck('kategori.id_jenis_kategori_rkbu')
+                ->filter()
+                ->unique()
+                ->values();
+
+            $options['komponens'] = Komponen::query()
+                ->whereIn('id_jenis_kategori_rkbu', $jenisKategoriIds)
+                ->orderBy('nama_barang')
+                ->get();
         }
 
         if (in_array('satuan_1', $fieldNames, true)) {

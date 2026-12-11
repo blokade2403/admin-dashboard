@@ -14,7 +14,7 @@ class ErrorNotificationService
     {
         $status = $status >= 400 && $status <= 599 ? $status : 500;
         $reference = 'ERR-' . now()->format('Ymd') . '-' . Str::upper(Str::random(8));
-        $notification = $this->notificationFor($status);
+        $notification = $this->notificationFor($status, $exception);
 
         Log::log($status >= 500 ? 'error' : 'notice', 'User-facing error notification rendered.', [
             'reference' => $reference,
@@ -33,8 +33,16 @@ class ErrorNotificationService
         ], $status);
     }
 
-    private function notificationFor(int $status): array
+    private function notificationFor(int $status, Throwable $exception): array
     {
+        if ($status === 403 && str_contains($exception->getMessage(), 'Pada fase perubahan')) {
+            return [
+                'title' => 'Periode RKBU terbatas',
+                'message' => 'Tahun anggaran saat ini sudah memasuki Fase Perubahan. Penambahan atau perubahan RKBU pada fase ini hanya dapat dilakukan oleh Administrator. Silakan hubungi Administrator.',
+                'icon' => 'shield',
+            ];
+        }
+
         return match ($status) {
             403 => [
                 'title' => 'Akses belum tersedia',

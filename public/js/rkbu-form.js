@@ -16,6 +16,38 @@ document.addEventListener('DOMContentLoaded', () => {
         el.textContent = valid ? okLabel : pendingLabel; el.classList.toggle('pending', !valid);
     };
     const update = () => {
+        if (form.id === 'rkbuPersediaanForm') {
+            const value = (name) => Math.max(0, Number($(`[name="${name}"]`)?.value || 0));
+            const stock = value('stok');
+            const average = value('rata_rata_pemakaian');
+            const monthlyNeed = value('kebutuhan_per_bulan');
+            const buffer = value('buffer');
+            const previousOrder = value('pengadaan_sebelumnya');
+            const annualNeed = average * monthlyNeed;
+            const projectedStock = stock + previousOrder - annualNeed;
+            const needWithBuffer = annualNeed + (average * buffer);
+            const purchasePlan = Math.max(0, needWithBuffer - projectedStock);
+            const setValue = (name, number) => { const field = $(`[name="${name}"]`); if (field) field.value = String(number); };
+            setValue('proyeksi_sisa_stok', projectedStock);
+            setValue('kebutuhan_tahun_x1', annualNeed);
+            setValue('kebutuhan_plus_buffer', needWithBuffer);
+            setValue('rencana_pengadaan_tahun_x1', purchasePlan);
+
+            const unitPrice = Math.max(0, Number(price?.value || 0));
+            const rate = useTax?.checked ? Math.max(0, Number(taxRate?.value || 0)) : 0;
+            const total = purchasePlan * unitPrice * (1 + rate / 100);
+            if (quantityOutput) quantityOutput.value = new Intl.NumberFormat('id-ID').format(purchasePlan);
+            if (totalOutput) totalOutput.value = money(total);
+            show('#summary-total', money(total));
+            show('.rb-tax-description', useTax?.checked ? `Aktif — nilai PPN ${money(purchasePlan * unitPrice * rate / 100)} ditambahkan ke Total Anggaran.` : 'Nonaktif — total anggaran belum termasuk PPN.');
+            const name = $('[name="nama_barang"]')?.value.trim() || '';
+            const category = $('[name="sub_kategori_rkbu_id"]')?.value;
+            setValid('#complete-identity', Boolean(name && category), 'Valid', 'Perlu Nama Item');
+            setValid('#complete-amount', Boolean(purchasePlan > 0 && unitPrice >= 0 && price?.value !== ''), 'Valid', 'Perlu dilengkapi');
+            const attached = [1, 2, 3].filter((index) => form.querySelector(`[name="upload_file_${index}"]`)?.files?.length).length;
+            show('#complete-files', `${attached} / 3 Berkas`);
+            return;
+        }
         const units = Math.max(0, Number(volume?.value || 0));
         const multiplier = Math.max(1, Number(coefficient?.value || 1));
         const unitPrice = Math.max(0, Number(price?.value || 0));
@@ -63,11 +95,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const dialog = document.getElementById('barjasCatalog') || document.getElementById('alkesCatalog') || document.getElementById('persediaanCatalog') || document.getElementById('modalKantorCatalog');
     document.querySelector('[data-open-catalog]')?.addEventListener('click', () => dialog?.showModal());
-    document.getElementById('catalogSearch')?.addEventListener('input', (event) => {
-        const term = event.target.value.trim().toLocaleLowerCase();
-        dialog?.querySelectorAll('.rb-catalog-item').forEach((item) => {
-            item.hidden = !`${item.dataset.componentName} ${item.textContent}`.toLocaleLowerCase().includes(term);
+    document.addEventListener('input', (event) => {
+        if (!event.target.matches('.rb-catalog-dialog #catalogSearch')) return;
+        const search = event.target;
+        const catalog = search.closest('.rb-catalog-dialog');
+        const term = search.value.trim().toLocaleLowerCase();
+        catalog?.querySelectorAll('.rb-catalog-item').forEach((item) => {
+            const searchableText = `${item.dataset.componentName || ''} ${item.textContent || ''}`.toLocaleLowerCase();
+            item.hidden = !searchableText.includes(term);
         });
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.target.matches('.rb-catalog-dialog #catalogSearch') && event.key === 'Enter') event.preventDefault();
+    });
+    document.addEventListener('submit', (event) => {
+        if (event.target.matches('.rb-catalog-dialog form[method="dialog"]') && !event.submitter?.hasAttribute('aria-label')) {
+            event.preventDefault();
+        }
     });
     dialog?.querySelectorAll('.rb-catalog-item').forEach((item) => item.addEventListener('click', () => {
         const name = form.querySelector('[name="nama_barang"]'); if (name) name.value = item.dataset.componentName || '';
