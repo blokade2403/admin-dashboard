@@ -138,6 +138,9 @@ class RkbuBarjasController extends Controller
 
     public function store(Request $request)
     {
+        $linkEcatalog = trim((string) $request->input('link_ekatalog', ''));
+        $request->merge(['link_ekatalog' => $linkEcatalog === '' ? null : $linkEcatalog]);
+
         $request->validate([
             'sub_kategori_rkbu_id' => [
                 'required',
@@ -466,6 +469,9 @@ class RkbuBarjasController extends Controller
                         $query->where('created_by', auth()->id());
                     }
                 })->findOrFail($id);
+
+            $linkEcatalog = trim((string) $request->input('link_ekatalog', ''));
+            $request->merge(['link_ekatalog' => $linkEcatalog === '' ? null : $linkEcatalog]);
 
             $request->validate([
                 'sub_kategori_rkbu_id' => [
