@@ -62,8 +62,8 @@
 @endif
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/approval-page.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('css/approval-page.css') }}?v=5">
 @endpush
 @push('scripts')
-    <script src="{{ asset('js/approval-page.js') }}?v=5" defer></script>
+    <script src="{{ asset('js/approval-page.js') }}?v=6" defer></script>
 @endpush

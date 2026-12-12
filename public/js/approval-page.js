@@ -26,9 +26,35 @@ document.addEventListener('DOMContentLoaded', () => {
         input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-expanded', 'false');
         input.setAttribute('aria-label', select.closest('label')?.querySelector('span')?.textContent?.trim() || 'Cari pilihan');
         const list = document.createElement('div'); list.className = 'approval-select2-options'; list.setAttribute('role', 'listbox');
-        select.parentNode.insertBefore(wrapper, select); wrapper.append(input, list, select); select.tabIndex = -1;
-        const close = () => { wrapper.classList.remove('is-open'); input.setAttribute('aria-expanded', 'false'); };
+        select.parentNode.insertBefore(wrapper, select); wrapper.append(input, select); document.body.append(list); select.tabIndex = -1;
+        let suppressFocusOpen = false;
+        const focusInputSilently = () => {
+            if (document.activeElement === input) return;
+            suppressFocusOpen = true;
+            input.focus();
+            window.setTimeout(() => { suppressFocusOpen = false; }, 0);
+        };
+        const close = () => { wrapper.classList.remove('is-open'); list.classList.remove('is-open'); input.setAttribute('aria-expanded', 'false'); };
         const sync = () => { input.value = select.options[select.selectedIndex]?.text || ''; };
+        const positionList = () => {
+            const rect = input.getBoundingClientRect();
+            if (!rect.width && !rect.height) return;
+            const minWidth = select.closest('#taggingModal') ? Math.min(460, window.innerWidth - 24) : rect.width;
+            const width = Math.max(rect.width, minWidth);
+            const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
+            const spaceBelow = window.innerHeight - rect.bottom - 12;
+            const spaceAbove = rect.top - 12;
+            const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
+            const availableSpace = Math.max(100, (openUpward ? spaceAbove : spaceBelow) - 5);
+            list.style.maxHeight = `${Math.min(270, Math.round(window.innerHeight * 0.45), availableSpace)}px`;
+            list.style.width = `${width}px`;
+            const height = list.offsetHeight;
+            const top = openUpward
+                ? Math.max(8, rect.top - height - 5)
+                : Math.max(8, Math.min(rect.bottom + 5, window.innerHeight - height - 8));
+            list.style.left = `${left}px`;
+            list.style.top = `${top}px`;
+        };
         const render = term => {
             list.replaceChildren();
             const search = (term || '').trim().toLocaleLowerCase();
@@ -36,29 +62,65 @@ document.addEventListener('DOMContentLoaded', () => {
                 const item = document.createElement('button'); item.type = 'button'; item.className = 'approval-select2-option'; item.textContent = option.text;
                 item.setAttribute('role', 'option'); item.setAttribute('aria-selected', option.selected ? 'true' : 'false');
                 item.addEventListener('mousedown', event => event.preventDefault());
-                item.addEventListener('click', () => { select.value = option.value; sync(); render(''); close(); select.dispatchEvent(new Event('change', { bubbles: true })); input.focus(); });
+                item.addEventListener('click', () => {
+                    select.value = option.value; sync(); render(''); close();
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                    focusInputSilently();
+                });
                 list.append(item);
             });
             if (!list.children.length) { const empty = document.createElement('div'); empty.className = 'approval-select2-empty'; empty.textContent = 'Tidak ada pilihan yang cocok'; list.append(empty); }
         };
-        const open = () => {
-            render('');
-            const rect = input.getBoundingClientRect();
-            const minWidth = select.closest('#taggingModal') ? Math.min(460, window.innerWidth - 24) : rect.width;
-            const width = Math.max(rect.width, minWidth);
-            const left = Math.min(rect.left, Math.max(12, window.innerWidth - width - 12));
-            list.style.left = `${left}px`;
-            list.style.top = `${rect.bottom + 5}px`;
-            list.style.width = `${width}px`;
+        const open = (term = '') => {
+            searchableSelects.forEach(other => { if (other.list !== list) { other.close(); other.sync(); } });
+            render(term);
             wrapper.classList.add('is-open');
+            list.classList.add('is-open');
             input.setAttribute('aria-expanded', 'true');
+            positionList();
         };
-        input.addEventListener('focus', () => { if (!wrapper.classList.contains('is-open')) input.value = ''; open(); });
-        input.addEventListener('click', open);
-        input.addEventListener('input', () => { render(input.value); wrapper.classList.add('is-open'); input.setAttribute('aria-expanded', 'true'); });
-        input.addEventListener('keydown', event => { if (event.key === 'Escape') { close(); sync(); } if (event.key === 'ArrowDown') { event.preventDefault(); open(); list.querySelector('.approval-select2-option')?.focus(); } if (event.key === 'Enter' && wrapper.classList.contains('is-open')) { event.preventDefault(); list.querySelector('.approval-select2-option')?.click(); } });
+        const closeIfFocusOutside = () => {
+            window.setTimeout(() => {
+                const active = document.activeElement;
+                if (!wrapper.contains(active) && !list.contains(active)) { close(); sync(); }
+            }, 0);
+        };
+        list.addEventListener('mousedown', event => event.preventDefault());
+        list.addEventListener('focusout', closeIfFocusOutside);
+        list.addEventListener('keydown', event => {
+            if (event.key === 'Escape') { close(); sync(); focusInputSilently(); return; }
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                const options = [...list.querySelectorAll('.approval-select2-option')];
+                const index = options.indexOf(document.activeElement);
+                if (index === -1) return;
+                event.preventDefault();
+                if (event.key === 'ArrowDown' && index < options.length - 1) options[index + 1].focus();
+                if (event.key === 'ArrowUp') {
+                    if (index > 0) options[index - 1].focus();
+                    else focusInputSilently();
+                }
+            }
+        });
+        input.addEventListener('focus', () => {
+            if (suppressFocusOpen) { suppressFocusOpen = false; return; }
+            if (!wrapper.classList.contains('is-open')) input.value = '';
+            open();
+        });
+        input.addEventListener('click', () => {
+            if (!wrapper.classList.contains('is-open')) { input.value = ''; open(); }
+            else open(input.value);
+        });
+        input.addEventListener('input', () => open(input.value));
+        input.addEventListener('blur', closeIfFocusOutside);
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Escape') { close(); sync(); }
+            if (event.key === 'ArrowDown') { event.preventDefault(); open(wrapper.classList.contains('is-open') ? input.value : ''); list.querySelector('.approval-select2-option')?.focus(); }
+            if (event.key === 'Enter' && wrapper.classList.contains('is-open')) { event.preventDefault(); list.querySelector('.approval-select2-option')?.click(); }
+        });
         select.addEventListener('change', () => { sync(); render(''); });
-        document.addEventListener('click', event => { if (!wrapper.contains(event.target)) { close(); sync(); } });
+        document.addEventListener('click', event => { if (!wrapper.contains(event.target) && !list.contains(event.target)) { close(); sync(); } });
+        window.addEventListener('resize', () => { if (list.classList.contains('is-open')) positionList(); });
+        document.addEventListener('scroll', event => { if (list.classList.contains('is-open') && event.target !== list) positionList(); }, { passive: true, capture: true });
         const api = { wrapper, input, list, sync, render, close };
         searchableSelects.set(select.id, api); sync(); return api;
     };
@@ -481,7 +543,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.querySelector('#refreshApprovals').addEventListener('click', () => loadRows());
-    document.querySelector('#resetApprovalFilters').addEventListener('click', () => { params.forEach(selector => { document.querySelector(selector).value = selector === '#filterModule' ? app.dataset.module : ''; }); document.querySelector('#approvalSearch').value = ''; state.start = 0; state.selected.clear(); loadRows(); });
+    document.querySelector('#resetApprovalFilters').addEventListener('click', () => { params.forEach(selector => { const field = document.querySelector(selector); field.value = selector === '#filterModule' ? app.dataset.module : ''; const enhanced = searchableSelects.get(field.id); if (enhanced) { enhanced.close(); enhanced.sync(); enhanced.render(''); } }); document.querySelector('#approvalSearch').value = ''; state.start = 0; state.selected.clear(); loadRows(); });
     params.forEach(selector => document.querySelector(selector).addEventListener('change', () => { state.start = 0; state.selected.clear(); loadRows(); }));
     document.querySelector('#pageSize').addEventListener('change', event => { state.length = Number(event.target.value); state.start = 0; loadRows(); });
     document.querySelector('#approvalSearch').addEventListener('input', () => { window.clearTimeout(state.searchTimer); state.searchTimer = window.setTimeout(() => { state.start = 0; loadRows(); }, 300); });
