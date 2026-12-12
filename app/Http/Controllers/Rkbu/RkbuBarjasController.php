@@ -365,6 +365,7 @@ class RkbuBarjasController extends Controller
             $programs = Program::orderBy('nama_program')
                 ->get();
         }
+        $sumberDanaOptions = SumberDana::query()->orderBy('nama_sumber_dana')->get();
 
         return view(
             'rkbu.rkbu_barjas.create',
@@ -378,6 +379,7 @@ class RkbuBarjasController extends Controller
                 'ppn',
                 'pengusulUsers',
                 'subKegiatans',
+                'sumberDanaOptions',
                 'changeRequest', 'pengusulLocked', 'originalSubmitterId'
             ),
             ['routePrefix'           => 'rkbu.barjas',]
@@ -548,6 +550,17 @@ class RkbuBarjasController extends Controller
                 'upload_file_5' => 'nullable|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:5120',
                 'sub_kegiatan_id' => ['nullable', 'uuid', Rule::exists('sub_kegiatans', 'id_sub_kegiatan')],
             ]);
+            $sourceFundingId = null;
+            if ($request->exists('sumber_dana_id')) {
+                abort_unless(
+                    (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Administrator')) && ! $changeRequest,
+                    403,
+                    'Anda tidak berwenang mengubah sumber dana.'
+                );
+                $sourceFundingId = $request->validate([
+                    'sumber_dana_id' => ['required', 'uuid', Rule::exists('sumber_danas', 'id_sumber_dana')],
+                ])['sumber_dana_id'];
+            }
             if ($changeRequest && $changeRequest->sub_kategori_rkbu_id !== $request->sub_kategori_rkbu_id) {
                 abort(403, 'Subkategori harus sesuai dengan permintaan yang telah dikonfirmasi.');
             }
@@ -654,6 +667,8 @@ class RkbuBarjasController extends Controller
                 $changeRequest->update(['status' => 'processed', 'processed_by' => auth()->id(), 'processed_at' => now()]);
             }
 
+            $subKegiatanChanged = $request->filled('sub_kegiatan_id')
+                && $request->sub_kegiatan_id !== $detail->rkbu?->sub_kegiatan_id;
             if (
                 (auth()->user()->hasRole('Administrator') || auth()->user()->hasRole('Super Admin'))
                 && ! $changeRequest
@@ -672,6 +687,9 @@ class RkbuBarjasController extends Controller
                         'sub_kegiatan_id' => null,
                     ]);
                 }
+            }
+            if ($sourceFundingId !== null && ! $subKegiatanChanged) {
+                $detail->rkbu->update(['sumber_dana_id' => $sourceFundingId]);
             }
 
             DB::commit();

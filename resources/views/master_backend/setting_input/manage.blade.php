@@ -170,7 +170,7 @@
                     <table class="user-table pagu-source-summary-table">
                         <thead><tr>
                             <th>Sumber Dana</th><th class="text-right">Pagu Anggaran</th>
-                            <th class="text-right">Pagu Subkategori Terinput</th><th class="text-right">Selisih</th>
+                            <th class="text-right">Pagu Subkategori Terinput</th><th class="text-right">Nilai RKBU Approved</th><th class="text-right">Selisih</th>
                             <th class="text-right">Jumlah Subkategori Terisi</th>
                         </tr></thead>
                         <tbody>
@@ -182,6 +182,7 @@
                                     <td><span class="pagu-source-badge {{ $source === 'BLUD' ? 'is-blud' : 'is-non-blud' }}">{{ $source }}</span></td>
                                     <td class="text-right">Rp {{ number_format($sourceSummary['pagu_anggaran'], 0, ',', '.') }}</td>
                                     <td class="text-right">Rp {{ number_format($sourceSummary['pagu_subkategori'], 0, ',', '.') }}</td>
+                                    <td class="text-right">Rp {{ number_format($sourceSummary['nilai_rkbu_approved'], 0, ',', '.') }}</td>
                                     <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format($sourceSummary['selisih'], 0, ',', '.') }}</strong></td>
                                     <td class="text-right">{{ number_format($sourceSummary['jumlah_input'], 0, ',', '.') }}</td>
                                 </tr>
@@ -190,6 +191,7 @@
                                 <td>Total</td>
                                 <td class="text-right">Rp {{ number_format($summary['pagu_anggaran'], 0, ',', '.') }}</td>
                                 <td class="text-right">Rp {{ number_format($summary['pagu_subkategori'], 0, ',', '.') }}</td>
+                                <td class="text-right">Rp {{ number_format($summary['nilai_rkbu_approved'], 0, ',', '.') }}</td>
                                 <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format($summary['selisih'], 0, ',', '.') }}</strong></td>
                                 <td class="text-right">{{ number_format($summary['jumlah_input'], 0, ',', '.') }}</td>
                             </tr>
@@ -260,6 +262,7 @@
                                 <th>REKENING BELANJA</th>
                                 <th>SUMBER DANA</th>
                                 <th class="text-right">PAGU</th>
+                                <th class="text-right">NILAI RKBU APPROVED</th>
                                 <th class="text-right">SISA PAGU SETELAH APPROVED</th>
                             @elseif($config === 'pagu_subkategori')
                                 <th>TAHUN ANGGARAN</th>
@@ -267,6 +270,7 @@
                                 <th>SUMBER DANA</th>
                                 <th class="text-right">PAGU</th>
                                 <th class="text-right">NILAI RKBU DRAFT</th>
+                                <th class="text-right">NILAI RKBU APPROVED</th>
                                 <th class="text-right">SELISIH SETELAH APPROVED</th>
                             @elseif($config === 'komponens')
                                 <th>KODE</th>
@@ -437,7 +441,8 @@
                                     <td><span class="role-scope-chip">{{ $record->jenis_sumber_dana }}</span></td>
                                     <td class="text-right"><strong>Rp
                                             {{ number_format((float) $record->jumlah_pagu, 0, ',', '.') }}</strong></td>
-                                    <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format((float) $record->sisa_pagu_rkbu, 0, ',', '.') }}</strong><small class="table-subtext">Pagu dikurangi RKBU approved Rp {{ number_format((float) $record->rkbu_tervalidasi, 0, ',', '.') }}</small></td>
+                                    <td class="text-right">Rp {{ number_format((float) $record->rkbu_tervalidasi, 0, ',', '.') }}</td>
+                                    <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format((float) $record->sisa_pagu_rkbu, 0, ',', '.') }}</strong></td>
                                 @elseif($config === 'pagu_subkategori')
                                     <td><strong>{{ $tahunAnggaranNames[$record->tahun_anggaran_id] ?? $record->tahun_anggaran_id }}</strong>
                                     </td>
@@ -448,7 +453,8 @@
                                     <td class="text-right"><strong>Rp
                                             {{ number_format((float) $record->jumlah_pagu, 0, ',', '.') }}</strong></td>
                                     <td class="text-right">Rp {{ number_format((float) $record->nilai_rkbu_draft, 0, ',', '.') }}</td>
-                                    <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format((float) $record->sisa_pagu_approved, 0, ',', '.') }}</strong><small class="table-subtext">Pagu subkategori dikurangi approved Rp {{ number_format((float) $record->nilai_rkbu_approved, 0, ',', '.') }}</small></td>
+                                    <td class="text-right">Rp {{ number_format((float) $record->nilai_rkbu_approved, 0, ',', '.') }}</td>
+                                    <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format((float) $record->sisa_pagu_approved, 0, ',', '.') }}</strong></td>
                                 @elseif($config === 'komponens')
                                     <td><strong>{{ $record->kode_komponen }}</strong><small
                                             class="table-subtext">{{ $record->kode_barang }}</small></td>

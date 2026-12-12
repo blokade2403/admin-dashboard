@@ -390,6 +390,9 @@ class RkbuModuleController extends Controller
             'method' => 'PUT',
             'pengusulLocked' => $pengusulService->isSubmitted($record->rkbu),
             'originalSubmitterId' => $originalSubmitterId,
+            'sumberDanaOptions' => (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Administrator'))
+                ? SumberDana::query()->orderBy('nama_sumber_dana')->get()
+                : collect(),
             'pengusulUsers' => auth()->user()->hasRole('Super Admin') && in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true)
                 ? User::query()->where(fn (Builder $query) => $query->where('status_user', 'aktif')->orWhere('id', $originalSubmitterId))->orderBy('nama')->get(['id', 'nama'])
                 : collect(),
@@ -408,6 +411,17 @@ class RkbuModuleController extends Controller
         $changeRequest = $this->authorizedChangeRequest($request, $module, 'pergeseran', $record->rkbu?->id);
         if ($request->filled('change_request_id') && ! $changeRequest) {
             abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
+        }
+        $sourceFundingId = null;
+        if ($request->exists('sumber_dana_id')) {
+            abort_unless(
+                (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Administrator')) && ! $changeRequest,
+                403,
+                'Anda tidak berwenang mengubah sumber dana.'
+            );
+            $sourceFundingId = $request->validate([
+                'sumber_dana_id' => ['required', 'uuid', Rule::exists('sumber_danas', 'id_sumber_dana')],
+            ])['sumber_dana_id'];
         }
         $request->validate($this->rules($config));
         $validated = [];
@@ -440,8 +454,9 @@ class RkbuModuleController extends Controller
         foreach (self::FILE_FIELDS as $fileField) {
             $previousFiles[$fileField] = $record->{$fileField};
         }
+        $originalSubKegiatanId = $record->rkbu?->sub_kegiatan_id;
 
-        DB::transaction(function () use ($request, $record, $config, $newCreatorId, $changeRequest, $validated, $shouldUpdateSubKegiatan, $subKegiatanUpdate) {
+        DB::transaction(function () use ($request, $record, $config, $newCreatorId, $changeRequest, $validated, $shouldUpdateSubKegiatan, $subKegiatanUpdate, $sourceFundingId, $originalSubKegiatanId) {
             $record->update($this->detailValues($request, $config));
             if ($changeRequest) {
                 $subcategory = $this->subcategories($config['route'])->findOrFail($validated['sub_kategori_rkbu_id']);
@@ -465,6 +480,12 @@ class RkbuModuleController extends Controller
                         'sumber_dana_id' => $subKegiatanUpdate->id_sumber_dana,
                     ]
                     : ['sub_kegiatan_id' => null]);
+            }
+            $subKegiatanChanged = $shouldUpdateSubKegiatan
+                && $subKegiatanUpdate !== null
+                && $subKegiatanUpdate->id_sub_kegiatan !== $originalSubKegiatanId;
+            if ($sourceFundingId !== null && ! $subKegiatanChanged) {
+                $record->rkbu->update(['sumber_dana_id' => $sourceFundingId]);
             }
         });
 

@@ -87,6 +87,14 @@ class PaguSubkategoriRkbuController extends Controller
                 ];
             });
         });
+        $summaryBySource = $summaryBySource->map(function (array $sourceSummary, string $source) use ($rows) {
+            $sourceSummary['nilai_rkbu_approved'] = (float) $rows
+                ->where('source', $source)
+                ->sum('validated');
+
+            return $sourceSummary;
+        });
+        $summary['nilai_rkbu_approved'] = (float) $summaryBySource->sum('nilai_rkbu_approved');
         $summary['pagu_draft'] = (float) $rows->sum('draft');
         $records = $rows->filter(fn ($row) => $row->pagu !== null)->map(function ($row) {
             $record = $row->pagu;

@@ -79,6 +79,9 @@
                             @else
                                 <div class="rb-field rb-wide"><span>Sub Kategori RKBU</span><input type="text" readonly value="{{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu ?? 'Kategori tersimpan' }}"><input type="hidden" name="sub_kategori_rkbu_id" value="{{ $record->rkbu?->sub_kategori_rkbu_id ?? '' }}"></div>
                             @endif
+                            @if ($record && ! $changeRequest && (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Administrator')))
+                                <label class="rb-field rb-wide"><span>Sumber Dana <b>*</b></span><select name="sumber_dana_id" required data-searchable><option value="">Pilih sumber dana...</option>@foreach ($sumberDanaOptions as $source)<option value="{{ $source->id_sumber_dana }}" @selected(old('sumber_dana_id', $record->rkbu?->sumber_dana_id) === $source->id_sumber_dana)>{{ $source->nama_sumber_dana }}</option>@endforeach</select>@error('sumber_dana_id')<small class="rm-error">{{ $message }}</small>@enderror</label>
+                            @endif
                             @if ($record && auth()->user()->hasRole('Super Admin') && ! $changeRequest)
                                 <label class="rb-field rb-wide"><span>Tagging Sub Kegiatan <small>(Opsional)</small></span><select name="sub_kegiatan_id" data-searchable><option value="">Belum ditagging sub kegiatan</option>@foreach (($subKegiatans ?? collect()) as $activity)<option value="{{ $activity->id_sub_kegiatan }}" @selected(old('sub_kegiatan_id', $record->rkbu?->sub_kegiatan_id) === $activity->id_sub_kegiatan)>{{ $activity->kode_sub_kegiatan }} - {{ $activity->nama_sub_kegiatan }}{{ $activity->sumber_danas ? ' (' . $activity->sumber_danas->nama_sumber_dana . ')' : '' }}</option>@endforeach</select>@error('sub_kegiatan_id')<small class="rm-error">{{ $message }}</small>@enderror</label>
                             @endif
