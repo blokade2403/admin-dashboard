@@ -2,10 +2,10 @@
 @section('title', $config['title'])
 @section('breadcrumb', 'Perencanaan / ' . $config['title'])
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261212-5">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261212-4">
     @if (is_file(public_path('css/rkbu-modules.css')))
-        <link rel="stylesheet" href="{{ asset('css/rkbu-modules.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/rkbu-modules.css') }}?v=20261212-4">
     @else
         <style>{!! file_get_contents(resource_path('css/rkbu-modules.css')) !!}</style>
     @endif
@@ -35,7 +35,13 @@
         <header class="rb-hero">
             <div class="rb-hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/><path d="M8 2v4m8-4v4"/></svg></div>
             <div class="rb-hero-copy"><div><h1>Halaman {{ $config['title'] }}</h1><span class="rb-tag">Perencanaan Kebutuhan BLUD</span></div><p>Kelola rencana kebutuhan unit, pantau validasi berjenjang, dan tindak lanjuti sesuai workflow yang berlaku.</p></div>
-            <div class="rb-hero-actions"><a class="rm-primary" href="{{ route($route . '.create') }}">+ Tambah Data</a>@if(auth()->user()->hasRole('Operator') && auth()->user()->status_edit === 'aktif')<a class="rm-secondary" href="{{ route('rkbu.change-requests.create', ['module' => $config['route']]) }}">Ajukan Penambahan / Pergeseran</a>@endif</div>
+            <div class="rb-hero-actions">
+                @if(auth()->user()->hasRole('Operator') && auth()->user()->status_edit === 'aktif')<a class="rm-secondary" href="{{ route('rkbu.change-requests.create', ['module' => $config['route']]) }}">Ajukan Penambahan / Pergeseran</a>@endif
+                <a class="rm-primary rb-add-cta" href="{{ route($route . '.create') }}">
+                    <span class="rb-cta-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
+                    <span>Tambah Data</span>
+                </a>
+            </div>
         </header>
         @if (session('success'))<div class="rm-alert success" role="status">{{ session('success') }}</div>@endif
         @if (session('error'))<div class="rm-alert error" role="alert">{{ session('error') }}</div>@endif
@@ -51,15 +57,33 @@
         <section class="rb-table-panel">
             <header class="rb-table-heading"><div><h2>{{ $config['title'] }}</h2><span>TA {{ session('tahun_anggaran', 'Aktif') }}{{ session('fase_tahun_anggaran') ? ' - ' . session('fase_tahun_anggaran') : '' }}</span></div>@if($canImport)<details class="rb-export"><summary>⇩ Ekspor &amp; Template <span>⌄</span></summary><div>@unless($isPegawai)<a href="{{ route($route . '.print') }}">Cetak daftar</a>@endunless<a href="{{ route($templateRoute) }}">Unduh Template CSV</a><button type="button" data-open-rkbu-import>Import Data</button></div></details>@endif</header>
             <form method="get" action="{{ route($route . '.index') }}" class="rb-filter-form {{ $config['route'] === 'persediaan' && auth()->user()->hasRole('Super Admin') ? 'has-user-filter' : '' }}">
+                @if (request()->filled('q'))<input type="hidden" name="q" value="{{ request('q') }}">@endif
+                @if (request()->filled('per_page'))<input type="hidden" name="per_page" value="{{ request('per_page') }}">@endif
                 <label><span>Sub Kategori RKBU</span><select name="sub_kategori_rkbu_id" data-searchable><option value="">Semua Sub Kategori</option>@foreach ($subcategories as $subcategory)<option value="{{ $subcategory->id_sub_kategori_rkbu }}" @selected($selectedSubcategory === $subcategory->id_sub_kategori_rkbu)>{{ $subcategory->kode_sub_kategori_rkbu ?? '' }} {{ $subcategory->nama_sub_kategori_rkbu }}</option>@endforeach</select></label>
                 <label><span>Sumber Dana</span><select name="sumber_dana_id" data-searchable><option value="">Semua Sumber Dana</option>@foreach ($sumberDanaOptions as $source)<option value="{{ $source->id_sumber_dana }}" @selected(($filters['sumber_dana_id'] ?? '') === $source->id_sumber_dana)>{{ $source->nama_sumber_dana }}</option>@endforeach</select></label>
                 <label><span>Status Approval</span><select name="approval_status" data-searchable><option value="">Semua Status</option>@foreach (\App\Support\Rkbu\RkbuListFilters::APPROVAL_STATUSES as $key => $label)<option value="{{ $key }}" @selected(request('approval_status') === $key)>{{ $label }}</option>@endforeach</select></label>
                 @if ($config['route'] === 'persediaan' && auth()->user()->hasRole('Super Admin'))<label><span>User Pengusul</span><select name="pengusul_id" data-searchable><option value="">Semua Pengusul</option>@foreach($pengusulOptions as $pengusul)<option value="{{ $pengusul->id }}" @selected(($filters['pengusul_id'] ?? '') === $pengusul->id)>{{ $pengusul->nama }}</option>@endforeach</select></label>@endif
-                <div class="rb-filter-actions"><button type="submit" class="rb-filter-button">Tampilkan Data</button><a class="rb-reset-button" href="{{ route($route . '.index') }}">Reset</a></div>
+                <div class="rb-filter-actions">
+                    <button type="submit" class="rb-filter-button">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M7 12h10m-7 6h4"/></svg>
+                        <span>Tampilkan Data</span>
+                    </button>
+                    <a class="rb-reset-button" href="{{ route($route . '.index') }}">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                        <span>Reset</span>
+                    </a>
+                </div>
             </form>
             <form method="get" action="{{ route($route . '.index') }}" class="rb-search-form">
                 @foreach (request()->except(['q', 'per_page', 'page']) as $key => $value)@if (is_scalar($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif @endforeach
-                <label>Tampilkan <select name="per_page" onchange="this.form.submit()">@foreach ([15, 25, 50] as $size)<option value="{{ $size }}" @selected((int) request('per_page', 15) === $size)>{{ $size }}</option>@endforeach</select> data</label>
+                <label class="rb-per-page">Tampilkan <select name="per_page" onchange="this.form.submit()">@foreach ([15, 25, 50] as $size)<option value="{{ $size }}" @selected((int) request('per_page', 15) === $size)>{{ $size }}</option>@endforeach</select> data</label>
+                <div class="rb-search-box">
+                    <div class="rb-search-input-wrap">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                        <input type="search" name="q" maxlength="100" value="{{ request('q') }}" placeholder="{{ $isPegawai ? 'Cari nama pegawai, nomor RKBU, pengusul...' : 'Cari nama barang, nomor RKBU, spesifikasi...' }}" autocomplete="off" aria-label="Cari data RKBU">
+                        <a class="rb-search-clear" href="{{ route($route . '.index', request()->except(['q', 'page'])) }}" title="Hapus pencarian" aria-label="Hapus pencarian" @if(!request()->filled('q')) hidden @endif>×</a>
+                    </div>
+                </div>
             </form>
             @if ($config['route'] === 'persediaan')
                 <div class="rb-bulk-toolbar" data-bulk-toolbar hidden><span class="rb-selected-count" data-selected-count>0 dipilih</span><form id="bulkSubmitForm" method="post" action="{{ route($route . '.bulk-submit') }}" data-rkbu-confirm data-confirm-title="Ajukan RKBU terpilih?" data-confirm-text="RKBU yang memenuhi syarat akan diteruskan ke workflow persetujuan.">@csrf<button type="submit" class="rb-bulk-submit" disabled>✓ Ajukan Terpilih</button></form><button type="button" class="rb-bulk-cancel" data-clear-selection>Batalkan pilihan</button></div>
@@ -117,4 +141,4 @@
     <aside class="rm-drawer" id="rkbuDrawer" aria-hidden="true"><header><strong>Detail RKBU</strong><button type="button" data-rm-close aria-label="Tutup">×</button></header><iframe title="Detail RKBU" src="about:blank"></iframe></aside>
     <div class="rm-shade" data-rm-close></div>
 @endsection
-@push('scripts')@if(in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true))<script src="{{ asset('js/rkbu-form.js') }}" defer></script>@endif<script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush
+@push('scripts')@if(in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true))<script src="{{ asset('js/rkbu-form.js') }}" defer></script>@endif<script src="{{ asset('js/rkbu-management.js') }}?v=20261212-5" defer></script>@endpush

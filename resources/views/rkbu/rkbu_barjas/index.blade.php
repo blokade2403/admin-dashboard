@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 @section('title', 'RKBU Barjas')
 @section('breadcrumb', 'Perencanaan / RKBU Barjas')
-@push('styles')<link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}"><link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}">@endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261212-5"><link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261212-4">@endpush
 @section('content')
 @php
     $approvedCount = (int) ($statusCounts['approved'] ?? 0);
@@ -14,8 +14,17 @@
 @endphp
 <main class="rkbu-management rb-page">
     <nav class="rb-tabs" aria-label="Navigasi RKBU"><a class="is-current" href="{{ route('rkbu.barjas.index') }}">Daftar RKBU Barjas</a><a href="{{ route('rkbu.barjas.create') }}">＋ Tambah Data RKBU</a></nav>
-    <header class="rb-hero"><div class="rb-hero-icon" aria-hidden="true">▤</div><div class="rb-hero-copy"><div><h1>Halaman RKBU Barjas</h1><span class="rb-tag">Belanja Barang &amp; Jasa BLUD</span></div><p>Pengelolaan rencana kebutuhan barang dan jasa rumah sakit serta pemantauan status validasi berjenjang.</p></div><a class="rm-primary" href="{{ route('rkbu.barjas.create') }}">＋ Tambah Data</a></header>
-    @if(auth()->user()->hasRole('Operator') && $canManage)<div class="rb-hero-actions"><a class="rm-secondary" href="{{ route('rkbu.change-requests.create', ['module' => 'barjas']) }}">Ajukan Penambahan / Pergeseran</a></div>@endif
+    <header class="rb-hero">
+        <div class="rb-hero-icon" aria-hidden="true">▤</div>
+        <div class="rb-hero-copy"><div><h1>Halaman RKBU Barjas</h1><span class="rb-tag">Belanja Barang &amp; Jasa BLUD</span></div><p>Pengelolaan rencana kebutuhan barang dan jasa rumah sakit serta pemantauan status validasi berjenjang.</p></div>
+        <div class="rb-hero-actions">
+            @if(auth()->user()->hasRole('Operator') && $canManage)<a class="rm-secondary" href="{{ route('rkbu.change-requests.create', ['module' => 'barjas']) }}">Ajukan Penambahan / Pergeseran</a>@endif
+            <a class="rm-primary rb-add-cta" href="{{ route('rkbu.barjas.create') }}">
+                <span class="rb-cta-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
+                <span>Tambah Data</span>
+            </a>
+        </div>
+    </header>
     @if(session('success'))<div class="rm-alert success" role="status">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="rm-alert error" role="alert">{{ session('error') }}</div>@endif
     @if($errors->has('file'))<div class="rm-alert error" role="alert" data-import-error>{{ $errors->first('file') }}</div>@endif
@@ -28,16 +37,33 @@
     <section class="rb-table-panel">
         <header class="rb-table-heading"><div><h2>RKBU Barjas</h2><span>TA {{ session('tahun_anggaran', 'Aktif') }}{{ session('fase_tahun_anggaran') ? ' - ' . session('fase_tahun_anggaran') : '' }}</span></div><details class="rb-export"><summary>⇩ Ekspor &amp; Template <span>⌄</span></summary><div><a href="{{ route('rkbu.barjas.print') }}">Cetak daftar</a>@if($canImport)<a href="{{ route('rkbu.barjas.template') }}">Unduh Template CSV</a><button type="button" data-open-rkbu-import>Import Data</button>@endif</div></details></header>
         <form method="get" action="{{ route('rkbu.barjas.index') }}" class="rb-filter-form {{ auth()->user()->hasRole('Super Admin') ? 'has-user-filter' : '' }}">
+            @if(request()->filled('q'))<input type="hidden" name="q" value="{{ request('q') }}">@endif
+            @if(request()->filled('per_page'))<input type="hidden" name="per_page" value="{{ request('per_page') }}">@endif
             <label><span>Sumber Dana</span><select name="sumber_dana_id" data-searchable><option value="">Semua Sumber Dana</option>@foreach($sumber_dana as $option)<option value="{{ $option->id_sumber_dana }}" @selected(($filters['sumber_dana_id'] ?? '') === $option->id_sumber_dana)>{{ $option->nama_sumber_dana }}</option>@endforeach</select></label>
             <label><span>Sub Kategori RKBU</span><select name="sub_kategori_rkbu_id" data-searchable><option value="">Semua Sub Kategori RKBU</option>@foreach($sub_kategori_rkbu as $option)<option value="{{ $option->id_sub_kategori_rkbu }}" @selected(($filters['sub_kategori_rkbu_id'] ?? '') === $option->id_sub_kategori_rkbu)>{{ $option->kode_sub_kategori_rkbu }} · {{ $option->nama_sub_kategori_rkbu }}</option>@endforeach</select></label>
             <label><span>Status Approval</span><select name="approval_status" data-searchable><option value="">Semua Status</option>@foreach($approval_statuses as $key => $label)<option value="{{ $key }}" @selected(($filters['approval_status'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
             @if(auth()->user()->hasRole('Super Admin'))<label><span>User Pengusul</span><select name="pengusul_id" data-searchable><option value="">Semua Pengusul</option>@foreach($pengusul_options as $pengusul)<option value="{{ $pengusul->id }}" @selected(($filters['pengusul_id'] ?? '') === $pengusul->id)>{{ $pengusul->nama }}</option>@endforeach</select></label>@endif
-            <button type="submit" class="rb-filter-button">⌕ Tampilkan Data</button><a class="rb-reset-button" href="{{ route('rkbu.barjas.index') }}">↺ Reset</a>
+            <div class="rb-filter-actions">
+                <button type="submit" class="rb-filter-button">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M7 12h10m-7 6h4"/></svg>
+                    <span>Tampilkan Data</span>
+                </button>
+                <a class="rb-reset-button" href="{{ route('rkbu.barjas.index') }}">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                    <span>Reset</span>
+                </a>
+            </div>
         </form>
         <form method="get" action="{{ route('rkbu.barjas.index') }}" class="rb-search-form">
             @foreach(request()->except(['q','page']) as $key => $value)@if(is_scalar($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif @endforeach
-            <label>Show <select name="per_page" onchange="this.form.submit()">@foreach([10,25,50] as $size)<option value="{{ $size }}" @selected((int) request('per_page', 10) === $size)>{{ $size }}</option>@endforeach</select> entries</label>
-            <label class="rb-search-box"><span class="sr-only">Cari RKBU</span><input type="search" name="q" maxlength="100" value="{{ $search }}" placeholder="⌕ Cari nama barang, kode rekening, spesifikasi..."><button type="submit" aria-label="Cari">Cari</button></label>
+            <label class="rb-per-page">Tampilkan <select name="per_page" onchange="this.form.submit()">@foreach([10,25,50] as $size)<option value="{{ $size }}" @selected((int) request('per_page', 10) === $size)>{{ $size }}</option>@endforeach</select> data</label>
+            <div class="rb-search-box">
+                <div class="rb-search-input-wrap">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                    <input type="search" name="q" maxlength="100" value="{{ $search }}" placeholder="Cari nama barang, nomor RKBU, spesifikasi..." autocomplete="off" aria-label="Cari RKBU">
+                    <a class="rb-search-clear" href="{{ route('rkbu.barjas.index', request()->except(['q', 'page'])) }}" title="Hapus pencarian" aria-label="Hapus pencarian" @if($search === '') hidden @endif>×</a>
+                </div>
+            </div>
         </form>
         <div class="rb-bulk-toolbar" data-bulk-toolbar hidden><span class="rb-selected-count" data-selected-count>0 dipilih</span><form id="bulkSubmitForm" method="post" action="{{ route('rkbu.barjas.bulk-submit') }}" data-rkbu-confirm data-confirm-title="Ajukan RKBU terpilih?" data-confirm-text="RKBU yang memenuhi aturan akan diteruskan ke workflow persetujuan.">@csrf<button type="submit" class="rb-bulk-submit" disabled>✓ Ajukan Terpilih</button></form><form id="bulkDeleteForm" method="post" action="{{ route('rkbu.barjas.bulk-delete') }}" data-rkbu-confirm data-confirm-title="Hapus RKBU terpilih?" data-confirm-text="Data terpilih yang masih dapat diubah akan dihapus permanen.">@csrf<button type="submit" class="rb-bulk-delete" disabled>♜ Hapus Terpilih</button></form><button type="button" class="rb-bulk-cancel" data-clear-selection>Batalkan pilihan</button></div>
         <div class="rb-table-scroll"><table class="rb-table"><thead><tr><th class="rb-check"><input class="rb-select-all" type="checkbox" aria-label="Pilih semua data yang dapat dihapus" @disabled(!$canManage)></th><th class="rb-number">No.</th><th>Detail komponen &amp; status validasi berjenjang</th><th>Pengusul &amp; waktu</th><th class="right">Jumlah volume</th><th class="right">Harga satuan</th><th class="right">Total anggaran</th><th class="right">Aksi</th></tr></thead><tbody>
@@ -65,4 +91,4 @@
 @if($canImport)<dialog class="rb-import-dialog" id="rkbuImportDialog" aria-labelledby="rkbuImportTitle"><form method="post" action="{{ route('rkbu.barjas.import') }}" enctype="multipart/form-data" data-rkbu-confirm data-confirm-title="Mulai impor RKBU?" data-confirm-text="File akan divalidasi sebelum data disimpan sebagai draft.">@csrf<header><div><small>IMPOR DATA RKBU BARJAS</small><h2 id="rkbuImportTitle">Import dari Template</h2></div><button type="button" data-close-rkbu-import aria-label="Tutup">×</button></header><p>Gunakan template CSV Barjas. Kolom header harus tetap sama. Sistem memeriksa seluruh baris sebelum menyimpan data sebagai draft.</p><a class="rb-template-download" href="{{ route('rkbu.barjas.template') }}">⇩ Unduh Template RKBU Barjas (CSV)</a><label class="rb-import-file"><span>Pilih file CSV atau Excel <b>*</b></span><input type="file" name="file" accept=".csv,.txt,.xlsx,.xls" required><small>Maksimum 10 MB. Format yang diterima: CSV, TXT, XLSX, XLS.</small><strong data-import-filename>Belum ada file dipilih</strong></label><footer><button type="button" class="rb-import-cancel" data-close-rkbu-import>Batal</button><button type="submit" class="rb-import-submit">Import Data</button></footer></form></dialog>@endif
 <aside class="rm-drawer" id="rkbuDrawer" aria-hidden="true"><header><strong>Detail RKBU Barjas</strong><button type="button" data-rm-close aria-label="Tutup">×</button></header><iframe title="Detail RKBU Barjas" src="about:blank"></iframe></aside><div class="rm-shade" data-rm-close></div>
 @endsection
-@push('scripts')<script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush
+@push('scripts')<script src="{{ asset('js/rkbu-management.js') }}?v=20261212-5" defer></script>@endpush

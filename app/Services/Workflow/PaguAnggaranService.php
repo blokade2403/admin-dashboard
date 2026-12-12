@@ -189,7 +189,13 @@ class PaguAnggaranService
 
     public function assertSubcategoryPaguAvailableForSubmission(Rkbu $rkbu): void
     {
-        if ($this->phaseOrder($rkbu->tahun_anggaran_id) !== 1) {
+        $phaseOrder = $this->phaseOrder($rkbu->tahun_anggaran_id);
+        $isAdditionChangeRequest = RkbuChangeRequest::query()
+            ->where('rkbu_id', $rkbu->id)
+            ->where('jenis_permintaan', 'penambahan')
+            ->exists();
+
+        if ($phaseOrder !== 1 && ! $isAdditionChangeRequest) {
             return;
         }
 
@@ -202,7 +208,21 @@ class PaguAnggaranService
         $pagu = $paguQuery->lockForUpdate()->value('jumlah_pagu');
 
         if ($pagu === null) {
+            if ($isAdditionChangeRequest) {
+                $subcatLabel = trim(
+                    ($rkbu->subKategoriRkbu?->kode_sub_kategori_rkbu ? $rkbu->subKategoriRkbu->kode_sub_kategori_rkbu . ' - ' : '')
+                    . ($rkbu->subKategoriRkbu?->nama_sub_kategori_rkbu ?? 'terpilih')
+                );
+                throw new \RuntimeException(
+                    'Tidak bisa ajukan RKBU. Konfirmasi ke administrator, sub kategori RKBU "' . $subcatLabel . '" (' . $source . ') belum di setting.'
+                );
+            }
+
             throw new \RuntimeException('Pagu subkategori RKBU untuk sumber dana ' . $source . ' belum ditetapkan. RKBU belum dapat diajukan pada fase perencanaan.');
+        }
+
+        if ($phaseOrder !== 1) {
+            return;
         }
 
         $reserved = Rkbu::query()

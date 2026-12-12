@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     const app = document.querySelector('#approvalApp');
     if (!app) return;
-    const state = { start: 0, length: 10, total: 0, filtered: 0, draw: 0, busy: false, selected: new Set(), activeId: null, activeUrls: {}, action: null, searchTimer: null };
+    const state = { start: 0, length: 10, total: 0, filtered: 0, draw: 0, busy: false, selected: new Set(), rowMeta: new Map(), taggingMode: 'filter', activeId: null, activeUrls: {}, action: null, searchTimer: null };
     const rowsNode = document.querySelector('#approvalRows');
     const params = ['#filterUnit', '#filterModule', '#filterSource', '#filterSubactivity', '#filterTagging', '#filterSubcategory', '#filterStatus'];
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -41,8 +41,21 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             if (!list.children.length) { const empty = document.createElement('div'); empty.className = 'approval-select2-empty'; empty.textContent = 'Tidak ada pilihan yang cocok'; list.append(empty); }
         };
-        const open = () => { render(''); const rect = input.getBoundingClientRect(); list.style.left = `${rect.left}px`; list.style.top = `${rect.bottom + 5}px`; list.style.width = `${rect.width}px`; wrapper.classList.add('is-open'); input.setAttribute('aria-expanded', 'true'); };
-        input.addEventListener('focus', open); input.addEventListener('click', open); input.addEventListener('input', () => { render(input.value); wrapper.classList.add('is-open'); input.setAttribute('aria-expanded', 'true'); });
+        const open = () => {
+            render('');
+            const rect = input.getBoundingClientRect();
+            const minWidth = select.closest('#taggingModal') ? Math.min(460, window.innerWidth - 24) : rect.width;
+            const width = Math.max(rect.width, minWidth);
+            const left = Math.min(rect.left, Math.max(12, window.innerWidth - width - 12));
+            list.style.left = `${left}px`;
+            list.style.top = `${rect.bottom + 5}px`;
+            list.style.width = `${width}px`;
+            wrapper.classList.add('is-open');
+            input.setAttribute('aria-expanded', 'true');
+        };
+        input.addEventListener('focus', () => { if (!wrapper.classList.contains('is-open')) input.value = ''; open(); });
+        input.addEventListener('click', open);
+        input.addEventListener('input', () => { render(input.value); wrapper.classList.add('is-open'); input.setAttribute('aria-expanded', 'true'); });
         input.addEventListener('keydown', event => { if (event.key === 'Escape') { close(); sync(); } if (event.key === 'ArrowDown') { event.preventDefault(); open(); list.querySelector('.approval-select2-option')?.focus(); } if (event.key === 'Enter' && wrapper.classList.contains('is-open')) { event.preventDefault(); list.querySelector('.approval-select2-option')?.click(); } });
         select.addEventListener('change', () => { sync(); render(''); });
         document.addEventListener('click', event => { if (!wrapper.contains(event.target)) { close(); sync(); } });
@@ -139,7 +152,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const totalAmount = amountDoc.body.textContent.replace(/[^\d.,-]/g, '').trim();
         const checkCell = document.createElement('td'); checkCell.className = 'check-col';
         const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.className = 'approval-row-checkbox'; checkbox.value = String(row.id || ''); checkbox.setAttribute('aria-label', `Pilih ${itemName}`);
-        checkbox.checked = state.selected.has(checkbox.value); checkbox.disabled = row.status !== 'pending';
+        state.rowMeta.set(checkbox.value, { status: String(row.status || ''), rkbuId: String(row.rkbu_id || '') });
+        const canTagRows = app.dataset.canTag === '1';
+        checkbox.checked = state.selected.has(checkbox.value); checkbox.disabled = !canTagRows && row.status !== 'pending';
         checkbox.addEventListener('change', () => { checkbox.checked ? state.selected.add(checkbox.value) : state.selected.delete(checkbox.value); updateBulkBar(); }); checkCell.append(checkbox);
         const numberCell = document.createElement('td'); numberCell.className = 'row-number'; numberCell.textContent = String(state.start + rowIndex + 1);
         const itemCell = document.createElement('td'); itemCell.className = 'approval-item-cell';
@@ -172,6 +187,8 @@ document.addEventListener('DOMContentLoaded', () => {
         totalCell.append(total, balance);
         const actions = document.createElement('td'); actions.className = 'approval-actions'; const urls = getActionUrls(row); state.rowUrls ||= new Map(); state.rowUrls.set(String(row.id), urls);
         actions.append(createIconButton('icon-eye', 'Lihat detail', 'table-action action-detail', () => openDetail(String(row.id), urls), !urls.detail));
+        const editUrl = sameOriginUrl(row.edit_url);
+        if (editUrl) actions.append(createIconLink('icon-edit', 'Edit data RKBU', editUrl, 'table-action action-edit-rkbu'));
         const previewUrl = sameOriginUrl(row.analysis_preview);
         const downloadUrl = sameOriginUrl(row.analysis_download);
         if (previewUrl && downloadUrl) {
@@ -216,7 +233,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!Array.isArray(payload.data)) throw new Error(payload.notice || 'Format data antrean tidak dikenali.');
             syncFilterOptions(payload.filterOptions);
             state.total = Number(payload.recordsTotal || 0); state.filtered = Number(payload.recordsFiltered || 0);
-            state.rowUrls = new Map(); state.selected.clear();
+            state.rowUrls = new Map(); state.rowMeta = new Map(); state.selected.clear();
             rowsNode.replaceChildren();
             if (!payload.data.length) {
                 const td = document.createElement('td'); td.colSpan = 7;
@@ -241,12 +258,17 @@ document.addEventListener('DOMContentLoaded', () => {
             td.append(errorCard); rowsNode.append(td); notice(errorCard.textContent, 'error');
         } finally { state.busy = false; document.querySelector('#refreshApprovals')?.classList.remove('is-loading'); }
     };
+    const selectedPendingIds = () => [...state.selected].filter(id => state.rowMeta.get(id)?.status === 'pending');
+    const selectedRkbuIds = () => [...new Set([...state.selected].map(id => state.rowMeta.get(id)?.rkbuId).filter(Boolean))];
     const updateBulkBar = () => {
         const bar = document.querySelector('#bulkBar'); bar.hidden = state.selected.size === 0;
+        const pendingIds = selectedPendingIds();
         setText(document.querySelector('#selectedCount'), numberFormat.format(state.selected.size));
         setText(document.querySelector('#selectedPill'), `${numberFormat.format(state.selected.size)} dipilih`);
         document.querySelector('#selectedPill').hidden = state.selected.size === 0;
-        document.querySelectorAll('.bulk-inline[data-bulk-action]').forEach(button => { button.disabled = state.selected.size === 0 || (button.dataset.bulkAction === 'approve' && app.dataset.isSuperAdmin === '1'); });
+        const tagSelectedBtn = document.querySelector('#openSelectedTagging');
+        if (tagSelectedBtn) tagSelectedBtn.disabled = selectedRkbuIds().length === 0;
+        document.querySelectorAll('.bulk-inline[data-bulk-action]').forEach(button => { button.disabled = pendingIds.length === 0 || (button.dataset.bulkAction === 'approve' && app.dataset.isSuperAdmin === '1'); });
         const all = [...document.querySelectorAll('.approval-row-checkbox:not(:disabled)')];
         const selectAll = document.querySelector('#selectVisible');
         selectAll.checked = all.length > 0 && all.every(input => input.checked);
@@ -329,7 +351,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (state.action.action !== 'approve' && !note) { document.querySelector('#actionError').textContent = 'Catatan wajib diisi untuk revisi atau penolakan.'; document.querySelector('#actionError').hidden = false; return; }
         const body = new FormData();
         if (state.action.bulk) {
-            state.selected.forEach(id => body.append('ids[]', id)); body.append('action', state.action.action); body.append('note', note);
+            (state.action.ids || selectedPendingIds()).forEach(id => body.append('ids[]', id)); body.append('action', state.action.action); body.append('note', note);
         } else body.append('note', note);
         if (!state.action.bulk && state.action.action === 'approve' && !document.querySelector('#officialField').hidden) {
             const official = document.querySelector('#nextOfficial').value;
@@ -345,10 +367,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-bulk-action]').forEach(button => button.addEventListener('click', () => {
         const action = button.dataset.bulkAction;
         if (action === 'approve' && app.dataset.isSuperAdmin === '1') return;
-        if (!state.selected.size) return;
-        state.action = { action, bulk: true };
+        const pendingIds = selectedPendingIds();
+        if (!pendingIds.length) return;
+        state.action = { action, bulk: true, ids: pendingIds };
         document.querySelector('#actionModal').hidden = false; document.body.classList.add('modal-open');
-        setText(document.querySelector('#actionTitle'), `${{approve:'Setujui',revision:'Minta revisi',reject:'Tolak'}[action]} ${state.selected.size} usulan`);
+        setText(document.querySelector('#actionTitle'), `${{approve:'Setujui',revision:'Minta revisi',reject:'Tolak'}[action]} ${pendingIds.length} usulan`);
         setText(document.querySelector('#actionDescription'), 'Tindakan massal akan diproses oleh workflow dan hasil setiap baris akan diverifikasi server.');
         document.querySelector('#noteLabel').hidden = action === 'approve'; document.querySelector('#officialField').hidden = true;
         document.querySelector('#actionNote').value = ''; document.querySelector('#actionError').hidden = true;
@@ -362,7 +385,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('#actionModal').addEventListener('click', event => { if (event.target.id === 'actionModal') closeAction(); });
 
     const taggingModal = document.querySelector('#taggingModal');
-    const closeTagging = () => { if (taggingModal) taggingModal.hidden = true; document.body.classList.remove('modal-open'); };
+    const closeTagging = () => {
+        if (taggingModal) taggingModal.hidden = true;
+        searchableSelects.get('tagTargetSource')?.close();
+        searchableSelects.get('tagTargetSubactivity')?.close();
+        document.body.classList.remove('modal-open');
+    };
     const taggingPayload = () => {
         const body = new FormData();
         body.append('module', document.querySelector('#filterModule').value);
@@ -370,13 +398,73 @@ document.addEventListener('DOMContentLoaded', () => {
         body.append('filter_sub_kegiatan_id', document.querySelector('#filterSubactivity').value);
         body.append('sub_kategori_rkbu_id', document.querySelector('#filterSubcategory').value);
         body.append('approval_status', document.querySelector('#filterStatus').value);
+        if (state.taggingMode === 'selected') {
+            selectedRkbuIds().forEach(rkbuId => body.append('rkbu_ids[]', rkbuId));
+        }
         body.append('target_sumber_dana_id', document.querySelector('#tagTargetSource').value);
         body.append('target_sub_kegiatan_id', document.querySelector('#tagTargetSubactivity').value);
         return body;
     };
     const taggingError = message => { const node = document.querySelector('#taggingError'); node.textContent = message; node.hidden = false; };
     if (taggingModal) {
-        document.querySelector('#openBulkTagging').addEventListener('click', () => { taggingModal.hidden = false; document.body.classList.add('modal-open'); document.querySelector('#taggingError').hidden = true; document.querySelector('#taggingPreview').textContent = ''; document.querySelector('#confirmTagging').disabled = true; });
+        const tagSourceSelect = document.querySelector('#tagTargetSource');
+        const tagSubSelect = document.querySelector('#tagTargetSubactivity');
+        const tagSourceEnhanced = enhanceSelect(tagSourceSelect);
+        const tagSubEnhanced = enhanceSelect(tagSubSelect);
+        const filterTagSubactivities = () => {
+            const sourceId = tagSourceSelect.value;
+            [...tagSubSelect.options].forEach(option => {
+                if (!option.value) return;
+                const mismatch = Boolean(sourceId) && option.dataset.sumberDana !== sourceId;
+                option.hidden = mismatch;
+                option.disabled = mismatch;
+                if (mismatch && option.selected) tagSubSelect.value = '';
+            });
+            tagSubEnhanced?.sync();
+            tagSubEnhanced?.render('');
+        };
+        tagSourceSelect.addEventListener('change', filterTagSubactivities);
+        tagSubSelect.addEventListener('change', () => {
+            const opt = tagSubSelect.options[tagSubSelect.selectedIndex];
+            if (opt?.dataset.sumberDana && !tagSourceSelect.value) {
+                tagSourceSelect.value = opt.dataset.sumberDana;
+                tagSourceEnhanced?.sync();
+                tagSourceEnhanced?.render('');
+                filterTagSubactivities();
+            }
+        });
+        const openTaggingModal = (mode) => {
+            state.taggingMode = mode;
+            const titleNode = document.querySelector('#taggingTitle');
+            const descNode = document.querySelector('#taggingDescription');
+            const previewNode = document.querySelector('#taggingPreview');
+            const confirmBtn = document.querySelector('#confirmTagging');
+            const previewBtn = document.querySelector('#previewTagging');
+            taggingModal.hidden = false;
+            document.body.classList.add('modal-open');
+            document.querySelector('#taggingError').hidden = true;
+            filterTagSubactivities();
+            tagSourceEnhanced?.sync();
+            tagSubEnhanced?.sync();
+            if (mode === 'selected') {
+                const count = selectedRkbuIds().length;
+                state.taggingCount = count;
+                setText(titleNode, 'Tagging Sub Kegiatan Terpilih');
+                setText(descNode, 'Hanya RKBU yang Anda centang pada tabel yang akan diperbarui sumber dana dan sub kegiatannya.');
+                previewNode.textContent = `${numberFormat.format(count)} RKBU terpilih siap diperbarui.`;
+                previewBtn.hidden = true;
+                confirmBtn.disabled = count === 0;
+            } else {
+                state.taggingCount = 0;
+                setText(titleNode, 'Tagging RKBU massal');
+                setText(descNode, 'Filter menentukan RKBU yang akan diperbarui. Perubahan hanya mengisi sumber dana dan sub kegiatan.');
+                previewNode.textContent = '';
+                previewBtn.hidden = false;
+                confirmBtn.disabled = true;
+            }
+        };
+        document.querySelector('#openBulkTagging')?.addEventListener('click', () => openTaggingModal('filter'));
+        document.querySelector('#openSelectedTagging')?.addEventListener('click', () => openTaggingModal('selected'));
         document.querySelector('#closeTagging').addEventListener('click', closeTagging); document.querySelector('#cancelTagging').addEventListener('click', closeTagging);
         document.querySelector('#previewTagging').addEventListener('click', async () => {
             const button = document.querySelector('#previewTagging'); button.disabled = true;

@@ -1,13 +1,13 @@
-.rb-module-index .rb-filter-form>label input{width:100%;height:42px;min-width:0;padding:0 12px;border:1px solid #cbd7e6;border-radius:10px;background:#fff;color:#293c59;font:13px Inter,system-ui;outline:none}
-.rb-module-index .rb-filter-form>label input:focus{border-color:#5791ff;box-shadow:0 0 0 3px #2563eb16}
-.rb-module-index .rb-filter-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(190px,auto);align-items:end;gap:12px}
-.rb-module-index .rb-filter-form.has-user-filter{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(190px,auto)}
+.rb-module-index .rb-filter-form>label input{width:100%;height:40px;min-width:0;padding:0 34px 0 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#1e293b;font:13px Inter,system-ui;outline:none}
+.rb-module-index .rb-filter-form>label input:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+.rb-module-index .rb-filter-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;gap:14px}
+.rb-module-index .rb-filter-form.has-user-filter{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
 .rb-module-index .rb-filter-form>label{min-width:0;width:100%}
-.rb-module-index .rb-filter-actions{display:flex;align-items:center;gap:9px;width:100%}
-.rb-module-index .rb-filter-actions .rb-filter-button,.rb-module-index .rb-filter-actions .rb-reset-button{flex:1;min-width:0;padding:0 12px}
-.rb-module-index .rb-search-form{justify-content:flex-start}
-@media(max-width:1100px){.rb-module-index .rb-filter-form,.rb-module-index .rb-filter-form.has-user-filter{grid-template-columns:repeat(2,minmax(0,1fr))}.rb-module-index .rb-filter-actions{grid-column:auto}.rb-module-index .rb-filter-actions .rb-filter-button,.rb-module-index .rb-filter-actions .rb-reset-button{width:auto}}
-@media(max-width:560px){.rb-module-index .rb-filter-form,.rb-module-index .rb-filter-form.has-user-filter{grid-template-columns:minmax(0,1fr)}.rb-module-index .rb-filter-form>label{min-width:0}.rb-module-index .rb-filter-actions{grid-column:1;gap:8px}.rb-module-index .rb-filter-actions .rb-filter-button,.rb-module-index .rb-filter-actions .rb-reset-button{width:auto;flex:1}.rb-module-index .rb-search-form{align-items:center;flex-direction:row}}
+.rb-module-index .rb-filter-actions{display:flex;align-items:center;gap:8px;width:auto}
+.rb-module-index .rb-filter-actions .rb-filter-button,.rb-module-index .rb-filter-actions .rb-reset-button{flex:none}
+.rb-module-index .rb-search-form{justify-content:space-between}
+@media(max-width:1180px){.rb-module-index .rb-filter-form,.rb-module-index .rb-filter-form.has-user-filter{grid-template-columns:repeat(2,minmax(0,1fr))}.rb-module-index .rb-filter-actions{grid-column:1/-1;justify-content:flex-end}}
+@media(max-width:640px){.rb-module-index .rb-filter-form,.rb-module-index .rb-filter-form.has-user-filter{grid-template-columns:minmax(0,1fr)}.rb-module-index .rb-filter-form>label{min-width:0}.rb-module-index .rb-filter-actions{grid-column:1;width:100%;gap:8px}.rb-module-index .rb-filter-actions .rb-filter-button,.rb-module-index .rb-filter-actions .rb-reset-button{flex:1}.rb-module-index .rb-search-form{align-items:stretch;flex-direction:column}}
 .rb-module-index .rb-table{min-width:1240px}
 .rb-module-index .rb-table td.rb-detail{min-width:330px}
 .rb-module-index .rb-stage{white-space:nowrap}

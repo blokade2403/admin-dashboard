@@ -205,7 +205,8 @@ class WorkflowApprovalController extends Controller
         );
         $paguService = app(PaguAnggaranService::class);
         $phaseOrder = $paguService->phaseOrder($rkbu->tahun_anggaran_id);
-        $canEditRkbu = $paguService->isAdministrator()
+        $hasSuperAdminRole = auth()->user()->hasRole('Super Admin');
+        $canEditRkbu = $hasSuperAdminRole || $paguService->isAdministrator()
             || ($phaseOrder === 1 && $approval->status === 'pending' && ! $isSuperAdmin);
         $canManageHeader = $canEditRkbu && $paguService->isAdministrator();
         $details = app(WorkflowApprovalDataTable::class)->detailsForRkbu($rkbu);
@@ -337,6 +338,7 @@ class WorkflowApprovalController extends Controller
             'headerLocked' => $headerLocked,
             'editHistory' => $editHistory,
             'phaseOrder' => $phaseOrder,
+            'requiresChangeReason' => ! $hasSuperAdminRole && $phaseOrder !== 1,
             'canSkipShiftAttachment' => auth()->user()->hasRole('Super Admin'),
             'editableDetails' => $editableDetails,
             'uraianSatus' => $canEditRkbu
@@ -713,6 +715,7 @@ class WorkflowApprovalController extends Controller
     {
         $paguService = app(PaguAnggaranService::class);
         $isAdministrator = $paguService->isAdministrator();
+        $hasSuperAdminRole = auth()->user()->hasRole('Super Admin');
         $approvalQuery = $isAdministrator
             ? app(WorkflowApprovalDataTable::class)->approvalsForCurrentYear()
             : app(WorkflowApprovalDataTable::class)->approvalsForCurrentPosition($this->currentValidatorAssignments());
@@ -725,7 +728,7 @@ class WorkflowApprovalController extends Controller
         $headerLocked = $rkbuDetails->contains(fn ($detail) => $this->isDetailLockedByUsulan($detail));
         $canEditHeader = $isAdministrator && ! $headerLocked;
         if ($phaseOrder >= 2) {
-            abort_unless($isAdministrator, 403, 'Perubahan RKBU fase ini hanya dapat dilakukan Administrator.');
+            abort_unless($isAdministrator || $hasSuperAdminRole, 403, 'Perubahan RKBU fase ini hanya dapat dilakukan Administrator.');
         } else {
             abort_unless($isAdministrator || $approval->status === 'pending', 403, 'RKBU hanya dapat diubah oleh validator aktif pada fase perencanaan.');
         }
@@ -737,7 +740,7 @@ class WorkflowApprovalController extends Controller
             'details.*.fields.*' => ['nullable', 'string', 'max:5000'],
         ];
         if ($phaseOrder !== 1) {
-            $rules['alasan_pergeseran'] = ['required', 'string', 'max:5000'];
+            $rules['alasan_pergeseran'] = [$hasSuperAdminRole ? 'nullable' : 'required', 'string', 'max:5000'];
             $rules['lampiran_pergeseran'] = [
                 auth()->user()->hasRole('Super Admin') ? 'nullable' : 'required',
                 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120',
@@ -747,7 +750,7 @@ class WorkflowApprovalController extends Controller
             $rules['sumber_dana_id'] = ['nullable', 'uuid', Rule::exists('sumber_danas', 'id_sumber_dana')];
             $rules['sub_kegiatan_id'] = ['nullable', 'uuid', Rule::exists('sub_kegiatans', 'id_sub_kegiatan')];
             $rules['sub_kategori_rkbu_id'] = ['required', 'uuid', Rule::exists('sub_kategori_rkbus', 'id_sub_kategori_rkbu')];
-            $rules['created_by'] = ['required', 'uuid', Rule::exists('users', 'id')];
+            $rules['created_by'] = ['required', Rule::exists('users', 'id')];
         }
         $validated = $request->validate($rules);
 
@@ -789,6 +792,7 @@ class WorkflowApprovalController extends Controller
                     ->exists();
                 abort_unless($validPengusul, 422, 'Pengusul harus merupakan pejabat aktif pada hirarki unit RKBU ini.');
             }
+            app(\App\Services\Workflow\RkbuPengusulChangeService::class)->assertAllowed($rkbu, $validated['created_by']);
         }
 
         $snapshot = fn () => $rkbuDetails->map(fn ($detail) => [
@@ -923,7 +927,7 @@ class WorkflowApprovalController extends Controller
             }
 
             $rkbu->refresh();
-            if ($phaseOrder >= 2) {
+            if ($phaseOrder >= 2 && ! $hasSuperAdminRole) {
                 $paguService->assertRkbuWithinPagu($rkbu);
             }
             $afterAuditHeader = [
@@ -990,7 +994,7 @@ class WorkflowApprovalController extends Controller
                     'rkbu_id' => $rkbu->id,
                     'fase_urutan' => $phaseOrder,
                     'jenis_perubahan' => 'pergeseran_rkbu',
-                    'alasan' => $validated['alasan_pergeseran'],
+                    'alasan' => $validated['alasan_pergeseran'] ?? 'Perubahan data RKBU oleh Super Admin.',
                     'lampiran' => $attachment,
                     'nilai_sebelum' => $beforeTotal,
                     'nilai_sesudah' => $afterTotal,
@@ -1052,6 +1056,8 @@ class WorkflowApprovalController extends Controller
             'filter_sub_kegiatan_id' => ['nullable', 'uuid', Rule::exists('sub_kegiatans', 'id_sub_kegiatan')],
             'sub_kategori_rkbu_id' => ['nullable', 'uuid', Rule::exists('sub_kategori_rkbus', 'id_sub_kategori_rkbu')],
             'approval_status' => ['nullable', Rule::in(['pending', 'approved', 'rejected', 'revision'])],
+            'rkbu_ids' => ['nullable', 'array', 'min:1', 'max:200'],
+            'rkbu_ids.*' => ['required', 'uuid', Rule::exists('rkbus', 'id')],
             'target_sumber_dana_id' => ['required', 'uuid', Rule::exists('sumber_danas', 'id_sumber_dana')],
             'target_sub_kegiatan_id' => ['required', 'uuid', Rule::exists('sub_kegiatans', 'id_sub_kegiatan')],
         ]);
@@ -1062,6 +1068,7 @@ class WorkflowApprovalController extends Controller
             'filter_sub_kegiatan_id' => null,
             'sub_kategori_rkbu_id' => null,
             'approval_status' => null,
+            'rkbu_ids' => [],
         ], $validated);
     }
 
@@ -1087,6 +1094,19 @@ class WorkflowApprovalController extends Controller
     {
         $dataTable = app(WorkflowApprovalDataTable::class);
         $query = $dataTable->approvalsForCurrentYear();
+        if (! empty($filters['rkbu_ids'])) {
+            $query->whereHas(
+                'workflowInstance',
+                fn (Builder $instanceQuery) => $instanceQuery->whereIn('dokumen_id', $filters['rkbu_ids'])
+            );
+
+            return $query->with('workflowInstance')
+                ->get()
+                ->map(fn ($approval) => $approval->workflowInstance?->dokumen_id)
+                ->filter()
+                ->unique()
+                ->values();
+        }
         if (! empty($filters['approval_status'])) {
             $query->where('status', $filters['approval_status']);
         }

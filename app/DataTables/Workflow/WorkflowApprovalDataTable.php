@@ -312,10 +312,22 @@ class WorkflowApprovalDataTable
                 'analysis_download' => route($routePrefix . '.analysis-download', $detail->getKey()),
             ];
         }
+        $editUrl = null;
+        if ($detail && auth()->user()?->hasRole('Super Admin')) {
+            $editRoute = match ($rowModule) {
+                'pegawai' => 'rkbu.pegawai.edit',
+                'persediaan' => 'rkbu.persediaan.edit',
+                'modal-kantor' => 'rkbu.modal_kantor.edit',
+                'modal-alkes' => 'rkbu.modal_alkes.edit',
+                default => 'rkbu.barjas.edit',
+            };
+            $editUrl = route($editRoute, [$detail->getKey(), 'workflow_approval' => 1]);
+        }
 
         return [
             'DT_RowIndex' => $index,
             'id' => (string) $row->id,
+            'rkbu_id' => (string) ($rkbu?->id ?? ''),
             'status' => (string) $row->status,
             'checkbox' => $checkbox,
             'nama_komponen' => $componentHtml,
@@ -326,6 +338,7 @@ class WorkflowApprovalDataTable
             'sisa_volume' => $remainingVolume,
             'sisa_anggaran' => $remainingAmount,
             'action' => $actions,
+            'edit_url' => $editUrl,
             ...$analysisUrls,
         ];
     }

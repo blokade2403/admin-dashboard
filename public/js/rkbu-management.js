@@ -15,16 +15,24 @@
         const input = event.currentTarget; const note = importDialog.querySelector('[data-import-filename]');
         if (note) note.textContent = input.files?.[0]?.name || 'Belum ada file dipilih';
     });
-    document.querySelectorAll('[data-rkbu-modal]').forEach((link) => link.addEventListener('click', (event) => {
-        if (!modal) return;
-        event.preventDefault(); const frame = modal.querySelector('iframe'); frame.src = link.dataset.rkbuModal;
-        modal.classList.add('open'); modal.setAttribute('aria-hidden', 'false');
-    }));
-    document.querySelectorAll('[data-rkbu-drawer]').forEach((link) => link.addEventListener('click', (event) => {
-        if (!drawer || !shade) return;
-        event.preventDefault(); drawer.querySelector('iframe').src = link.dataset.rkbuDrawer;
-        drawer.classList.add('open'); shade.classList.add('open'); drawer.setAttribute('aria-hidden', 'false');
-    }));
+    document.addEventListener('click', (event) => {
+        const modalLink = event.target.closest('[data-rkbu-modal]');
+        if (modalLink && modal) {
+            event.preventDefault();
+            modal.querySelector('iframe').src = modalLink.dataset.rkbuModal;
+            modal.classList.add('open');
+            modal.setAttribute('aria-hidden', 'false');
+            return;
+        }
+        const drawerLink = event.target.closest('[data-rkbu-drawer]');
+        if (drawerLink && drawer && shade) {
+            event.preventDefault();
+            drawer.querySelector('iframe').src = drawerLink.dataset.rkbuDrawer;
+            drawer.classList.add('open');
+            shade.classList.add('open');
+            drawer.setAttribute('aria-hidden', 'false');
+        }
+    });
     document.querySelectorAll('[data-rm-close]').forEach((button) => button.addEventListener('click', closeAll));
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeAll(); });
     modal?.querySelector('iframe')?.addEventListener('load', (event) => {
@@ -74,7 +82,7 @@
                 item.setAttribute('aria-selected', option.selected ? 'true' : 'false'); item.textContent = option.text;
                 item.addEventListener('mousedown', (event) => event.preventDefault());
                 item.addEventListener('click', () => {
-                    select.value = option.value; input.value = option.text; input.setCustomValidity(wasRequired && !option.value ? 'Pilih salah satu opsi yang tersedia.' : ''); select.dispatchEvent(new Event('change', { bubbles: true })); close(); input.focus();
+                    select.value = option.value; input.value = option.value ? option.text : ''; input.setCustomValidity(input.required && !option.value ? 'Pilih salah satu opsi yang tersedia.' : ''); select.dispatchEvent(new Event('change', { bubbles: true })); close(); input.focus();
                 });
                 list.append(item);
             });
@@ -82,25 +90,28 @@
         };
         const open = () => { render(input.value); wrapper.classList.add('is-open'); input.setAttribute('aria-expanded', 'true'); };
         render();
+        if (select.value) input.value = select.options[select.selectedIndex]?.text || '';
+        if (select.disabled) input.disabled = true;
         input.addEventListener('focus', () => { if (!wrapper.classList.contains('is-open')) input.value = ''; open(); });
-        input.addEventListener('click', open); input.addEventListener('input', () => { if (wasRequired && input.value !== select.options[select.selectedIndex]?.text) input.setCustomValidity('Pilih salah satu opsi yang tersedia.'); else input.setCustomValidity(''); open(); });
+        input.addEventListener('click', open); input.addEventListener('input', () => { if (input.required && input.value !== select.options[select.selectedIndex]?.text) input.setCustomValidity('Pilih salah satu opsi yang tersedia.'); else input.setCustomValidity(''); open(); });
         input.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') { close(); input.value = select.options[select.selectedIndex]?.text || ''; }
+            if (event.key === 'Escape') { close(); input.value = select.value ? (select.options[select.selectedIndex]?.text || '') : ''; }
             if (event.key === 'ArrowDown') { event.preventDefault(); open(); list.querySelector('.rb-select2-option')?.focus(); }
             if (event.key === 'Enter' && wrapper.classList.contains('is-open')) { event.preventDefault(); list.querySelector('.rb-select2-option')?.click(); }
         });
-        select.addEventListener('change', () => { input.value = wasRequired && !select.value ? '' : (select.options[select.selectedIndex]?.text || ''); if (wasRequired && !select.value) input.setCustomValidity('Pilih salah satu opsi yang tersedia.'); render(); });
-        document.addEventListener('click', (event) => { if (!wrapper.contains(event.target)) { close(); input.value = select.options[select.selectedIndex]?.text || ''; } });
+        select.addEventListener('change', () => { input.value = !select.value ? '' : (select.options[select.selectedIndex]?.text || ''); if (input.required && !select.value) input.setCustomValidity('Pilih salah satu opsi yang tersedia.'); else input.setCustomValidity(''); render(); });
+        document.addEventListener('click', (event) => { if (!wrapper.contains(event.target)) { close(); input.value = select.value ? (select.options[select.selectedIndex]?.text || '') : ''; } });
     });
 
     const bulkForm = document.getElementById('bulkDeleteForm');
     const bulkSubmitForm = document.getElementById('bulkSubmitForm');
     const bulkToolbar = document.querySelector('[data-bulk-toolbar]');
     const countLabel = bulkToolbar?.querySelector('[data-selected-count]');
-    const selectAll = document.querySelector('.rb-select-all');
-    const rowChecks = Array.from(document.querySelectorAll('.rb-row-check:not(:disabled)'));
+    const getRowChecks = () => Array.from(document.querySelectorAll('.rb-row-check:not(:disabled)'));
     const updateSelection = () => {
         if ((!bulkForm && !bulkSubmitForm) || !bulkToolbar) return;
+        const rowChecks = getRowChecks();
+        const selectAll = document.querySelector('.rb-select-all');
         const selected = rowChecks.filter((checkbox) => checkbox.checked);
         [bulkForm, bulkSubmitForm].filter(Boolean).forEach((form) => {
             form.querySelectorAll('input[name="ids[]"]').forEach((input) => input.remove());
@@ -113,57 +124,245 @@
         if (submitButton) submitButton.disabled = selected.length === 0 || !selected.every((checkbox) => checkbox.dataset.canSubmit === '1');
         if (selectAll) { selectAll.disabled = rowChecks.length === 0; selectAll.checked = rowChecks.length > 0 && selected.length === rowChecks.length; selectAll.indeterminate = selected.length > 0 && selected.length < rowChecks.length; }
     };
-    rowChecks.forEach((checkbox) => checkbox.addEventListener('change', updateSelection));
-    selectAll?.addEventListener('change', () => { rowChecks.forEach((checkbox) => { checkbox.checked = selectAll.checked; }); updateSelection(); });
-    document.querySelector('[data-clear-selection]')?.addEventListener('click', () => { rowChecks.forEach((checkbox) => { checkbox.checked = false; }); updateSelection(); });
+    document.addEventListener('change', (event) => {
+        if (event.target.matches('.rb-row-check')) updateSelection();
+        if (event.target.matches('.rb-select-all')) {
+            const checked = event.target.checked;
+            getRowChecks().forEach((checkbox) => { checkbox.checked = checked; });
+            updateSelection();
+        }
+    });
+    document.querySelector('[data-clear-selection]')?.addEventListener('click', () => { getRowChecks().forEach((checkbox) => { checkbox.checked = false; }); updateSelection(); });
     updateSelection();
 
-    let pendingForm = null;
-    const confirmLayer = document.createElement('div'); confirmLayer.className = 'rm-confirm';
-    confirmLayer.innerHTML = '<section role="alertdialog" aria-modal="true" aria-labelledby="rmConfirmTitle"><h2 id="rmConfirmTitle"></h2><p></p><footer><button type="button" data-cancel>Batal</button><button type="button" class="danger" data-accept>Ya, lanjutkan</button></footer></section>';
-    document.body.append(confirmLayer);
-    const cancel = () => { pendingForm = null; confirmLayer.classList.remove('open'); };
-    confirmLayer.querySelector('[data-cancel]').addEventListener('click', cancel);
-    confirmLayer.addEventListener('click', (event) => { if (event.target === confirmLayer) cancel(); });
-    confirmLayer.querySelector('[data-accept]').addEventListener('click', () => {
-        if (pendingForm) { const form = pendingForm; pendingForm = null; confirmLayer.classList.remove('open'); form.dataset.confirmed = 'true'; form.requestSubmit(); }
-    });
-    document.querySelectorAll('form[data-rkbu-confirm]').forEach((form) => form.addEventListener('submit', (event) => {
-        if (form.dataset.confirmed === 'true') { delete form.dataset.confirmed; return; }
-        if (form.closest('dialog')) {
-            event.preventDefault();
-            const title = form.dataset.confirmTitle || 'Konfirmasi tindakan';
-            const message = form.dataset.confirmText || 'Lanjutkan tindakan ini?';
-            if (window.confirm(`${title}\n\n${message}`)) { form.dataset.confirmed = 'true'; form.requestSubmit(); }
-            return;
+    if (!document.getElementById('rmSwalStyle')) {
+        const swalStyle = document.createElement('style');
+        swalStyle.id = 'rmSwalStyle';
+        swalStyle.textContent = '.rm-confirm{position:fixed;z-index:1300;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.52);backdrop-filter:blur(4px)}.rm-confirm.open{display:flex;animation:rmBackdropIn .18s ease forwards}.rm-confirm section.rm-swal-card{position:relative;width:min(430px,100%);padding:30px 26px 24px;border:1px solid #e2e8f0;border-radius:22px;background:#fff;color:#0f172a;text-align:center;box-shadow:0 24px 64px rgba(15,23,42,.24);animation:rmSwalIn .24s cubic-bezier(.16,1,.3,1) forwards}.rm-swal-close{position:absolute;right:14px;top:14px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:9px;background:#f8fafc;color:#64748b;cursor:pointer}.rm-swal-close:hover{background:#f1f5f9;color:#0f172a}.rm-swal-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rm-swal-icon{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 16px;border-radius:50%}.rm-swal-icon svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rm-swal-icon.is-primary{background:#eff6ff;color:#2563eb;box-shadow:0 0 0 7px rgba(37,99,235,.12)}.rm-swal-icon.is-danger{background:#fff1f2;color:#e11d48;box-shadow:0 0 0 7px rgba(225,29,72,.12)}.rm-swal-icon.is-warning{background:#fffbeb;color:#d97706;box-shadow:0 0 0 7px rgba(217,119,6,.13)}.rm-swal-icon.is-success{background:#ecfdf5;color:#059669;box-shadow:0 0 0 7px rgba(5,150,105,.12)}.rm-confirm section.rm-swal-card h2{margin:0 0 8px;font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif;color:#0f172a;font-size:20px;font-weight:800;line-height:1.3}.rm-confirm section.rm-swal-card p{margin:0 0 24px;color:#475569;font-size:13.5px;line-height:1.6;white-space:pre-line}.rm-confirm section.rm-swal-card footer{display:flex;align-items:center;justify-content:center;gap:10px}.rm-confirm section.rm-swal-card footer button{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:1;min-height:44px;padding:0 18px;border-radius:12px;font:600 13.5px Inter,system-ui,sans-serif;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,background .15s ease}.rm-swal-cancel{border:1px solid #cbd5e1;background:#fff;color:#334155}.rm-swal-cancel:hover{border-color:#94a3b8;background:#f8fafc;color:#0f172a}.rm-swal-accept{border:0;color:#fff}.rm-swal-accept.is-primary{background:linear-gradient(135deg,#2563eb,#1d4ed8);box-shadow:0 6px 16px rgba(37,99,235,.28)}.rm-swal-accept.is-danger{background:linear-gradient(135deg,#e11d48,#be123c);box-shadow:0 6px 16px rgba(225,29,72,.28)}.rm-swal-accept.is-warning{background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 6px 16px rgba(217,119,6,.28)}.rm-swal-accept:disabled,.rm-swal-cancel:disabled{opacity:.65;cursor:not-allowed}.rm-swal-spinner{width:15px;height:15px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:rmSpin .7s linear infinite}@keyframes rmBackdropIn{from{opacity:0}to{opacity:1}}@keyframes rmSwalIn{from{opacity:0;transform:scale(.93) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}@keyframes rmSpin{to{transform:rotate(360deg)}}@media(max-width:440px){.rm-confirm section.rm-swal-card{padding:26px 18px 18px}.rm-confirm section.rm-swal-card footer{flex-direction:column-reverse}.rm-confirm section.rm-swal-card footer button{width:100%}}';
+        document.head.append(swalStyle);
+    }
+
+    const swalIcons = {
+        submit: '<svg viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>',
+        danger: '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/><path d="M10 11v6m4-6v6"/></svg>',
+        warning: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>',
+        save: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>',
+    };
+    const resolveConfirmMeta = (form) => {
+        const title = form.dataset.confirmTitle || 'Konfirmasi tindakan';
+        const message = form.dataset.confirmText || 'Lanjutkan tindakan ini?';
+        const methodInput = form.querySelector('input[name="_method"]')?.value?.toUpperCase();
+        const lowerTitle = title.toLowerCase();
+        const action = form.getAttribute('action') || '';
+        const isDanger = methodInput === 'DELETE'
+            || action.includes('bulk-delete')
+            || action.includes('destroy')
+            || /\b(hapus|tolak|batal)\b/.test(lowerTitle);
+        if (isDanger) {
+            return {
+                tone: 'is-danger',
+                icon: swalIcons.danger,
+                title,
+                message,
+                acceptLabel: form.dataset.confirmAccept || 'Ya, Hapus',
+            };
         }
-        event.preventDefault(); pendingForm = form;
-        confirmLayer.querySelector('h2').textContent = form.dataset.confirmTitle || 'Konfirmasi tindakan';
-        confirmLayer.querySelector('p').textContent = form.dataset.confirmText || 'Lanjutkan tindakan ini?';
-        confirmLayer.classList.add('open'); confirmLayer.querySelector('[data-cancel]').focus();
-    }));
+        const isSubmit = action.endsWith('/submit') || action.endsWith('/bulk-submit') || /\b(ajukan|kirim)\b/.test(lowerTitle);
+        return {
+            tone: 'is-primary',
+            icon: isSubmit ? swalIcons.submit : swalIcons.save,
+            title,
+            message,
+            acceptLabel: form.dataset.confirmAccept || (isSubmit ? 'Ya, Ajukan' : 'Ya, Lanjutkan'),
+        };
+    };
+
+    let pendingForm = null;
+    const confirmLayer = document.createElement('div');
+    confirmLayer.className = 'rm-confirm';
+    confirmLayer.innerHTML = '<section class="rm-swal-card" role="alertdialog" aria-modal="true" aria-labelledby="rmConfirmTitle"><button type="button" class="rm-swal-close" data-cancel aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button><div class="rm-swal-icon is-primary" data-swal-icon aria-hidden="true"></div><h2 id="rmConfirmTitle"></h2><p></p><footer><button type="button" class="rm-swal-cancel" data-cancel>Batal</button><button type="button" class="rm-swal-accept is-primary" data-accept></button></footer></section>';
+    document.body.append(confirmLayer);
+    const confirmAcceptBtn = confirmLayer.querySelector('[data-accept]');
+    const confirmIconBox = confirmLayer.querySelector('[data-swal-icon]');
+    const cancel = () => {
+        pendingForm = null;
+        confirmAcceptBtn.disabled = false;
+        confirmLayer.classList.remove('open');
+    };
+    confirmLayer.querySelectorAll('[data-cancel]').forEach((btn) => btn.addEventListener('click', cancel));
+    confirmLayer.addEventListener('click', (event) => { if (event.target === confirmLayer) cancel(); });
+    confirmAcceptBtn.addEventListener('click', () => {
+        if (!pendingForm) return;
+        const form = pendingForm;
+        pendingForm = null;
+        confirmAcceptBtn.disabled = true;
+        confirmAcceptBtn.innerHTML = '<span class="rm-swal-spinner" aria-hidden="true"></span><span>Memproses...</span>';
+        window.setTimeout(() => {
+            confirmLayer.classList.remove('open');
+            confirmAcceptBtn.disabled = false;
+            form.dataset.confirmed = 'true';
+            form.requestSubmit();
+        }, 120);
+    });
+
+    let alertReloadPending = false;
+    const alertLayer = document.createElement('div');
+    alertLayer.className = 'rm-confirm';
+    alertLayer.innerHTML = '<section class="rm-swal-card" role="alertdialog" aria-modal="true" aria-labelledby="rmAlertTitle"><button type="button" class="rm-swal-close" data-alert-close aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button><div class="rm-swal-icon is-danger" data-alert-icon aria-hidden="true">' + swalIcons.warning + '</div><h2 id="rmAlertTitle"></h2><p></p><footer><button type="button" class="rm-swal-accept is-primary" data-alert-close>Mengerti</button></footer></section>';
+    document.body.append(alertLayer);
+    const closeAlert = () => {
+        alertLayer.classList.remove('open');
+        if (alertReloadPending) {
+            alertReloadPending = false;
+            window.location.reload();
+        }
+    };
+    const showAlert = (title, message, reloadOnClose = false) => {
+        alertReloadPending = reloadOnClose;
+        alertLayer.querySelector('#rmAlertTitle').textContent = title || 'Tidak bisa ajukan RKBU';
+        alertLayer.querySelector('p').textContent = message || 'Terjadi kesalahan.';
+        alertLayer.classList.add('open');
+        alertLayer.querySelector('.rm-swal-accept[data-alert-close]')?.focus();
+    };
+    alertLayer.querySelectorAll('[data-alert-close]').forEach((btn) => btn.addEventListener('click', closeAlert));
+    alertLayer.addEventListener('click', (event) => { if (event.target === alertLayer) closeAlert(); });
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        if (confirmLayer.classList.contains('open')) cancel();
+        if (alertLayer.classList.contains('open')) closeAlert();
+    });
+
     const toast = document.createElement('div');
     toast.setAttribute('role', 'status');
-    toast.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:1200;display:none;max-width:min(420px,calc(100vw - 40px));padding:14px 18px;border-radius:12px;background:#17243a;color:white;box-shadow:0 12px 35px #10182844;font:600 14px system-ui';
+    toast.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:1350;display:none;max-width:min(420px,calc(100vw - 40px));padding:13px 18px;border-radius:14px;background:#0f172a;color:#fff;box-shadow:0 16px 36px rgba(15,23,42,.26);font:600 13.5px Inter,system-ui,sans-serif';
     document.body.append(toast);
-    document.querySelectorAll('form[data-rkbu-confirm]').forEach((form) => {
-        if (!form.action.endsWith('/submit')) return;
-        form.addEventListener('submit', async (event) => {
-            if (event.defaultPrevented) return;
+    document.addEventListener('submit', async (event) => {
+        const form = event.target.closest('form[data-rkbu-confirm]');
+        if (!form) return;
+        if (form.dataset.confirmed !== 'true') {
             event.preventDefault();
-            const button = form.querySelector('[type="submit"]'); if (button) button.disabled = true;
-            try {
-                const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
-                const payload = await response.json();
-                toast.textContent = payload.message || (response.ok ? 'Aksi berhasil diproses.' : 'Aksi belum dapat diproses.');
-                toast.style.background = response.ok && payload.success !== false ? '#08784f' : '#aa2438';
+            if (form.closest('dialog')) {
+                const title = form.dataset.confirmTitle || 'Konfirmasi tindakan';
+                const message = form.dataset.confirmText || 'Lanjutkan tindakan ini?';
+                if (window.confirm(`${title}\n\n${message}`)) { form.dataset.confirmed = 'true'; form.requestSubmit(); }
+                return;
+            }
+            const meta = resolveConfirmMeta(form);
+            pendingForm = form;
+            confirmIconBox.className = `rm-swal-icon ${meta.tone}`;
+            confirmIconBox.innerHTML = meta.icon;
+            confirmLayer.querySelector('h2').textContent = meta.title;
+            confirmLayer.querySelector('p').textContent = meta.message;
+            confirmAcceptBtn.className = `rm-swal-accept ${meta.tone}`;
+            confirmAcceptBtn.disabled = false;
+            confirmAcceptBtn.textContent = meta.acceptLabel;
+            confirmLayer.classList.add('open');
+            confirmAcceptBtn.focus();
+            return;
+        }
+        delete form.dataset.confirmed;
+        if (!form.action.endsWith('/submit')) return;
+        event.preventDefault();
+        const button = form.querySelector('[type="submit"]'); if (button) button.disabled = true;
+        try {
+            const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+            const payload = await response.json().catch(() => ({}));
+            if (response.ok && payload.success !== false) {
+                toast.textContent = payload.message || 'RKBU berhasil diajukan.';
+                toast.style.background = '#059669';
                 toast.style.display = 'block';
-                if (response.ok && payload.success !== false) window.setTimeout(() => window.location.reload(), 900);
-            } catch (_) {
-                toast.textContent = 'Koneksi gagal. Silakan coba lagi.'; toast.style.background = '#aa2438'; toast.style.display = 'block';
-            } finally { if (button) button.disabled = false; }
-        });
+                window.setTimeout(() => window.location.reload(), 900);
+            } else {
+                showAlert('Tidak bisa ajukan RKBU', payload.message || 'Pengajuan RKBU belum dapat diproses.');
+            }
+        } catch (_) {
+            showAlert('Koneksi gagal', 'Koneksi gagal. Silakan coba lagi.');
+        } finally { if (button) button.disabled = false; }
     });
+
+    const searchForm = document.querySelector('.rb-search-form');
+    const searchInput = searchForm?.querySelector('input[name="q"]');
+    if (searchForm && searchInput) {
+        let searchTimer = null;
+        let searchController = null;
+        const clearBtn = searchForm.querySelector('.rb-search-clear');
+        const syncClearVisibility = () => {
+            if (clearBtn) clearBtn.hidden = searchInput.value.trim() === '';
+        };
+        const syncFilterHiddenQuery = (value) => {
+            const filterForm = document.querySelector('.rb-filter-form');
+            if (!filterForm) return;
+            let hiddenQ = filterForm.querySelector('input[type="hidden"][name="q"]');
+            if (value) {
+                if (!hiddenQ) {
+                    hiddenQ = document.createElement('input');
+                    hiddenQ.type = 'hidden';
+                    hiddenQ.name = 'q';
+                    filterForm.prepend(hiddenQ);
+                }
+                hiddenQ.value = value;
+            } else if (hiddenQ) {
+                hiddenQ.remove();
+            }
+        };
+        const runLiveSearch = async () => {
+            const url = new URL(searchForm.action, window.location.origin);
+            const params = new URLSearchParams(new FormData(searchForm));
+            params.delete('page');
+            const queryTerm = searchInput.value.trim();
+            if (!queryTerm) params.delete('q');
+            url.search = params.toString();
+            syncFilterHiddenQuery(queryTerm);
+            syncClearVisibility();
+            searchController?.abort();
+            searchController = new AbortController();
+            const tableWrap = document.querySelector('.rb-table-scroll');
+            const footerWrap = document.querySelector('.rb-table-footer');
+            tableWrap?.classList.add('is-searching');
+            try {
+                const response = await fetch(url.toString(), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                    signal: searchController.signal,
+                });
+                if (!response.ok) throw new Error('Search request failed');
+                const html = await response.text();
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const nextTable = doc.querySelector('.rb-table-scroll');
+                const nextFooter = doc.querySelector('.rb-table-footer');
+                if (tableWrap && nextTable) tableWrap.innerHTML = nextTable.innerHTML;
+                if (footerWrap && nextFooter) footerWrap.innerHTML = nextFooter.innerHTML;
+                window.history.replaceState({}, '', url);
+                updateSelection();
+            } catch (error) {
+                if (error.name !== 'AbortError') searchForm.submit();
+            } finally {
+                tableWrap?.classList.remove('is-searching');
+            }
+        };
+        syncClearVisibility();
+        searchInput.addEventListener('input', () => {
+            syncClearVisibility();
+            window.clearTimeout(searchTimer);
+            searchTimer = window.setTimeout(runLiveSearch, 280);
+        });
+        searchInput.addEventListener('search', () => {
+            window.clearTimeout(searchTimer);
+            runLiveSearch();
+        });
+        clearBtn?.addEventListener('click', (event) => {
+            event.preventDefault();
+            searchInput.value = '';
+            window.clearTimeout(searchTimer);
+            runLiveSearch();
+            searchInput.focus();
+        });
+        searchForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            window.clearTimeout(searchTimer);
+            runLiveSearch();
+        });
+    }
     bulkForm?.addEventListener('submit', async (event) => {
         if (event.defaultPrevented) return;
         event.preventDefault();
@@ -184,13 +383,23 @@
         const button = bulkSubmitForm.querySelector('[type="submit"]'); if (button) button.disabled = true;
         try {
             const response = await fetch(bulkSubmitForm.action, { method: 'POST', body: new FormData(bulkSubmitForm), headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
-            const payload = await response.json();
-            const anySuccess = Array.isArray(payload.results) && payload.results.some((result) => result.success);
-            toast.textContent = payload.message || (response.ok ? 'Pengajuan massal selesai diproses.' : 'Pengajuan belum dapat diproses.');
-            toast.style.background = response.ok && (payload.success !== false || anySuccess) ? '#08784f' : '#aa2438'; toast.style.display = 'block';
-            if (response.ok && (payload.success !== false || anySuccess)) window.setTimeout(() => window.location.reload(), 1100);
+            const payload = await response.json().catch(() => ({}));
+            const results = Array.isArray(payload.results) ? payload.results : [];
+            const anySuccess = results.some((result) => result.success);
+            const failedMessages = [...new Set(results.filter((result) => !result.success && result.message).map((result) => result.message))];
+            if (response.ok && payload.success !== false && failedMessages.length === 0) {
+                toast.textContent = payload.message || 'Pengajuan massal selesai diproses.';
+                toast.style.background = '#08784f';
+                toast.style.display = 'block';
+                window.setTimeout(() => window.location.reload(), 1100);
+            } else if (failedMessages.length > 0) {
+                const detailText = anySuccess && payload.message ? `${payload.message}\n\n${failedMessages.join('\n')}` : failedMessages.join('\n');
+                showAlert('Tidak bisa ajukan RKBU', detailText, anySuccess);
+            } else {
+                showAlert('Tidak bisa ajukan RKBU', payload.message || 'Pengajuan belum dapat diproses.');
+            }
         } catch (_) {
-            toast.textContent = 'Koneksi gagal. Silakan coba lagi.'; toast.style.background = '#aa2438'; toast.style.display = 'block';
+            showAlert('Koneksi gagal', 'Koneksi gagal. Silakan coba lagi.');
         } finally { if (button) button.disabled = false; }
     });
     document.querySelectorAll('form[data-rkbu-form]').forEach((form) => form.addEventListener('submit', (event) => {

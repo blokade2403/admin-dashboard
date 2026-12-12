@@ -31,12 +31,11 @@ class ApprovalNotificationComposer
                 ->join('workflow_instances as instance', 'instance.id', '=', 'approval.workflow_instance_id')
                 ->join('workflows as workflow', 'workflow.id', '=', 'instance.workflow_id')
                 ->where('approval.status', 'pending')
-                ->whereColumn('approval.workflow_step_id', 'instance.current_step_id')
+                ->where('approval.is_current', true)
+                ->where(fn ($query) => $query->whereColumn('approval.workflow_step_id', 'instance.current_step_id')
+                    ->orWhereNull('instance.current_step_id'))
             : null;
 
-        $assignment = Schema::hasTable('position_assignments')
-            ? app(PositionAssignmentService::class)->getUserAssignment($user)
-            : null;
         $userAssignments = Schema::hasTable('position_assignments')
             ? app(PositionAssignmentService::class)->getCurrentAssignments()
             : collect();
@@ -47,14 +46,17 @@ class ApprovalNotificationComposer
         if ($pending && Schema::hasTable('rkbus')) {
             $rkbuQuery = (clone $pending)->whereIn(DB::raw('LOWER(workflow.modul)'), ['rkbu', 'validasi_rkbu'])
                 ->join('rkbus as rkbu', 'rkbu.id', '=', 'instance.dokumen_id')
+                ->whereColumn('rkbu.workflow_instance_id', 'instance.id')
                 ->when($yearId, fn ($query) => $query->where('rkbu.tahun_anggaran_id', $yearId))
-                ->where(function ($query) use ($user, $assignment) {
+                ->where(function ($query) use ($user, $assignmentIds, $positionIds) {
                     $query->where('approval.validator_user_id', $user->id);
-                    if ($assignment) {
-                        $query->orWhere('approval.position_assignment_id', $assignment->id)
-                            ->orWhere('approval.position_id', $assignment->position_id)
+                    if ($assignmentIds->isNotEmpty()) {
+                        $query->orWhereIn('approval.position_assignment_id', $assignmentIds);
+                    }
+                    if ($positionIds->isNotEmpty()) {
+                        $query->orWhereIn('approval.position_id', $positionIds)
                             ->orWhere(fn ($legacy) => $legacy->whereNull('approval.position_id')
-                                ->where('instance.current_position_id', $assignment->position_id));
+                                ->whereIn('instance.current_position_id', $positionIds));
                     }
                 })
                 ->whereNotExists(function ($later) {

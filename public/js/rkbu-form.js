@@ -35,17 +35,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const unitPrice = Math.max(0, Number(price?.value || 0));
             const rate = useTax?.checked ? Math.max(0, Number(taxRate?.value || 0)) : 0;
-            const total = purchasePlan * unitPrice * (1 + rate / 100);
+            const subtotal = purchasePlan * unitPrice;
+            const tax = subtotal * rate / 100;
+            const total = subtotal + tax;
+            const unitLabel = $('[name="satuan_1"]')?.value || 'Unit';
             if (quantityOutput) quantityOutput.value = new Intl.NumberFormat('id-ID').format(purchasePlan);
             if (totalOutput) totalOutput.value = money(total);
+            show('#summary-name', $('[name="nama_barang"]')?.value.trim() || 'Belum ada nama komponen');
+            show('#summary-placement', $('[name="penempatan"]')?.value.trim() || 'Unit instalasi belum dipilih');
+            show('#summary-priority', $('[name="rating"]')?.value || 'Prioritas —');
+            show('#summary-quantity', `${new Intl.NumberFormat('id-ID').format(purchasePlan)} ${unitLabel}`);
+            show('#summary-price', money(unitPrice));
+            show('#summary-subtotal', money(subtotal));
+            show('#summary-tax-label', `PPN (${rate}%)`);
+            show('#summary-tax', `+ ${money(tax)}`);
             show('#summary-total', money(total));
-            show('.rb-tax-description', useTax?.checked ? `Aktif — nilai PPN ${money(purchasePlan * unitPrice * rate / 100)} ditambahkan ke Total Anggaran.` : 'Nonaktif — total anggaran belum termasuk PPN.');
+            show('.rb-tax-description', useTax?.checked ? `Aktif — nilai PPN ${money(tax)} ditambahkan ke Total Anggaran.` : 'Nonaktif — total anggaran belum termasuk PPN.');
             const name = $('[name="nama_barang"]')?.value.trim() || '';
             const category = $('[name="sub_kategori_rkbu_id"]')?.value;
             setValid('#complete-identity', Boolean(name && category), 'Valid', 'Perlu Nama Item');
-            setValid('#complete-amount', Boolean(purchasePlan > 0 && unitPrice >= 0 && price?.value !== ''), 'Valid', 'Perlu dilengkapi');
+            setValid('#complete-amount', Boolean($('[name="stok"]')?.value !== '' && unitPrice >= 0 && price?.value !== ''), 'Valid', 'Perlu dilengkapi');
             const attached = [1, 2, 3].filter((index) => form.querySelector(`[name="upload_file_${index}"]`)?.files?.length).length;
-            show('#complete-files', `${attached} / 3 Berkas`);
+            show('#complete-files', `${attached} / 3 Berkas · opsional`);
             return;
         }
         const units = Math.max(0, Number(volume?.value || 0));
@@ -60,7 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const multiplierLabel = $('[name="satuan_2"]')?.value || 'Tahun';
         const name = $('#barjas-name')?.value.trim() || $('[name="nama_barang"]')?.value.trim() || '';
         const placement = $('[name="penempatan"]')?.value.trim() || '';
-        const rawPriority = form.querySelector('[name="rating"]:checked')?.value || '';
+        const rawPriority = form.querySelector('[name="rating"]:checked')?.value || $('[name="rating"]')?.value || '';
         const priority = ({ Tinggi: 'Prioritas 1', Sedang: 'Prioritas 2', Rendah: 'Prioritas 3' })[rawPriority] || rawPriority || 'Prioritas —';
 
         if (quantityOutput) quantityOutput.value = `${new Intl.NumberFormat('id-ID').format(quantity)} ${unitLabel} × ${new Intl.NumberFormat('id-ID').format(multiplier)} ${multiplierLabel} (${new Intl.NumberFormat('id-ID').format(quantity)})`;
@@ -79,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setValid('#complete-identity', Boolean(name && category), 'Valid', 'Perlu Nama Item');
         setValid('#complete-amount', Boolean(units > 0 && unitPrice >= 0 && price?.value !== ''), 'Valid', 'Perlu dilengkapi');
         const attached = [1, 2, 3].filter((index) => form.querySelector(`[name="upload_file_${index}"]`)?.files?.length).length;
-        show('#complete-files', `${attached} / 3 Berkas`);
+        show('#complete-files', `${attached} / 3 Berkas · opsional`);
     };
     form.addEventListener('input', update);
     form.addEventListener('change', (event) => {

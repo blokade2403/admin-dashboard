@@ -331,8 +331,11 @@ class RkbuPersediaanController extends Controller
         $detail = RkbuDetailPersediaan::with('rkbu')
             ->findOrFail($id);
         $newCreatorId = auth()->user()->hasRole('Super Admin')
-            ? $request->validate(['created_by' => ['required', 'uuid', Rule::exists('users', 'id')]])['created_by']
+            ? $request->validate(['created_by' => ['required', Rule::exists('users', 'id')]])['created_by']
             : null;
+        if ($newCreatorId) {
+            app(\App\Services\Workflow\RkbuPengusulChangeService::class)->assertAllowed($detail->rkbu, $newCreatorId);
+        }
 
         DB::transaction(function () use ($request, $validated, $detail, $newCreatorId) {
             $subKategori = $this->subKategoriOptions()->findOrFail($validated['sub_kategori_rkbu_id']);
@@ -512,19 +515,21 @@ class RkbuPersediaanController extends Controller
 
     private function generateNomorRkbu()
     {
-        $tahun = date('Y');
+        $tahun = now()->year;
+        $last = Rkbu::query()
+            ->where('nomor_rkbu', 'like', "RKBU-{$tahun}-%")
+            ->pluck('nomor_rkbu')
+            ->map(function ($number) use ($tahun) {
+                return preg_match('/^RKBU-' . preg_quote((string) $tahun, '/') . '-(\d+)$/', (string) $number, $matches)
+                    ? (int) $matches[1]
+                    : 0;
+            })->max() ?? 0;
 
-        $last = Rkbu::whereYear('created_at', $tahun)
-            ->count();
+        do {
+            $number = sprintf('RKBU-%s-%04d', $tahun, ++$last);
+        } while (Rkbu::where('nomor_rkbu', $number)->exists());
 
-        $urut = str_pad(
-            $last + 1,
-            4,
-            '0',
-            STR_PAD_LEFT
-        );
-
-        return "RKBU-{$tahun}-{$urut}";
+        return $number;
     }
 
     private function subKategoriOptions()

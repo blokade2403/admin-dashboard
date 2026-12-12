@@ -7,6 +7,7 @@ use App\Models\MasterBackend\SettingInput\Komponen;
 use App\Models\MasterBackend\SettingInput\Ppn;
 use App\Models\MasterBackend\SettingInput\UraianSatu;
 use App\Models\MasterBackend\SettingRkbu\SubKategoriRkbu;
+use App\Models\MasterBackend\SettingRkbu\SubKegiatan;
 use App\Models\MasterBackend\SettingRkbu\SumberDana;
 use App\Models\Rkbu\Rkbu;
 use App\Models\Rkbu\RkbuDetailModal;
@@ -216,12 +217,21 @@ class RkbuModuleController extends Controller
             ->when(auth()->user()->hasRole('Super Admin') && !empty($filters['pengusul_id']), fn(Builder $query) => $query->whereHas('rkbu', fn(Builder $rkbuQuery) => $rkbuQuery->where('created_by', $filters['pengusul_id'])))
             ->when($request->filled('q'), function (Builder $query) use ($request, $config) {
                 $term = trim((string) $request->input('q'));
-                $query->where(function (Builder $search) use ($term, $config) {
+                $like = '%' . addcslashes($term, '%_\\') . '%';
+                $query->where(function (Builder $search) use ($like, $config) {
                     foreach (array_keys($config['columns']) as $column) {
                         if ($column === 'jumlah_volume' || $column === 'total_anggaran') continue;
-                        $search->orWhere($column, 'like', '%' . addcslashes($term, '%_\\') . '%');
+                        $search->orWhere($column, 'like', $like);
                     }
-                    $search->orWhereHas('rkbu', fn(Builder $rkbu) => $rkbu->where('nomor_rkbu', 'like', '%' . addcslashes($term, '%_\\') . '%'));
+                    if ($config['model'] !== RkbuDetailPegawai::class) {
+                        $search->orWhere('spesifikasi', 'like', $like);
+                    }
+                    $search->orWhereHas('rkbu', fn(Builder $rkbu) => $rkbu
+                        ->where('nomor_rkbu', 'like', $like)
+                        ->orWhereHas('subKategoriRkbu', fn(Builder $sub) => $sub
+                            ->where('kode_sub_kategori_rkbu', 'like', $like)
+                            ->orWhere('nama_sub_kategori_rkbu', 'like', $like))
+                        ->orWhereHas('creator', fn(Builder $user) => $user->where('nama', 'like', $like)));
                 });
             })
             ->with(['rkbu.subKategoriRkbu', 'rkbu.unit', 'rkbu.sumberDana'])
@@ -364,16 +374,27 @@ class RkbuModuleController extends Controller
         if ($request->filled('change_request_id') && ! $changeRequest) {
             abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
         }
+        $action = route('rkbu.' . $config['route'] . '.update', $record->id);
+        if ($request->boolean('workflow_approval') && auth()->user()->hasRole('Super Admin')) {
+            $action .= '?workflow_approval=1';
+        }
+        $pengusulService = app(\App\Services\Workflow\RkbuPengusulChangeService::class);
+        $originalSubmitterId = $pengusulService->originalSubmitterId($record->rkbu);
 
         return view('rkbu.modules.form', [
             'config' => $config,
             'record' => $record,
             'changeRequest' => $changeRequest,
             'subcategories' => $changeRequest ? $this->subcategories($module)->get() : collect(),
-            'action' => route('rkbu.' . $config['route'] . '.update', $record->id),
+            'action' => $action,
             'method' => 'PUT',
+            'pengusulLocked' => $pengusulService->isSubmitted($record->rkbu),
+            'originalSubmitterId' => $originalSubmitterId,
             'pengusulUsers' => auth()->user()->hasRole('Super Admin') && in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true)
-                ? User::query()->where(fn (Builder $query) => $query->where('status_user', 'aktif')->orWhere('id', $record->rkbu->created_by))->orderBy('nama')->get(['id', 'nama'])
+                ? User::query()->where(fn (Builder $query) => $query->where('status_user', 'aktif')->orWhere('id', $originalSubmitterId))->orderBy('nama')->get(['id', 'nama'])
+                : collect(),
+            'subKegiatans' => auth()->user()->hasRole('Super Admin')
+                ? SubKegiatan::query()->with('sumber_danas')->orderBy('kode_sub_kegiatan')->get()
                 : collect(),
             ...$this->formOptions($config),
         ]);
@@ -396,16 +417,31 @@ class RkbuModuleController extends Controller
             ]);
             abort_unless($validated['sub_kategori_rkbu_id'] === $changeRequest->sub_kategori_rkbu_id, 403, 'Subkategori harus sesuai dengan permintaan yang telah dikonfirmasi.');
         }
+        $originalSubmitterId = app(\App\Services\Workflow\RkbuPengusulChangeService::class)->originalSubmitterId($record->rkbu);
         $newCreatorId = auth()->user()->hasRole('Super Admin') && in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true)
-            ? $request->validate(['created_by' => ['required', 'uuid', Rule::exists('users', 'id')->where(fn ($query) => $query->where('status_user', 'aktif')->orWhere('id', $record->rkbu->created_by))]])['created_by']
+            ? $request->validate(['created_by' => ['required', Rule::exists('users', 'id')->where(fn ($query) => $query->where('status_user', 'aktif')->orWhere('id', $originalSubmitterId))]])['created_by']
             : null;
+        if ($newCreatorId) {
+            app(\App\Services\Workflow\RkbuPengusulChangeService::class)->assertAllowed($record->rkbu, $newCreatorId);
+        }
+        $subKegiatanUpdate = null;
+        $shouldUpdateSubKegiatan = false;
+        if (auth()->user()->hasRole('Super Admin') && ! $changeRequest && $request->exists('sub_kegiatan_id')) {
+            $tagValidated = $request->validate([
+                'sub_kegiatan_id' => ['nullable', 'uuid', Rule::exists('sub_kegiatans', 'id_sub_kegiatan')],
+            ]);
+            $shouldUpdateSubKegiatan = true;
+            $subKegiatanUpdate = ! empty($tagValidated['sub_kegiatan_id'])
+                ? SubKegiatan::findOrFail($tagValidated['sub_kegiatan_id'])
+                : null;
+        }
 
         $previousFiles = [];
         foreach (self::FILE_FIELDS as $fileField) {
             $previousFiles[$fileField] = $record->{$fileField};
         }
 
-        DB::transaction(function () use ($request, $record, $config, $newCreatorId, $changeRequest, $validated) {
+        DB::transaction(function () use ($request, $record, $config, $newCreatorId, $changeRequest, $validated, $shouldUpdateSubKegiatan, $subKegiatanUpdate) {
             $record->update($this->detailValues($request, $config));
             if ($changeRequest) {
                 $subcategory = $this->subcategories($config['route'])->findOrFail($validated['sub_kategori_rkbu_id']);
@@ -421,6 +457,14 @@ class RkbuModuleController extends Controller
             }
             if ($newCreatorId) {
                 $record->rkbu->update(['created_by' => $newCreatorId]);
+            }
+            if ($shouldUpdateSubKegiatan) {
+                $record->rkbu->update($subKegiatanUpdate
+                    ? [
+                        'sub_kegiatan_id' => $subKegiatanUpdate->id_sub_kegiatan,
+                        'sumber_dana_id' => $subKegiatanUpdate->id_sumber_dana,
+                    ]
+                    : ['sub_kegiatan_id' => null]);
             }
         });
 
@@ -597,7 +641,9 @@ class RkbuModuleController extends Controller
         $record = $query->findOrFail($id);
 
         $changeRequest = $this->authorizedChangeRequest(request(), $module, 'pergeseran', $record->rkbu?->id);
-        abort_unless(in_array($record->rkbu->status, ['draft', 'revision', 'rejected'], true) || $changeRequest, 403);
+        $workflowApprovalEdit = request()->boolean('workflow_approval')
+            && auth()->user()->hasRole('Super Admin');
+        abort_unless(in_array($record->rkbu->status, ['draft', 'revision', 'rejected'], true) || $changeRequest || $workflowApprovalEdit, 403);
 
         return $record;
     }

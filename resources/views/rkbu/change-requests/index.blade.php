@@ -1,30 +1,71 @@
 @extends('layouts.admin')
 @section('title', 'Permintaan Perubahan RKBU')
 @section('breadcrumb', 'Perencanaan / Permintaan Perubahan RKBU')
-@push('styles')<link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}">@endpush
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests.css') }}?v=20261212-2">
+@endpush
 @section('content')
-<main class="rkbu-management rb-page">
-    <nav class="rb-tabs"><a class="is-current" href="{{ route('rkbu.change-requests.index') }}">Permintaan Perubahan</a>@if(!$canReview)<a href="{{ route('rkbu.change-requests.create') }}">+ Ajukan Permintaan</a>@endif</nav>
-    <header class="rb-hero"><div class="rb-hero-copy"><h1>Permintaan Perubahan RKBU</h1><p>TA {{ session('tahun_anggaran', 'Aktif') }} · Surat usulan wajib untuk penambahan atau pergeseran.</p></div>@if(!$canReview)<a class="rm-primary" href="{{ route('rkbu.change-requests.create') }}">+ Ajukan Permintaan</a>@endif</header>
+<main class="rkbu-management cr-page cr-list-page">
+    <header class="cr-list-heading">
+        <div>
+            <span class="cr-eyebrow">PERENCANAAN RKBU</span>
+            <h1>Permintaan Perubahan RKBU</h1>
+            <p>TA {{ session('tahun_anggaran', 'Aktif') }} <i>·</i> Surat usulan wajib untuk penambahan atau pergeseran anggaran.</p>
+        </div>
+        @if(!$canReview)
+            <div class="cr-heading-actions">
+                <a class="cr-button cr-button-primary" href="{{ route('rkbu.change-requests.create') }}"><span aria-hidden="true">＋</span> Ajukan Permintaan</a>
+            </div>
+        @endif
+    </header>
+
     @if(session('success'))<div class="rm-alert success" role="status">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="rm-alert error" role="alert">{{ $errors->first() }}</div>@endif
-    <section class="rb-table-panel"><div class="rb-table-scroll"><table class="rb-table">
-        <thead><tr><th>No.</th>@if($canReview)<th>Pengusul</th>@endif<th>Permintaan</th><th>Subkategori tujuan</th><th>Nilai diminta</th><th>Surat</th><th>Status</th><th>Catatan / keputusan</th>@if($canReview)<th>Aksi</th>@else<th>Tindak lanjut</th>@endif</tr></thead>
-        <tbody>@forelse($requests as $item)
-            <tr><td>{{ $requests->firstItem() + $loop->index }}</td>@if($canReview)<td>{{ $item->requester?->nama ?? '—' }}<small>{{ $item->created_at?->format('d/m/Y H:i') }}</small></td>@endif
-                <td><b>{{ ucfirst($item->jenis_permintaan) }}</b><small>{{ $item->nama_barang }} · {{ $modules[$item->module]['label'] ?? $item->module }}</small>@if($item->jenis_permintaan === 'penambahan' && !empty($item->detail_payload['harga_satuan']))<small>Harga satuan Rp {{ number_format((float) $item->detail_payload['harga_satuan'], 0, ',', '.') }} · Volume {{ $item->detail_payload['volume_1'] ?? $item->detail_payload['rencana_pengadaan_tahun_x1'] ?? $item->detail_payload['bulan'] ?? '—' }}</small>@endif @if($item->rkbu)<small>RKBU: {{ $item->rkbu->nomor_rkbu }}</small>@endif</td>
-                <td>{{ $item->subKategori?->kode_sub_kategori_rkbu }} — {{ $item->subKategori?->nama_sub_kategori_rkbu }}<small>{{ $item->jenis_sumber_dana }}</small></td>
-                <td>Rp {{ number_format((float) $item->nilai_anggaran_diminta, 0, ',', '.') }}@if($item->jenis_permintaan === 'pergeseran' && $item->nilai_anggaran_sebelum !== null && (float) $item->nilai_anggaran_diminta < (float) $item->nilai_anggaran_sebelum)<small>Pengurangan dari Rp {{ number_format((float) $item->nilai_anggaran_sebelum, 0, ',', '.') }}</small>@endif</td>
-                <td><a href="{{ route('rkbu.change-requests.letter', $item->id) }}">Unduh surat</a></td>
-                <td><span class="rb-stage {{ $item->status === 'confirmed' || $item->status === 'processed' ? 'done' : ($item->status === 'pending' ? 'waiting' : 'draft') }}">{{ ucfirst($item->status) }}</span></td>
-                <td>{{ $item->catatan_konfirmasi ?: '—' }}@if($item->confirmer)<small>Dikonfirmasi {{ $item->confirmer->nama }} · {{ $item->confirmed_at?->format('d/m/Y H:i') }}</small>@endif</td>
-                @if($canReview)<td>@if($item->status === 'pending')
-                    <form method="post" action="{{ route('rkbu.change-requests.decision', $item->id) }}">@csrf<input type="hidden" name="decision" value="confirmed"><button class="rb-save-button" type="submit">Konfirmasi</button></form>
-                    <form method="post" action="{{ route('rkbu.change-requests.decision', $item->id) }}">@csrf<input type="hidden" name="decision" value="rejected"><input name="catatan_konfirmasi" placeholder="Alasan penolakan" required><button type="submit">Tolak</button></form>
-                @else—@endif</td>
-                @else<td>@if($item->status === 'confirmed' && $item->execution_url)<a class="rb-save-button" href="{{ $item->execution_url }}">{{ $item->jenis_permintaan === 'penambahan' ? 'Periksa & simpan RKBU' : 'Terapkan pengurangan' }}</a>@elseif($item->status === 'processed' && $item->rkbu_url)<a href="{{ $item->rkbu_url }}">Buka draft RKBU</a>@else—@endif</td>@endif
-            </tr>
-        @empty<tr><td colspan="{{ $canReview ? 9 : 8 }}"><div class="rm-empty">Belum ada permintaan perubahan RKBU.</div></td></tr>@endforelse</tbody>
-    </table></div>{{ $requests->links() }}</section>
+
+    <section class="cr-stat-grid" aria-label="Ringkasan permintaan">
+        <article class="cr-stat-card"><div class="cr-stat-top"><span>TOTAL PERMINTAAN</span><i class="cr-stat-icon neutral">▧</i></div><div class="cr-stat-value">{{ $counts->sum() }} <small>usulan</small></div></article>
+        <article class="cr-stat-card"><div class="cr-stat-top"><span>MENUNGGU VERIFIKASI</span><i class="cr-stat-icon amber">◷</i></div><div class="cr-stat-value">{{ $counts->get('pending', 0) }} <small class="amber-text">diproses</small></div></article>
+        <article class="cr-stat-card"><div class="cr-stat-top"><span>DISETUJUI</span><i class="cr-stat-icon green">✓</i></div><div class="cr-stat-value">{{ $counts->get('confirmed', 0) + $counts->get('processed', 0) }} <small class="green-text">tervalidasi</small></div></article>
+        <article class="cr-stat-card"><div class="cr-stat-top"><span>DITOLAK / REVISI</span><i class="cr-stat-icon red">×</i></div><div class="cr-stat-value">{{ $counts->get('rejected', 0) + $counts->get('revision', 0) }} <small>berkas</small></div></article>
+    </section>
+
+    <section class="cr-list-panel">
+        <form class="cr-list-filters" method="get" action="{{ route('rkbu.change-requests.index') }}">
+            <label class="cr-search"><span aria-hidden="true">⌕</span><input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Cari no. permintaan atau subkategori" aria-label="Cari permintaan"></label>
+            <label class="cr-status-filter"><span class="sr-only">Filter status</span><select name="status"><option value="">Semua Status</option>@foreach(['pending' => 'Menunggu Verifikasi', 'confirmed' => 'Disetujui', 'processed' => 'Diproses', 'rejected' => 'Ditolak'] as $key => $label)<option value="{{ $key }}" @selected(($filters['status'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
+            <button class="cr-filter-submit" type="submit">Cari</button>
+        </form>
+        <div class="cr-table-scroll">
+            <table class="cr-table">
+                <thead><tr><th>No. Permintaan</th>@if($canReview)<th>Pengusul</th>@endif<th>Jenis &amp; Subkategori Tujuan</th><th>Nilai Diminta</th><th>Surat Usulan</th><th>Status</th><th>Catatan / Keputusan</th><th>Tindak Lanjut</th></tr></thead>
+                <tbody>
+                    @forelse($requests as $item)
+                        <tr>
+                            <td><strong>{{ $item->nomor_permintaan ?? ('PR-' . strtoupper(substr((string) $item->id, 0, 8))) }}</strong><small>{{ $item->created_at?->format('d/m/Y H:i') }}</small></td>
+                            @if($canReview)<td>{{ $item->requester?->nama ?? '—' }}</td>@endif
+                            <td><span class="cr-type-pill">{{ ucfirst($item->jenis_permintaan) }}</span><strong>{{ $item->nama_barang ?: ($modules[$item->module]['label'] ?? $item->module) }}</strong><small>{{ $modules[$item->module]['label'] ?? $item->module }} · {{ $item->subKategori?->kode_sub_kategori_rkbu }} — {{ $item->subKategori?->nama_sub_kategori_rkbu }}</small>@if($item->rkbu)<small>RKBU asal: {{ $item->rkbu->nomor_rkbu }}</small>@endif</td>
+                            <td class="cr-amount">Rp {{ number_format((float) $item->nilai_anggaran_diminta, 0, ',', '.') }}@if($item->jenis_permintaan === 'pergeseran' && $item->nilai_anggaran_sebelum !== null)<small>Sebelumnya Rp {{ number_format((float) $item->nilai_anggaran_sebelum, 0, ',', '.') }}</small>@endif</td>
+                            <td><a class="cr-text-link" href="{{ route('rkbu.change-requests.letter', $item->id) }}">Unduh PDF ↗</a></td>
+                            <td><span class="cr-status-pill status-{{ $item->status }}">{{ match($item->status) {'pending' => 'Menunggu', 'confirmed' => 'Disetujui', 'processed' => 'Diproses', 'rejected' => 'Ditolak', default => ucfirst($item->status)} }}</span></td>
+                            <td>{{ $item->catatan_konfirmasi ?: '—' }}@if($item->confirmer)<small>{{ $item->confirmer->nama }} · {{ $item->confirmed_at?->format('d/m/Y H:i') }}</small>@endif</td>
+                            <td class="cr-follow-up">
+                                @if($canReview && $item->status === 'pending')
+                                    <div class="cr-review-actions"><form method="post" action="{{ route('rkbu.change-requests.decision', $item->id) }}">@csrf<input type="hidden" name="decision" value="confirmed"><button type="submit" class="cr-approve">Konfirmasi</button></form><form method="post" action="{{ route('rkbu.change-requests.decision', $item->id) }}">@csrf<input type="hidden" name="decision" value="rejected"><input name="catatan_konfirmasi" placeholder="Alasan penolakan" required><button type="submit" class="cr-reject">Tolak</button></form></div>
+                                @elseif(!$canReview && $item->status === 'confirmed' && $item->execution_url)
+                                    <a class="cr-follow-button" href="{{ $item->execution_url }}">{{ $item->jenis_permintaan === 'penambahan' ? 'Periksa & simpan RKBU' : 'Terapkan pengurangan' }} →</a>
+                                @elseif(!$canReview && $item->status === 'processed' && $item->rkbu_url)
+                                    <a class="cr-follow-button" href="{{ $item->rkbu_url }}">Buka draft RKBU →</a>
+                                @else<small class="cr-muted">—</small>@endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="{{ $canReview ? 8 : 7 }}"><div class="cr-empty"><div class="cr-empty-icon">▱</div><h2>Belum ada permintaan perubahan RKBU</h2><p>Anda belum mengajukan usulan penambahan atau pergeseran RKBU untuk Tahun Anggaran {{ session('tahun_anggaran', 'aktif') }}. Klik tombol di bawah untuk membuat pengajuan baru.</p>@if(!$canReview)<a class="cr-button cr-button-primary" href="{{ route('rkbu.change-requests.create') }}">＋ Ajukan Permintaan Baru</a>@endif</div></td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if($requests->hasPages())<div class="cr-pagination">{{ $requests->links() }}</div>@endif
+    </section>
 </main>
 @endsection

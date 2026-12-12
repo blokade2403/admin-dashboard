@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\MasterBackend\SettingRkbu\SubKategoriRkbu;
 use App\Models\MasterBackend\SettingInput\Ppn;
 use App\Models\MasterBackend\SettingInput\TahunAnggaran;
+use App\Models\MasterBackend\SettingInput\UraianDua;
+use App\Models\MasterBackend\SettingInput\UraianSatu;
 use App\Models\Rkbu\Rkbu;
 use App\Models\Rkbu\RkbuChangeRequest;
 use App\Models\Rkbu\RkbuDetailBarjas;
@@ -36,11 +38,31 @@ class RkbuChangeRequestController extends Controller
         $canReview = $this->canReview($user);
         abort_unless($canReview || $user->hasRole('Operator'), 403);
 
-        $requests = RkbuChangeRequest::query()
+        $baseQuery = RkbuChangeRequest::query()
             ->with(['requester', 'confirmer', 'rkbu', 'subKategori'])
             ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
+            ->when(! $canReview, fn ($query) => $query->where('requested_by', $user->id));
+
+        $counts = RkbuChangeRequest::query()
+            ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
             ->when(! $canReview, fn ($query) => $query->where('requested_by', $user->id))
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+        $requests = (clone $baseQuery)
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
+            ->when($request->filled('q'), function ($query) use ($request) {
+                $term = '%' . trim((string) $request->input('q')) . '%';
+                $numberTerm = '%' . preg_replace('/^PR[-\s]*/i', '', trim((string) $request->input('q'))) . '%';
+                $query->where(function ($search) use ($term, $numberTerm) {
+                    $search->where('id', 'like', $term)
+                        ->orWhere('id', 'like', $numberTerm)
+                        ->orWhere('nama_barang', 'like', $term)
+                        ->orWhereHas('subKategori', fn ($subcategory) => $subcategory
+                            ->where('kode_sub_kategori_rkbu', 'like', $term)
+                            ->orWhere('nama_sub_kategori_rkbu', 'like', $term));
+                });
+            })
             ->latest()->paginate(20)->withQueryString();
 
         $requests->getCollection()->each(function (RkbuChangeRequest $changeRequest) use ($user) {
@@ -57,7 +79,7 @@ class RkbuChangeRequestController extends Controller
             if ($detail) $changeRequest->execution_url = route('rkbu.' . $changeRequest->module . '.edit', [$detail->id, 'change_request_id' => $changeRequest->id]);
         });
 
-        return view('rkbu.change-requests.index', ['requests' => $requests, 'canReview' => $canReview, 'modules' => self::MODULES]);
+        return view('rkbu.change-requests.index', ['requests' => $requests, 'canReview' => $canReview, 'modules' => self::MODULES, 'counts' => $counts, 'filters' => $request->only('q', 'status')]);
     }
 
     public function create(Request $request)
@@ -92,6 +114,7 @@ class RkbuChangeRequestController extends Controller
             'modules' => self::MODULES,
             'detailFields' => collect(array_keys(self::MODULES))->mapWithKeys(fn ($key) => [$key => $this->requestDetailFields($key)]),
             'module' => $module,
+            'requestType' => in_array($request->query('type'), ['penambahan', 'pergeseran'], true) ? $request->query('type') : 'penambahan',
             'records' => $records,
             'subcategories' => $subcategories,
             'phaseOrder' => app(PaguAnggaranService::class)->phaseOrder($yearId),
@@ -348,10 +371,28 @@ class RkbuChangeRequestController extends Controller
         Ppn::query()->where('status', 'aktif')->pluck('ppn')->each(function ($rate) use (&$rates) {
             $rates[(string) $rate] = (string) $rate . '% PPN';
         });
+        $satuanSatuOptions = UraianSatu::query()
+            ->orderBy('nama_uraian_1')
+            ->pluck('nama_uraian_1', 'nama_uraian_1')
+            ->all();
+        $satuanDuaOptions = UraianDua::query()
+            ->orderBy('nama_uraian_2')
+            ->pluck('nama_uraian_2', 'nama_uraian_2')
+            ->all();
         foreach ($fields as &$field) {
             if ($field['name'] === 'ppn') {
                 $field['type'] = 'select';
                 $field['options'] = $rates;
+            } elseif ($field['name'] === 'satuan_1') {
+                $field['type'] = 'select';
+                $field['options'] = $satuanSatuOptions;
+                $field['searchable'] = true;
+            } elseif ($field['name'] === 'satuan_2') {
+                $field['type'] = 'select';
+                $field['options'] = $satuanDuaOptions;
+                $field['searchable'] = true;
+            } elseif ($field['type'] === 'select') {
+                $field['searchable'] = true;
             }
         }
         unset($field);

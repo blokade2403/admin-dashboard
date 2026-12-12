@@ -74,9 +74,16 @@ class RkbuBarjasController extends Controller
             ->selectRaw('rkbus.status as status, count(*) as aggregate')->groupBy('rkbus.status')->pluck('aggregate', 'status');
         $listQuery = RkbuListFilters::apply(clone $baseQuery, $filters);
         if ($search !== '') {
-            $listQuery->where(function ($query) use ($search) {
-                $query->where('nama_barang', 'like', '%' . addcslashes($search, '%_\\') . '%')
-                    ->orWhereHas('rkbu', fn ($rkbu) => $rkbu->where('nomor_rkbu', 'like', '%' . addcslashes($search, '%_\\') . '%'));
+            $like = '%' . addcslashes($search, '%_\\') . '%';
+            $listQuery->where(function ($query) use ($like) {
+                $query->where('nama_barang', 'like', $like)
+                    ->orWhere('spesifikasi', 'like', $like)
+                    ->orWhereHas('rkbu', fn ($rkbu) => $rkbu
+                        ->where('nomor_rkbu', 'like', $like)
+                        ->orWhereHas('subKategoriRkbu', fn ($sub) => $sub
+                            ->where('kode_sub_kategori_rkbu', 'like', $like)
+                            ->orWhere('nama_sub_kategori_rkbu', 'like', $like))
+                        ->orWhereHas('creator', fn ($user) => $user->where('nama', 'like', $like)));
             });
         }
         $perPageInput = $request->validate(['per_page' => 'nullable|integer|in:10,25,50']);
@@ -331,6 +338,7 @@ class RkbuBarjasController extends Controller
 
         $barjas = RkbuDetailBarjas::with([
             'rkbu',
+            'rkbu.workflowInstance',
             'rkbu.subKegiatan',
             'rkbu.sumberDana'
         ])->whereHas('rkbu', function ($query) {
@@ -340,8 +348,14 @@ class RkbuBarjasController extends Controller
         })->findOrFail($id);
         $changeRequest = $this->authorizedChangeRequest($request, 'pergeseran', $barjas->rkbu?->id);
         if ($request->filled('change_request_id') && ! $changeRequest) abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
+        $pengusulService = app(\App\Services\Workflow\RkbuPengusulChangeService::class);
+        $originalSubmitterId = $pengusulService->originalSubmitterId($barjas->rkbu);
+        $pengusulLocked = $pengusulService->isSubmitted($barjas->rkbu);
         $pengusulUsers = auth()->user()->hasRole('Super Admin')
-            ? User::query()->where(fn($query) => $query->where('status_user', 'aktif')->orWhere('id', $barjas->rkbu->created_by))->orderBy('nama')->get(['id', 'nama', 'username'])
+            ? User::query()->where(fn($query) => $query->where('status_user', 'aktif')->orWhere('id', $originalSubmitterId))->orderBy('nama')->get(['id', 'nama', 'username'])
+            : collect();
+        $subKegiatans = (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Administrator'))
+            ? SubKegiatan::query()->with('sumber_danas')->orderBy('kode_sub_kegiatan')->get()
             : collect();
 
         $programs = collect();
@@ -362,8 +376,9 @@ class RkbuBarjasController extends Controller
                 'uraian_dua',
                 'sub_kategori_rkbu',
                 'ppn',
-                'pengusulUsers'
-                , 'changeRequest'
+                'pengusulUsers',
+                'subKegiatans',
+                'changeRequest', 'pengusulLocked', 'originalSubmitterId'
             ),
             ['routePrefix'           => 'rkbu.barjas',]
         );
@@ -531,14 +546,18 @@ class RkbuBarjasController extends Controller
                 'upload_file_3' => 'nullable|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:5120',
                 'upload_file_4' => 'nullable|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:5120',
                 'upload_file_5' => 'nullable|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:5120',
+                'sub_kegiatan_id' => ['nullable', 'uuid', Rule::exists('sub_kegiatans', 'id_sub_kegiatan')],
             ]);
             if ($changeRequest && $changeRequest->sub_kategori_rkbu_id !== $request->sub_kategori_rkbu_id) {
                 abort(403, 'Subkategori harus sesuai dengan permintaan yang telah dikonfirmasi.');
             }
 
             $newCreatorId = auth()->user()->hasRole('Super Admin')
-                ? $request->validate(['created_by' => ['required', 'uuid', Rule::exists('users', 'id')]])['created_by']
+                ? $request->validate(['created_by' => ['required', Rule::exists('users', 'id')]])['created_by']
                 : null;
+            if ($newCreatorId) {
+                app(\App\Services\Workflow\RkbuPengusulChangeService::class)->assertAllowed($detail->rkbu, $newCreatorId);
+            }
 
             $subKategori = $this->subKategoriOptions()->with('kategori')
                 ->findOrFail($request->sub_kategori_rkbu_id);
@@ -636,25 +655,21 @@ class RkbuBarjasController extends Controller
             }
 
             if (
-                auth()->user()
-                ->roles
-                ->contains('nama_role', 'Administrator')
+                (auth()->user()->hasRole('Administrator') || auth()->user()->hasRole('Super Admin'))
+                && ! $changeRequest
             ) {
-
                 if ($request->filled('sub_kegiatan_id')) {
-
                     $subKegiatan = SubKegiatan::findOrFail(
                         $request->sub_kegiatan_id
                     );
 
                     $detail->rkbu->update([
-
-                        'sub_kegiatan_id'
-                        => $subKegiatan->id_sub_kegiatan,
-
-                        'sumber_dana_id'
-                        => $subKegiatan->id_sumber_dana,
-
+                        'sub_kegiatan_id' => $subKegiatan->id_sub_kegiatan,
+                        'sumber_dana_id' => $subKegiatan->id_sumber_dana,
+                    ]);
+                } elseif (auth()->user()->hasRole('Super Admin') && $request->exists('sub_kegiatan_id')) {
+                    $detail->rkbu->update([
+                        'sub_kegiatan_id' => null,
                     ]);
                 }
             }
@@ -725,19 +740,21 @@ class RkbuBarjasController extends Controller
 
     private function generateNomorRkbu()
     {
-        $tahun = date('Y');
+        $tahun = now()->year;
+        $last = Rkbu::query()
+            ->where('nomor_rkbu', 'like', "RKBU-{$tahun}-%")
+            ->pluck('nomor_rkbu')
+            ->map(function ($number) use ($tahun) {
+                return preg_match('/^RKBU-' . preg_quote((string) $tahun, '/') . '-(\d+)$/', (string) $number, $matches)
+                    ? (int) $matches[1]
+                    : 0;
+            })->max() ?? 0;
 
-        $last = Rkbu::whereYear('created_at', $tahun)
-            ->count();
+        do {
+            $number = sprintf('RKBU-%s-%04d', $tahun, ++$last);
+        } while (Rkbu::where('nomor_rkbu', $number)->exists());
 
-        $urut = str_pad(
-            $last + 1,
-            4,
-            '0',
-            STR_PAD_LEFT
-        );
-
-        return "RKBU-{$tahun}-{$urut}";
+        return $number;
     }
 
     // public function submit($id)

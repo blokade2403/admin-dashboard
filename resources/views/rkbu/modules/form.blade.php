@@ -10,7 +10,6 @@
     @php
         $route = 'rkbu.' . $config['route'];
         $isModalModule = in_array($config['route'], ['modal_kantor', 'modal_alkes'], true);
-        $isModalAlkes = $config['route'] === 'modal_alkes';
         $hasComponentPicker = in_array($config['route'], ['modal_kantor', 'modal_alkes', 'persediaan'], true);
         $formId = match ($config['route']) {
             'modal_alkes' => 'rkbuModalAlkesForm',
@@ -69,12 +68,19 @@
                                 </div>
                             @endif
                             @if ($record && in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true) && auth()->user()->hasRole('Super Admin'))
-                                <label class="rb-field rb-wide"><span>Pengusul <b>*</b></span><select name="created_by" required data-searchable>@foreach ($pengusulUsers as $pengusul)<option value="{{ $pengusul->id }}" @selected(old('created_by', $record->rkbu?->created_by) === $pengusul->id)>{{ $pengusul->nama }}</option>@endforeach</select>@error('created_by')<small class="rm-error">{{ $message }}</small>@enderror</label>
+                                @if ($pengusulLocked)
+                                    <label class="rb-field rb-wide"><span>Pengusul <b>*</b> <small>(tetap sesuai pengusul pertama)</small></span><input type="text" readonly value="{{ $pengusulUsers->firstWhere('id', $originalSubmitterId)?->nama ?? $record->rkbu?->workflowInstance?->submittedBy?->nama ?? 'Pengusul awal' }}"><input type="hidden" name="created_by" value="{{ $originalSubmitterId }}">@error('created_by')<small class="rm-error">{{ $message }}</small>@enderror</label>
+                                @else
+                                    <label class="rb-field rb-wide"><span>Pengusul <b>*</b></span><select name="created_by" required data-searchable>@foreach ($pengusulUsers as $pengusul)<option value="{{ $pengusul->id }}" @selected(old('created_by', $originalSubmitterId) === $pengusul->id)>{{ $pengusul->nama }}</option>@endforeach</select>@error('created_by')<small class="rm-error">{{ $message }}</small>@enderror</label>
+                                @endif
                             @endif
                             @if (!$record || $changeRequest)
                                 <label class="rb-field rb-wide"><span>Sub Kategori RKBU <b>*</b></span><select name="sub_kategori_rkbu_id" required data-searchable><option value="">Cari sub kategori...</option>@foreach ($subcategories as $subcategory)<option value="{{ $subcategory->id_sub_kategori_rkbu }}" @selected(old('sub_kategori_rkbu_id', $changeRequest?->sub_kategori_rkbu_id) === $subcategory->id_sub_kategori_rkbu)>{{ $subcategory->kode_sub_kategori_rkbu ?? '' }} - {{ $subcategory->nama_sub_kategori_rkbu }}</option>@endforeach</select>@error('sub_kategori_rkbu_id')<small class="rm-error">{{ $message }}</small>@enderror</label>
                             @else
                                 <div class="rb-field rb-wide"><span>Sub Kategori RKBU</span><input type="text" readonly value="{{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu ?? 'Kategori tersimpan' }}"><input type="hidden" name="sub_kategori_rkbu_id" value="{{ $record->rkbu?->sub_kategori_rkbu_id ?? '' }}"></div>
+                            @endif
+                            @if ($record && auth()->user()->hasRole('Super Admin') && ! $changeRequest)
+                                <label class="rb-field rb-wide"><span>Tagging Sub Kegiatan <small>(Opsional)</small></span><select name="sub_kegiatan_id" data-searchable><option value="">Belum ditagging sub kegiatan</option>@foreach (($subKegiatans ?? collect()) as $activity)<option value="{{ $activity->id_sub_kegiatan }}" @selected(old('sub_kegiatan_id', $record->rkbu?->sub_kegiatan_id) === $activity->id_sub_kegiatan)>{{ $activity->kode_sub_kegiatan }} - {{ $activity->nama_sub_kegiatan }}{{ $activity->sumber_danas ? ' (' . $activity->sumber_danas->nama_sumber_dana . ')' : '' }}</option>@endforeach</select>@error('sub_kegiatan_id')<small class="rm-error">{{ $message }}</small>@enderror</label>
                             @endif
                             @include('rkbu.modules.fields', ['formFields' => $groups['identity']])
                         </div>
@@ -120,13 +126,14 @@
                 </form>
             </div>
             <aside class="rb-summary">
-                <header><div><small>RINGKASAN REAL-TIME</small><span>{{ $record ? 'Draft' : 'Usulan baru' }}</span></div><strong @if($isModalAlkes) id="summary-name" @endif>{{ $record?->nama_barang ?? $record?->nama_pegawai ?? 'Belum ada nama kebutuhan' }}</strong><p>{{ $record?->rkbu?->unit?->nama_unit ?? 'Periksa kembali unit dan data usulan' }}</p></header>
+                <header><div><small>RINGKASAN REAL-TIME</small><span id="summary-priority">{{ $record?->rating ? 'Prioritas ' . $record->rating : 'Prioritas —' }}</span></div><strong id="summary-name">{{ $record?->nama_barang ?? $record?->nama_pegawai ?? 'Belum ada nama komponen' }}</strong><p>⌖ <span id="summary-placement">{{ $record?->penempatan ?? 'Unit instalasi belum dipilih' }}</span></p></header>
                 <div class="rb-summary-content">
-                    <div class="rb-summary-line"><span>Nomor RKBU</span><b>{{ $record?->rkbu?->nomor_rkbu ?? 'Dibuat setelah disimpan' }}</b></div>
-                    <div class="rb-summary-line"><span>Status</span><b>{{ $record?->rkbu?->status ? ucfirst($record->rkbu->status) : 'Draft' }}</b></div>
-                    @if ($isModalAlkes)<div class="rb-summary-line"><span>Prioritas</span><b id="summary-priority">{{ $record?->rating ?? 'Prioritas —' }}</b></div><div class="rb-summary-line"><span>Total Kuantitas</span><b id="summary-quantity">{{ $record?->jumlah_volume ?? 1 }}</b></div><div class="rb-summary-line"><span>Harga Satuan</span><b id="summary-price">Rp {{ number_format((float) ($record?->harga_satuan ?? 0), 0, ',', '.') }}</b></div>@endif
-                    <div class="rb-summary-total"><small>ESTIMASI TOTAL ANGGARAN</small><strong @if($isModalModule || $config['route'] === 'persediaan') id="summary-total" @endif>Rp {{ number_format($totalEstimate, 0, ',', '.') }}</strong><span>Nilai akhir mengikuti kalkulasi dan konfigurasi pajak sistem.</span></div>
-                    <div class="rb-completeness"><b>STATUS KELENGKAPAN FORM</b><p><span>Isian wajib</span><strong>{{ collect($config['fields'])->where('required', true)->count() + ($record ? 0 : 1) }} kolom</strong></p><p><span>Dokumen pendukung</span><strong>{{ count($groups['documents']) }} jenis</strong></p>@if($isModalModule)<p><span>Analisis kebutuhan</span><strong>Wajib diisi</strong></p>@endif</div>
+                    <div class="rb-summary-line"><span>Total Kuantitas</span><b id="summary-quantity">{{ number_format((float) ($record?->jumlah_volume ?? 1), 0, ',', '.') }}</b></div>
+                    <div class="rb-summary-line"><span>Harga Satuan</span><b id="summary-price">Rp {{ number_format((float) ($record?->harga_satuan ?? 0), 0, ',', '.') }}</b></div>
+                    <div class="rb-summary-line"><span>Subtotal (Sebelum PPN)</span><b id="summary-subtotal">Rp {{ number_format((float) ($record?->jumlah_volume ?? 1) * (float) ($record?->harga_satuan ?? 0), 0, ',', '.') }}</b></div>
+                    <div class="rb-summary-line tax"><span id="summary-tax-label">PPN ({{ number_format((float) ($record?->ppn ?? 0), 0) }}%)</span><b id="summary-tax">+ Rp {{ number_format(((float) ($record?->jumlah_volume ?? 1) * (float) ($record?->harga_satuan ?? 0) * (float) ($record?->ppn ?? 0)) / 100, 0, ',', '.') }}</b></div>
+                    <div class="rb-summary-total"><small>ESTIMASI TOTAL ANGGARAN RKBU</small><strong id="summary-total">Rp {{ number_format($totalEstimate, 0, ',', '.') }}</strong><span>Sumber Dana: BLUD · TA {{ session('tahun_anggaran', 'Aktif') }}{{ session('fase_tahun_anggaran') ? ' - ' . session('fase_tahun_anggaran') : '' }}</span></div>
+                    <div class="rb-completeness"><b>STATUS KELENGKAPAN FORM</b><p><span>Identitas &amp; Sub Kategori</span><strong id="complete-identity">Perlu Nama Item</strong></p><p><span>Volume &amp; Harga Satuan</span><strong id="complete-amount">Perlu dilengkapi</strong></p><p><span>Dokumen KAP (Opsional)</span><strong id="complete-files">0 / 3 Berkas · opsional</strong></p></div>
                     <button class="rb-save-button" type="submit" form="{{ $formId }}">{{ $record ? 'Simpan Perubahan' : 'Simpan Draft RKBU' }}</button>
                     <a class="rb-cancel-button" href="{{ route($route . '.index') }}">Batal &amp; kembali ke daftar</a>
                 </div>
@@ -135,4 +142,4 @@
         @if ($hasComponentPicker)<dialog class="rb-catalog-dialog" id="{{ match ($config['route']) {'persediaan' => 'persediaanCatalog', 'modal_kantor' => 'modalKantorCatalog', default => 'alkesCatalog'} }}"><form method="dialog"><header><b>Pilih Komponen</b><button aria-label="Tutup">×</button></header><input type="search" id="catalogSearch" placeholder="Cari nama atau kode komponen"><div class="rb-catalog-list">@foreach ($komponens as $component)<button type="button" class="rb-catalog-item" data-component-name="{{ $component->nama_barang }}" data-component-unit="{{ $component->satuan }}" data-component-price="{{ $component->harga_barang }}"><b>{{ $component->nama_barang }}</b><small>{{ $component->kode_barang }} · {{ $component->satuan }} · Rp {{ number_format((float) $component->harga_barang, 0, ',', '.') }}</small></button>@endforeach</div></form></dialog>@endif
     </main>
 @endsection
-@push('scripts')@if($hasComponentPicker)<script src="{{ asset('js/rkbu-form.js') }}?v=4" defer></script>@endif<script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush
+@push('scripts')@if($hasComponentPicker)<script src="{{ asset('js/rkbu-form.js') }}?v=5" defer></script>@endif<script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush

@@ -91,7 +91,7 @@
         @if(Route::has('persediaan.inventory.index'))<section class="nav-group"><h2>Persediaan</h2><a class="nav-link @if(request()->routeIs('persediaan.inventory.*')) is-active @endif" href="{{ route('persediaan.inventory.index') }}"><svg><use href="#icon-package"/></svg><span>Manajemen Persediaan</span></a></section>@endif
 
         <section class="nav-group"><h2>Proses</h2>
-            @if($user->hasRole('Operator') || $user->hasRole('Perencana') || $user->hasRole('Super Admin'))<a class="nav-link @if(request()->routeIs('rkbu.change-requests.*')) is-active @endif" href="{{ route('rkbu.change-requests.index') }}"><svg><use href="#icon-file-chart"/></svg><span>Permintaan Perubahan RKBU</span></a>@endif
+            @if(($user->hasRole('Operator') || $user->hasRole('Perencana') || $user->hasRole('Super Admin')) && Route::has('rkbu.change-requests.index'))<a class="nav-link @if(request()->routeIs('rkbu.change-requests.*')) is-active @endif" href="{{ route('rkbu.change-requests.index') }}"><svg><use href="#icon-file-chart"/></svg><span>Permintaan Perubahan RKBU</span></a>@endif
             @if($canAccessRkbu)
                 @php($rkbuRoutes = ['rkbu.pegawai.*','rkbu.barjas.*','rkbu.persediaan.*','rkbu.modal_alkes.*','rkbu.modal_kantor.*'])
                 <div class="nav-disclosure @if(request()->routeIs(...$rkbuRoutes)) is-open @endif">
@@ -115,7 +115,7 @@
                     </div>
                 </div>
             @endif
-            @if($canPlan && Route::has('perencanaan.tugas.index'))<a class="nav-link @if(request()->routeIs('perencanaan.tugas.*')) is-active @endif" href="{{ route('perencanaan.tugas.index') }}"><svg><use href="#icon-list-check"/></svg><span>Tugas Perencanaan</span></a>@endif
+            @if($canPlan && Route::has('perencanaan.tugas.index'))<a class="nav-link @if(request()->routeIs('perencanaan.tugas.*')) is-active @endif" href="{{ route('perencanaan.tugas.index') }}"><svg><use href="#icon-list-check"/></svg><span>Tugas Perencana</span></a>@endif
             @if($canPlan && Route::has('perencanaan.dokumen.index'))<a class="nav-link @if(request()->routeIs('perencanaan.dokumen.*')) is-active @endif" href="{{ route('perencanaan.dokumen.index') }}"><svg><use href="#icon-folder"/></svg><span>Dokumen Perencanaan</span></a>@endif
         </section>
 
