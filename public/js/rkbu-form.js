@@ -133,6 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const existing = Array.from(unit.options).find((option) => option.value === item.dataset.componentUnit);
             if (!existing) unit.add(new Option(item.dataset.componentUnit, item.dataset.componentUnit));
             unit.value = item.dataset.componentUnit;
+            unit.dispatchEvent(new Event('change', { bubbles: true }));
         }
         const componentPrice = form.querySelector('.calc-price');
         if (componentPrice && item.dataset.componentPrice) componentPrice.value = Math.round(Number(item.dataset.componentPrice));

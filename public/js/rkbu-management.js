@@ -61,6 +61,7 @@
         } catch (_) { /* Cross-origin frame remains isolated. */ }
     });
 
+    let closeActiveSelect = null;
     document.querySelectorAll('select[data-searchable]').forEach((select) => {
         if (select.dataset.searchReady === 'true') return;
         select.dataset.searchReady = 'true';
@@ -73,34 +74,174 @@
         wrapper.append(input, list);
         select.parentNode.insertBefore(wrapper, select); wrapper.append(select);
         select.tabIndex = -1; select.setAttribute('aria-hidden', 'true');
-        const close = () => { wrapper.classList.remove('is-open'); input.setAttribute('aria-expanded', 'false'); };
-        const render = (term = '') => {
-            list.replaceChildren();
-            const normalized = term.trim().toLocaleLowerCase();
-            Array.from(select.options).filter((option) => !option.disabled && option.text.toLocaleLowerCase().includes(normalized)).forEach((option) => {
-                const item = document.createElement('button'); item.type = 'button'; item.className = 'rb-select2-option'; item.setAttribute('role', 'option');
-                item.setAttribute('aria-selected', option.selected ? 'true' : 'false'); item.textContent = option.text;
-                item.addEventListener('mousedown', (event) => event.preventDefault());
-                item.addEventListener('click', () => {
-                    select.value = option.value; input.value = option.value ? option.text : ''; input.setCustomValidity(input.required && !option.value ? 'Pilih salah satu opsi yang tersedia.' : ''); select.dispatchEvent(new Event('change', { bubbles: true })); close(); input.focus();
-                });
-                list.append(item);
-            });
-            if (!list.children.length) { const empty = document.createElement('div'); empty.className = 'rb-select2-empty'; empty.textContent = 'Tidak ada pilihan yang cocok'; list.append(empty); }
+
+        let entries = [];
+        let dirty = true;
+        let lastTerm = null;
+        let selectedButton = null;
+        let emptyEl = null;
+        let suppressFocusOpen = false;
+        let openedOnFocus = false;
+
+        const syncInputValue = () => {
+            input.value = !select.value ? '' : (select.options[select.selectedIndex]?.text || '');
         };
-        const open = () => { render(input.value); wrapper.classList.add('is-open'); input.setAttribute('aria-expanded', 'true'); };
-        render();
-        if (select.value) input.value = select.options[select.selectedIndex]?.text || '';
-        if (select.disabled) input.disabled = true;
-        input.addEventListener('focus', () => { if (!wrapper.classList.contains('is-open')) input.value = ''; open(); });
-        input.addEventListener('click', open); input.addEventListener('input', () => { if (input.required && input.value !== select.options[select.selectedIndex]?.text) input.setCustomValidity('Pilih salah satu opsi yang tersedia.'); else input.setCustomValidity(''); open(); });
-        input.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') { close(); input.value = select.value ? (select.options[select.selectedIndex]?.text || '') : ''; }
-            if (event.key === 'ArrowDown') { event.preventDefault(); open(); list.querySelector('.rb-select2-option')?.focus(); }
-            if (event.key === 'Enter' && wrapper.classList.contains('is-open')) { event.preventDefault(); list.querySelector('.rb-select2-option')?.click(); }
+        const syncValidity = () => {
+            input.setCustomValidity(input.required && !select.value ? 'Pilih salah satu opsi yang tersedia.' : '');
+        };
+        const focusInputSilently = () => {
+            if (document.activeElement === input) return;
+            suppressFocusOpen = true;
+            input.focus();
+            window.setTimeout(() => { suppressFocusOpen = false; }, 0);
+        };
+        const close = () => {
+            wrapper.classList.remove('is-open');
+            input.setAttribute('aria-expanded', 'false');
+            if (closeActiveSelect === closeAndSync) closeActiveSelect = null;
+        };
+        const closeAndSync = () => {
+            close();
+            syncInputValue();
+        };
+        const syncSelectedState = () => {
+            if (selectedButton) selectedButton.setAttribute('aria-selected', 'false');
+            selectedButton = null;
+            const currentOption = select.options[select.selectedIndex];
+            const match = entries.find((entry) => entry.option === currentOption);
+            if (match) {
+                match.button.setAttribute('aria-selected', 'true');
+                selectedButton = match.button;
+            }
+        };
+        const buildOptions = () => {
+            const fragment = document.createDocumentFragment();
+            entries = [];
+            selectedButton = null;
+            const options = select.options;
+            for (let i = 0; i < options.length; i++) {
+                const option = options[i];
+                if (option.disabled) continue;
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'rb-select2-option';
+                item.setAttribute('role', 'option');
+                item.setAttribute('aria-selected', option.selected ? 'true' : 'false');
+                item.dataset.index = String(entries.length);
+                item.textContent = option.text;
+                if (option.selected) selectedButton = item;
+                entries.push({ option, value: option.value, text: option.text, lower: option.text.toLocaleLowerCase(), button: item });
+                fragment.append(item);
+            }
+            if (!emptyEl) {
+                emptyEl = document.createElement('div');
+                emptyEl.className = 'rb-select2-empty';
+                emptyEl.textContent = 'Tidak ada pilihan yang cocok';
+            }
+            emptyEl.hidden = entries.length > 0;
+            fragment.append(emptyEl);
+            list.replaceChildren(fragment);
+            dirty = false;
+            lastTerm = null;
+        };
+        const render = (term = '') => {
+            if (dirty) buildOptions();
+            const normalized = term.trim().toLocaleLowerCase();
+            if (lastTerm === normalized) return;
+            lastTerm = normalized;
+            let visibleCount = 0;
+            for (let i = 0; i < entries.length; i++) {
+                const entry = entries[i];
+                const matches = normalized === '' || entry.lower.includes(normalized);
+                if (entry.button.hidden === matches) entry.button.hidden = !matches;
+                if (matches) visibleCount++;
+            }
+            if (emptyEl) emptyEl.hidden = visibleCount > 0;
+        };
+        const open = (term = input.value) => {
+            if (closeActiveSelect && closeActiveSelect !== closeAndSync) closeActiveSelect();
+            closeActiveSelect = closeAndSync;
+            render(term);
+            wrapper.classList.add('is-open');
+            input.setAttribute('aria-expanded', 'true');
+        };
+        const closeIfFocusOutside = () => {
+            window.setTimeout(() => {
+                if (!wrapper.contains(document.activeElement)) closeAndSync();
+            }, 0);
+        };
+
+        new MutationObserver(() => {
+            dirty = true;
+            lastTerm = null;
+            if (wrapper.classList.contains('is-open')) render(input.value);
+        }).observe(select, { childList: true });
+
+        list.addEventListener('mousedown', (event) => event.preventDefault());
+        list.addEventListener('click', (event) => {
+            const item = event.target.closest('.rb-select2-option');
+            if (!item) return;
+            const entry = entries[Number(item.dataset.index)];
+            if (!entry) return;
+            select.value = entry.value;
+            syncInputValue();
+            syncValidity();
+            syncSelectedState();
+            close();
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            focusInputSilently();
         });
-        select.addEventListener('change', () => { input.value = !select.value ? '' : (select.options[select.selectedIndex]?.text || ''); if (input.required && !select.value) input.setCustomValidity('Pilih salah satu opsi yang tersedia.'); else input.setCustomValidity(''); render(); });
-        document.addEventListener('click', (event) => { if (!wrapper.contains(event.target)) { close(); input.value = select.value ? (select.options[select.selectedIndex]?.text || '') : ''; } });
+        list.addEventListener('focusout', closeIfFocusOutside);
+        list.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') { closeAndSync(); focusInputSilently(); return; }
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                const visible = entries.filter((entry) => !entry.button.hidden).map((entry) => entry.button);
+                const index = visible.indexOf(document.activeElement);
+                if (index === -1) return;
+                event.preventDefault();
+                if (event.key === 'ArrowDown' && index < visible.length - 1) visible[index + 1].focus();
+                if (event.key === 'ArrowUp') {
+                    if (index > 0) visible[index - 1].focus();
+                    else focusInputSilently();
+                }
+            }
+        });
+
+        syncInputValue();
+        if (select.disabled) input.disabled = true;
+        input.addEventListener('focus', () => {
+            if (suppressFocusOpen) { suppressFocusOpen = false; return; }
+            if (!wrapper.classList.contains('is-open')) {
+                input.value = '';
+                openedOnFocus = true;
+                open('');
+                window.setTimeout(() => { openedOnFocus = false; }, 0);
+            }
+        });
+        input.addEventListener('click', () => {
+            if (openedOnFocus) { openedOnFocus = false; return; }
+            if (!wrapper.classList.contains('is-open')) { input.value = ''; open(''); }
+            else open(input.value);
+        });
+        input.addEventListener('input', () => {
+            if (input.required && input.value !== select.options[select.selectedIndex]?.text) input.setCustomValidity('Pilih salah satu opsi yang tersedia.');
+            else input.setCustomValidity('');
+            open(input.value);
+        });
+        input.addEventListener('blur', closeIfFocusOutside);
+        input.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') { closeAndSync(); }
+            if (event.key === 'ArrowDown') { event.preventDefault(); open(wrapper.classList.contains('is-open') ? input.value : ''); list.querySelector('.rb-select2-option:not([hidden])')?.focus(); }
+            if (event.key === 'Enter' && wrapper.classList.contains('is-open')) { event.preventDefault(); list.querySelector('.rb-select2-option:not([hidden])')?.click(); }
+        });
+        select.addEventListener('change', () => {
+            syncInputValue();
+            syncValidity();
+            if (!dirty) syncSelectedState();
+        });
+        document.addEventListener('click', (event) => {
+            if (wrapper.classList.contains('is-open') && !wrapper.contains(event.target)) closeAndSync();
+        });
     });
 
     const bulkForm = document.getElementById('bulkDeleteForm');

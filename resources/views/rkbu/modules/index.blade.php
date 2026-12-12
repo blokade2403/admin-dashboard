@@ -2,8 +2,8 @@
 @section('title', $config['title'])
 @section('breadcrumb', 'Perencanaan / ' . $config['title'])
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261212-5">
-    <link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261212-4">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261213-1">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261213-1">
     @if (is_file(public_path('css/rkbu-modules.css')))
         <link rel="stylesheet" href="{{ asset('css/rkbu-modules.css') }}?v=20261212-4">
     @else
@@ -141,4 +141,4 @@
     <aside class="rm-drawer" id="rkbuDrawer" aria-hidden="true"><header><strong>Detail RKBU</strong><button type="button" data-rm-close aria-label="Tutup">×</button></header><iframe title="Detail RKBU" src="about:blank"></iframe></aside>
     <div class="rm-shade" data-rm-close></div>
 @endsection
-@push('scripts')@if(in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true))<script src="{{ asset('js/rkbu-form.js') }}" defer></script>@endif<script src="{{ asset('js/rkbu-management.js') }}?v=20261212-5" defer></script>@endpush
+@push('scripts')@if(in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true))<script src="{{ asset('js/rkbu-form.js') }}?v=20261213-1" defer></script>@endif<script src="{{ asset('js/rkbu-management.js') }}?v=20261213-1" defer></script>@endpush

@@ -44,7 +44,8 @@
 .rb-select2>select{position:absolute!important;width:1px!important;height:1px!important;min-height:1px!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%)!important;overflow:hidden!important;white-space:nowrap!important;border:0!important;padding:0!important}
 .rb-select2-options{position:absolute;display:none;left:0;right:0;top:calc(100% + 5px);z-index:1300;max-height:270px;overflow:auto;padding:5px;background:#fff;border:1px solid #dbe4ef;border-radius:11px;box-shadow:0 12px 28px #14213d24}
 .rb-select2.is-open .rb-select2-options{display:block}
-.rb-select2-option{display:block;width:100%;padding:9px 10px;border:0;border-radius:7px;background:#fff;color:#344761;text-align:left;font:12px Inter,system-ui;cursor:pointer}
+.rb-select2-option{display:block;width:100%;padding:9px 10px;border:0;border-radius:7px;background:#fff;color:#344761;text-align:left;font:12px Inter,system-ui;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 34px}
+.rb-select2-option[hidden],.rb-select2-empty[hidden]{display:none}
 .rb-select2-option:hover,.rb-select2-option:focus{background:#eff6ff;color:#1d4ed8;outline:none}
 .rb-select2-option[aria-selected=true]{font-weight:700;color:#1d4ed8}
 .rb-select2-empty{padding:10px;color:#7889a0;font-size:12px}
@@ -103,3 +104,4 @@
 .rb-hero .rb-cta-icon svg{width:14px;height:14px;display:block}
 @media(max-width:1180px){.rb-page .rb-filter-form,.rb-page .rb-filter-form.has-user-filter{grid-template-columns:repeat(2,minmax(0,1fr))}.rb-page .rb-filter-actions{grid-column:1/-1;justify-content:flex-end}}
 @media(max-width:640px){.rb-page .rb-filter-form,.rb-page .rb-filter-form.has-user-filter{grid-template-columns:minmax(0,1fr);padding:14px}.rb-page .rb-filter-actions{grid-column:1;width:100%}.rb-page .rb-filter-button,.rb-page .rb-reset-button{flex:1}.rb-page .rb-search-form{padding:12px 14px}.rb-page .rb-search-box{max-width:none;width:100%;margin-left:0}.rb-hero-actions{width:100%}.rb-hero .rb-add-cta,.rb-hero .rm-secondary{flex:1;justify-content:center}}
+.app-shell .rb-page .rb-table-panel:hover,.app-shell .rb-form-card:hover,.app-shell .rb-module-form-card:hover{transform:none}

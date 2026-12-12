@@ -2,7 +2,7 @@
 @section('title', 'Ajukan Permintaan Perubahan RKBU')
 @section('breadcrumb', 'Perencanaan / Permintaan Perubahan RKBU')
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261212-4">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261213-1">
     <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests-form.css') }}?v=20261212-7">
 @endpush
 @section('content')
@@ -400,7 +400,7 @@
 </main>
 @endsection
 @push('scripts')
-<script src="{{ asset('js/rkbu-management.js') }}?v=20261212-4" defer></script>
+<script src="{{ asset('js/rkbu-management.js') }}?v=20261213-1" defer></script>
 <script>
 (() => {
     const form = document.getElementById('rkbuChangeRequestForm');

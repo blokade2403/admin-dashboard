@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 @section('title', 'RKBU Barjas')
 @section('breadcrumb', 'Perencanaan / RKBU Barjas')
-@push('styles')<link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261212-5"><link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261212-4">@endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261213-1"><link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261213-1">@endpush
 @section('content')
 @php
     $approvedCount = (int) ($statusCounts['approved'] ?? 0);
@@ -91,4 +91,4 @@
 @if($canImport)<dialog class="rb-import-dialog" id="rkbuImportDialog" aria-labelledby="rkbuImportTitle"><form method="post" action="{{ route('rkbu.barjas.import') }}" enctype="multipart/form-data" data-rkbu-confirm data-confirm-title="Mulai impor RKBU?" data-confirm-text="File akan divalidasi sebelum data disimpan sebagai draft.">@csrf<header><div><small>IMPOR DATA RKBU BARJAS</small><h2 id="rkbuImportTitle">Import dari Template</h2></div><button type="button" data-close-rkbu-import aria-label="Tutup">×</button></header><p>Gunakan template CSV Barjas. Kolom header harus tetap sama. Sistem memeriksa seluruh baris sebelum menyimpan data sebagai draft.</p><a class="rb-template-download" href="{{ route('rkbu.barjas.template') }}">⇩ Unduh Template RKBU Barjas (CSV)</a><label class="rb-import-file"><span>Pilih file CSV atau Excel <b>*</b></span><input type="file" name="file" accept=".csv,.txt,.xlsx,.xls" required><small>Maksimum 10 MB. Format yang diterima: CSV, TXT, XLSX, XLS.</small><strong data-import-filename>Belum ada file dipilih</strong></label><footer><button type="button" class="rb-import-cancel" data-close-rkbu-import>Batal</button><button type="submit" class="rb-import-submit">Import Data</button></footer></form></dialog>@endif
 <aside class="rm-drawer" id="rkbuDrawer" aria-hidden="true"><header><strong>Detail RKBU Barjas</strong><button type="button" data-rm-close aria-label="Tutup">×</button></header><iframe title="Detail RKBU Barjas" src="about:blank"></iframe></aside><div class="rm-shade" data-rm-close></div>
 @endsection
-@push('scripts')<script src="{{ asset('js/rkbu-management.js') }}?v=20261212-5" defer></script>@endpush
+@push('scripts')<script src="{{ asset('js/rkbu-management.js') }}?v=20261213-1" defer></script>@endpush

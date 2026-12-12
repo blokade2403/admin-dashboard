@@ -2,8 +2,8 @@
 @section('title', ($record ? 'Ubah ' : 'Tambah ') . $config['title'])
 @section('breadcrumb', 'Perencanaan / ' . $config['title'])
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261213-1">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261213-1">
     <link rel="stylesheet" href="{{ asset('css/rkbu-modules.css') }}?v=2">
 @endpush
 @section('content')
@@ -156,4 +156,4 @@
         @if ($hasComponentPicker)<dialog class="rb-catalog-dialog" id="{{ match ($config['route']) {'persediaan' => 'persediaanCatalog', 'modal_kantor' => 'modalKantorCatalog', default => 'alkesCatalog'} }}"><form method="dialog"><header><b>Pilih Komponen</b><button aria-label="Tutup">×</button></header><input type="search" id="catalogSearch" placeholder="Cari nama atau kode komponen"><div class="rb-catalog-list">@foreach ($komponens as $component)<button type="button" class="rb-catalog-item" data-component-name="{{ $component->nama_barang }}" data-component-unit="{{ $component->satuan }}" data-component-price="{{ $component->harga_barang }}"><b>{{ $component->nama_barang }}</b><small>{{ $component->kode_barang }} · {{ $component->satuan }} · Rp {{ number_format((float) $component->harga_barang, 0, ',', '.') }}</small></button>@endforeach</div></form></dialog>@endif
     </main>
 @endsection
-@push('scripts')@if($hasComponentPicker)<script src="{{ asset('js/rkbu-form.js') }}?v=5" defer></script>@endif<script src="{{ asset('js/rkbu-management.js') }}" defer></script>@endpush
+@push('scripts')@if($hasComponentPicker)<script src="{{ asset('js/rkbu-form.js') }}?v=20261213-1" defer></script>@endif<script src="{{ asset('js/rkbu-management.js') }}?v=20261213-1" defer></script>@endpush
