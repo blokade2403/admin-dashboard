@@ -148,9 +148,9 @@
         warning: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>',
         save: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>',
     };
-    const resolveConfirmMeta = (form) => {
-        const title = form.dataset.confirmTitle || 'Konfirmasi tindakan';
-        const message = form.dataset.confirmText || 'Lanjutkan tindakan ini?';
+    const resolveConfirmMeta = (form, submitter) => {
+        const title = submitter?.dataset.confirmTitle || form.dataset.confirmTitle || 'Konfirmasi tindakan';
+        const message = submitter?.dataset.confirmText || form.dataset.confirmText || 'Lanjutkan tindakan ini?';
         const methodInput = form.querySelector('input[name="_method"]')?.value?.toUpperCase();
         const lowerTitle = title.toLowerCase();
         const action = form.getAttribute('action') || '';
@@ -173,11 +173,12 @@
             icon: isSubmit ? swalIcons.submit : swalIcons.save,
             title,
             message,
-            acceptLabel: form.dataset.confirmAccept || (isSubmit ? 'Ya, Ajukan' : 'Ya, Lanjutkan'),
+            acceptLabel: submitter?.dataset.confirmAccept || form.dataset.confirmAccept || (isSubmit ? 'Ya, Ajukan' : 'Ya, Lanjutkan'),
         };
     };
 
     let pendingForm = null;
+    let pendingSubmitter = null;
     const confirmLayer = document.createElement('div');
     confirmLayer.className = 'rm-confirm';
     confirmLayer.innerHTML = '<section class="rm-swal-card" role="alertdialog" aria-modal="true" aria-labelledby="rmConfirmTitle"><button type="button" class="rm-swal-close" data-cancel aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button><div class="rm-swal-icon is-primary" data-swal-icon aria-hidden="true"></div><h2 id="rmConfirmTitle"></h2><p></p><footer><button type="button" class="rm-swal-cancel" data-cancel>Batal</button><button type="button" class="rm-swal-accept is-primary" data-accept></button></footer></section>';
@@ -186,6 +187,7 @@
     const confirmIconBox = confirmLayer.querySelector('[data-swal-icon]');
     const cancel = () => {
         pendingForm = null;
+        pendingSubmitter = null;
         confirmAcceptBtn.disabled = false;
         confirmLayer.classList.remove('open');
     };
@@ -194,14 +196,16 @@
     confirmAcceptBtn.addEventListener('click', () => {
         if (!pendingForm) return;
         const form = pendingForm;
+        const submitter = pendingSubmitter;
         pendingForm = null;
+        pendingSubmitter = null;
         confirmAcceptBtn.disabled = true;
         confirmAcceptBtn.innerHTML = '<span class="rm-swal-spinner" aria-hidden="true"></span><span>Memproses...</span>';
         window.setTimeout(() => {
             confirmLayer.classList.remove('open');
             confirmAcceptBtn.disabled = false;
             form.dataset.confirmed = 'true';
-            form.requestSubmit();
+            form.requestSubmit(submitter || undefined);
         }, 120);
     });
 
@@ -241,13 +245,14 @@
         if (!form) return;
         if (form.dataset.confirmed !== 'true') {
             event.preventDefault();
+            pendingSubmitter = event.submitter || null;
             if (form.closest('dialog')) {
                 const title = form.dataset.confirmTitle || 'Konfirmasi tindakan';
                 const message = form.dataset.confirmText || 'Lanjutkan tindakan ini?';
-                if (window.confirm(`${title}\n\n${message}`)) { form.dataset.confirmed = 'true'; form.requestSubmit(); }
+                if (window.confirm(`${title}\n\n${message}`)) { form.dataset.confirmed = 'true'; form.requestSubmit(event.submitter || undefined); }
                 return;
             }
-            const meta = resolveConfirmMeta(form);
+            const meta = resolveConfirmMeta(form, event.submitter);
             pendingForm = form;
             confirmIconBox.className = `rm-swal-icon ${meta.tone}`;
             confirmIconBox.innerHTML = meta.icon;

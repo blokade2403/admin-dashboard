@@ -15,6 +15,7 @@ use App\Models\Rkbu\RkbuDetailModalAlkes;
 use App\Models\Rkbu\RkbuDetailPegawai;
 use App\Models\Rkbu\RkbuDetailPersediaan;
 use App\Models\Rkbu\RkbuChangeRequest;
+use App\Models\WorkFlow\Approval;
 use App\Models\User;
 use App\Support\Rkbu\RkbuListFilters;
 use App\Services\Workflow\WorkflowApprovalService;
@@ -380,10 +381,21 @@ class RkbuModuleController extends Controller
         }
         $pengusulService = app(\App\Services\Workflow\RkbuPengusulChangeService::class);
         $originalSubmitterId = $pengusulService->originalSubmitterId($record->rkbu);
+        $workflowApproval = null;
+        if ($request->boolean('workflow_approval') && auth()->user()->hasRole('Super Admin')) {
+            $pendingApproval = Approval::query()
+                ->where('workflow_instance_id', $record->rkbu?->workflowInstance?->id)
+                ->where('status', 'pending')->where('is_current', true)->latest('sequence')->first();
+            if ($pendingApproval) {
+                $workflowApproval = app(\App\Http\Controllers\WorkFlow\WorkflowApprovalController::class)
+                    ->show($pendingApproval->id)->getData(true);
+            }
+        }
 
         return view('rkbu.modules.form', [
             'config' => $config,
             'record' => $record,
+            'workflowApproval' => $workflowApproval,
             'changeRequest' => $changeRequest,
             'subcategories' => $changeRequest ? $this->subcategories($module)->get() : collect(),
             'action' => $action,
@@ -405,9 +417,21 @@ class RkbuModuleController extends Controller
 
     public function update(Request $request, string $id)
     {
+        $approvalForAction = null;
+        if ($request->input('workflow_action') === 'approve') {
+            abort_unless($request->boolean('workflow_approval') && auth()->user()->hasRole('Super Admin'), 403);
+        }
         $module = $this->module($request);
         $config = self::MODULES[$module];
         $record = $this->editableRecord($module, $id);
+        if ($request->input('workflow_action') === 'approve') {
+            $approvalForAction = Approval::query()->where('workflow_instance_id', $record->rkbu?->workflowInstance?->id)
+                ->where('status', 'pending')->where('is_current', true)->latest('sequence')->firstOrFail();
+            $approvalData = app(\App\Http\Controllers\WorkFlow\WorkflowApprovalController::class)->show($approvalForAction->id)->getData(true);
+            if ($approvalData['requiresNextOfficial'] ?? false) {
+                $request->validate(['next_assignment_id' => ['required', Rule::in(collect($approvalData['nextOfficials'])->pluck('id')->all())]]);
+            }
+        }
         $changeRequest = $this->authorizedChangeRequest($request, $module, 'pergeseran', $record->rkbu?->id);
         if ($request->filled('change_request_id') && ! $changeRequest) {
             abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
@@ -493,6 +517,16 @@ class RkbuModuleController extends Controller
             if ($path && $record->{$fileField} !== $path) {
                 Storage::disk('public')->delete($path);
             }
+        }
+
+        if ($request->input('workflow_action') === 'approve') {
+            abort_unless($request->boolean('workflow_approval') && auth()->user()->hasRole('Super Admin'), 403);
+            $result = app(\App\Http\Controllers\WorkFlow\WorkflowApprovalController::class)->approve($request, $approvalForAction->id)->getData(true);
+            if (empty($result['success'])) {
+                return back()->withInput()->with('error', $result['message'] ?? 'Persetujuan gagal diproses.');
+            }
+
+            return redirect()->route('workflowapproval.index')->with('success', $result['message'] ?? 'RKBU berhasil disetujui dan diteruskan.');
         }
 
         return redirect()

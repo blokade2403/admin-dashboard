@@ -46,7 +46,6 @@ class ApprovalNotificationComposer
         if ($pending && Schema::hasTable('rkbus')) {
             $rkbuQuery = (clone $pending)->whereIn(DB::raw('LOWER(workflow.modul)'), ['rkbu', 'validasi_rkbu'])
                 ->join('rkbus as rkbu', 'rkbu.id', '=', 'instance.dokumen_id')
-                ->whereColumn('rkbu.workflow_instance_id', 'instance.id')
                 ->when($yearId, fn ($query) => $query->where('rkbu.tahun_anggaran_id', $yearId))
                 ->where(function ($query) use ($user, $assignmentIds, $positionIds) {
                     $query->where('approval.validator_user_id', $user->id);

@@ -351,6 +351,16 @@ class RkbuBarjasController extends Controller
         $pengusulService = app(\App\Services\Workflow\RkbuPengusulChangeService::class);
         $originalSubmitterId = $pengusulService->originalSubmitterId($barjas->rkbu);
         $pengusulLocked = $pengusulService->isSubmitted($barjas->rkbu);
+        $workflowApproval = null;
+        if ($request->boolean('workflow_approval') && auth()->user()->hasRole('Super Admin')) {
+            $pendingApproval = Approval::query()
+                ->where('workflow_instance_id', $barjas->rkbu?->workflowInstance?->id)
+                ->where('status', 'pending')->where('is_current', true)->latest('sequence')->first();
+            if ($pendingApproval) {
+                $workflowApproval = app(\App\Http\Controllers\WorkFlow\WorkflowApprovalController::class)
+                    ->show($pendingApproval->id)->getData(true);
+            }
+        }
         $pengusulUsers = auth()->user()->hasRole('Super Admin')
             ? User::query()->where(fn($query) => $query->where('status_user', 'aktif')->orWhere('id', $originalSubmitterId))->orderBy('nama')->get(['id', 'nama', 'username'])
             : collect();
@@ -371,6 +381,7 @@ class RkbuBarjasController extends Controller
             'rkbu.rkbu_barjas.create',
             compact(
                 'barjas',
+                'workflowApproval',
                 'programs',
                 'komponens',
                 'uraian_satu',
@@ -504,6 +515,9 @@ class RkbuBarjasController extends Controller
 
     public function update(Request $request, $id)
     {
+        if ($request->input('workflow_action') === 'approve') {
+            abort_unless($request->boolean('workflow_approval') && auth()->user()->hasRole('Super Admin'), 403);
+        }
         DB::beginTransaction();
 
         try {
@@ -514,6 +528,15 @@ class RkbuBarjasController extends Controller
                         $query->where('created_by', auth()->id());
                     }
                 })->findOrFail($id);
+            $approvalForAction = null;
+            if ($request->input('workflow_action') === 'approve') {
+                $approvalForAction = Approval::query()->where('workflow_instance_id', $detail->rkbu?->workflowInstance?->id)
+                    ->where('status', 'pending')->where('is_current', true)->latest('sequence')->firstOrFail();
+                $approvalData = app(\App\Http\Controllers\WorkFlow\WorkflowApprovalController::class)->show($approvalForAction->id)->getData(true);
+                if ($approvalData['requiresNextOfficial'] ?? false) {
+                    $request->validate(['next_assignment_id' => ['required', Rule::in(collect($approvalData['nextOfficials'])->pluck('id')->all())]]);
+                }
+            }
             $changeRequest = $this->authorizedChangeRequest($request, 'pergeseran', $detail->rkbu?->id);
             if ($request->filled('change_request_id') && ! $changeRequest) abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
 
@@ -693,6 +716,16 @@ class RkbuBarjasController extends Controller
             }
 
             DB::commit();
+
+            if ($request->input('workflow_action') === 'approve') {
+                abort_unless($request->boolean('workflow_approval') && auth()->user()->hasRole('Super Admin'), 403);
+                $result = app(\App\Http\Controllers\WorkFlow\WorkflowApprovalController::class)->approve($request, $approvalForAction->id)->getData(true);
+                if (empty($result['success'])) {
+                    return back()->withInput()->with('error', $result['message'] ?? 'Persetujuan gagal diproses.');
+                }
+
+                return redirect()->route('workflowapproval.index')->with('success', $result['message'] ?? 'RKBU berhasil disetujui dan diteruskan.');
+            }
 
             return redirect()
                 ->route('rkbu.barjas.index')

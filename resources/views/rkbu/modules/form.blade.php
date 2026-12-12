@@ -39,6 +39,7 @@
         $analysisNarratives = array_values(array_filter($groups['analysis'], fn ($field) => in_array($field['name'], $analysisTextNames, true)));
         $analysisMetrics = array_values(array_filter($groups['analysis'], fn ($field) => !in_array($field['name'], $analysisTextNames, true)));
         $totalEstimate = (float) ($record?->total_anggaran ?? ($changeRequest?->nilai_anggaran_diminta ?? 0));
+        $workflowApproval = $workflowApproval ?? null;
     @endphp
     <main class="rkbu-management rb-form-page rb-module-form">
         <nav class="rb-tabs" aria-label="Navigasi RKBU"><a href="{{ route($route . '.index') }}">Daftar {{ $config['title'] }}</a><a class="is-current" href="{{ $record ? route($route . '.edit', $record->id) : route($route . '.create') }}">{{ $record ? 'Edit Data RKBU' : '+ Tambah Data RKBU' }}</a></nav>
@@ -125,7 +126,16 @@
                         </section>
                     @endif
 
-                    <footer class="rb-form-footer"><a class="rb-cancel-button" href="{{ route($route . '.index') }}">Batal</a><button class="rb-save-button" type="submit">{{ $record ? 'Simpan Perubahan' : 'Simpan Draft RKBU' }}</button></footer>
+                    @if($workflowApproval && auth()->user()->hasRole('Super Admin'))
+                        <section class="rb-wide rb-workflow-approval-action">
+                            @if($workflowApproval['requiresNextOfficial'] ?? false)
+                                <label class="rb-field"><span>Pejabat pada tahap validasi berikutnya <b>*</b></span><select name="next_assignment_id" data-searchable><option value="">Pilih pejabat berikutnya</option>@foreach(($workflowApproval['nextOfficials'] ?? []) as $official)<option value="{{ $official['id'] }}" @selected(old('next_assignment_id') === $official['id'])>{{ $official['label'] }}</option>@endforeach</select></label>
+                            @else
+                                <p class="rb-section-note">Persetujuan ini merupakan tahap terakhir dalam alur validasi.</p>
+                            @endif
+                        </section>
+                    @endif
+                    <footer class="rb-form-footer"><a class="rb-cancel-button" href="{{ route($route . '.index') }}">Batal</a><button class="rb-save-button" type="submit">{{ $record ? 'Simpan Perubahan' : 'Simpan Draft RKBU' }}</button>@if($workflowApproval && auth()->user()->hasRole('Super Admin'))<button class="rb-save-button" type="submit" name="workflow_action" value="approve" data-confirm-title="Simpan dan setujui RKBU?" data-confirm-text="Perubahan akan disimpan dan usulan diteruskan ke tahap validasi berikutnya." data-confirm-accept="Simpan &amp; Setujui">Simpan &amp; Setujui</button>@endif</footer>
                 </form>
             </div>
             <aside class="rb-summary">
@@ -138,6 +148,7 @@
                     <div class="rb-summary-total"><small>ESTIMASI TOTAL ANGGARAN RKBU</small><strong id="summary-total">Rp {{ number_format($totalEstimate, 0, ',', '.') }}</strong><span>Sumber Dana: BLUD · TA {{ session('tahun_anggaran', 'Aktif') }}{{ session('fase_tahun_anggaran') ? ' - ' . session('fase_tahun_anggaran') : '' }}</span></div>
                     <div class="rb-completeness"><b>STATUS KELENGKAPAN FORM</b><p><span>Identitas &amp; Sub Kategori</span><strong id="complete-identity">Perlu Nama Item</strong></p><p><span>Volume &amp; Harga Satuan</span><strong id="complete-amount">Perlu dilengkapi</strong></p><p><span>Dokumen KAP (Opsional)</span><strong id="complete-files">0 / 3 Berkas · opsional</strong></p></div>
                     <button class="rb-save-button" type="submit" form="{{ $formId }}">{{ $record ? 'Simpan Perubahan' : 'Simpan Draft RKBU' }}</button>
+                    @if($workflowApproval && auth()->user()->hasRole('Super Admin'))<button class="rb-save-button" type="submit" form="{{ $formId }}" name="workflow_action" value="approve" data-confirm-title="Simpan dan setujui RKBU?" data-confirm-text="Perubahan akan disimpan dan usulan diteruskan ke tahap validasi berikutnya." data-confirm-accept="Simpan &amp; Setujui">Simpan &amp; Setujui</button>@endif
                     <a class="rb-cancel-button" href="{{ route($route . '.index') }}">Batal &amp; kembali ke daftar</a>
                 </div>
             </aside>
