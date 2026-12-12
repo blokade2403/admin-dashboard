@@ -35,7 +35,7 @@
         <header class="rb-hero">
             <div class="rb-hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/><path d="M8 2v4m8-4v4"/></svg></div>
             <div class="rb-hero-copy"><div><h1>Halaman {{ $config['title'] }}</h1><span class="rb-tag">Perencanaan Kebutuhan BLUD</span></div><p>Kelola rencana kebutuhan unit, pantau validasi berjenjang, dan tindak lanjuti sesuai workflow yang berlaku.</p></div>
-            <a class="rm-primary" href="{{ route($route . '.create') }}">+ Tambah Data</a>
+            <div class="rb-hero-actions"><a class="rm-primary" href="{{ route($route . '.create') }}">+ Tambah Data</a>@if(auth()->user()->hasRole('Operator') && auth()->user()->status_edit === 'aktif')<a class="rm-secondary" href="{{ route('rkbu.change-requests.create', ['module' => $config['route']]) }}">Ajukan Penambahan / Pergeseran</a>@endif</div>
         </header>
         @if (session('success'))<div class="rm-alert success" role="status">{{ session('success') }}</div>@endif
         @if (session('error'))<div class="rm-alert error" role="alert">{{ session('error') }}</div>@endif
@@ -72,7 +72,8 @@
                         @php($itemName = $record->{$isPegawai ? 'nama_pegawai' : 'nama_barang'} ?? 'Kebutuhan RKBU')
                         @php($editableStatus = in_array($rkbu->status ?? '', ['draft', 'revision', 'rejected'], true))
                         @php($isOwner = (string) ($rkbu->created_by ?? '') === (string) auth()->id())
-                        @php($canEdit = $editableStatus && ($canManageRecords || $isOwner))
+                        @php($confirmedShiftRequest = $record->confirmed_change_request_id ?? null)
+                        @php($canEdit = $editableStatus && ($canManageRecords || $isOwner) && !$confirmedShiftRequest)
                         <tr>
                             @if ($config['route'] === 'persediaan')
                                 @php($canBulkSubmit = $editableStatus && $isOwner)
@@ -81,9 +82,9 @@
                             <td class="rb-number">{{ ($records->firstItem() ?? 1) + $loop->index }}</td>
                             <td class="rb-detail"><div class="rb-pills"><span class="rb-code">{{ $rkbu->subKategoriRkbu->kode_sub_kategori_rkbu ?? 'RKBU' }}</span><span class="rb-source">{{ $rkbu->sumberDana->nama_sumber_dana ?? 'BLUD' }}</span>@if ($record->rating)<span class="rb-priority">{{ ['Tinggi' => 'Prioritas 1', 'Sedang' => 'Prioritas 2', 'Rendah' => 'Prioritas 3'][$record->rating] ?? $record->rating }}</span>@endif</div><strong>{{ $itemName }}</strong>@if ($record->spesifikasi)<p>{{ \Illuminate\Support\Str::limit($record->spesifikasi, 120) }}</p>@endif<small>Subkategori: {{ $rkbu->subKategoriRkbu->kode_sub_kategori_rkbu ?? '' }} {{ $rkbu->subKategoriRkbu->nama_sub_kategori_rkbu ?? '—' }}</small></td>
                             <td class="rb-proposer"><b>{{ $rkbu->creator->nama ?? 'Pengusul' }}</b><small>Unit: {{ $rkbu->unit->nama_unit ?? '—' }}</small><time>{{ optional($rkbu->created_at)->format('Y-m-d H:i') }}</time></td>
-                            <td class="right rb-volume"><b>{{ number_format((float) ($record->volume_1 ?? $record->jumlah_volume ?? 0), 0, ',', '.') }} {{ $record->satuan_1 ?? '' }} × {{ number_format((float) ($record->volume_2 ?? 1), 0, ',', '.') }} {{ $record->satuan_2 ?? '' }}</b></td>
+                            <td class="right rb-volume"><b>{{ number_format((float) ($record->volume_1 ?? $record->jumlah_volume ?? 0), 0, ',', '.') }} {{ $record->satuan_1 ?? '' }} × {{ number_format((float) ($record->volume_2 ?? 1), 0, ',', '.') }} {{ $record->satuan_2 ?? '' }}</b><small class="rb-remaining-value">Sisa: {{ number_format((float) ($record->sisa_vol_rkbu ?? $record->jumlah_volume ?? 0), 0, ',', '.') }} {{ $record->satuan_1 ?? '' }}</small></td>
                             <td class="right rb-price">Rp {{ number_format((float) ($record->harga_satuan ?? 0), 0, ',', '.') }}@if (($record->ppn ?? 0) > 0)<small>PPN {{ number_format((float) $record->ppn, 0) }}%</small>@endif</td>
-                            <td class="right rb-total">Rp {{ number_format((float) ($record->total_anggaran ?? 0), 0, ',', '.') }}</td>
+                            <td class="right rb-total">Rp {{ number_format((float) ($record->total_anggaran ?? 0), 0, ',', '.') }}<small class="rb-remaining-value">Sisa: Rp {{ number_format((float) ($record->sisa_anggaran_rkbu ?? $record->total_anggaran ?? 0), 0, ',', '.') }}</small></td>
                             <td><span class="rb-stage {{ ($rkbu->status ?? 'draft') === 'approved' ? 'done' : (in_array($rkbu->status ?? '', ['draft', 'revision', 'rejected'], true) ? 'draft' : 'waiting') }}">{{ \App\Support\Rkbu\RkbuListFilters::APPROVAL_STATUSES[$rkbu->status ?? 'draft'] ?? ucfirst($rkbu->status ?? 'Draft') }}</span></td>
                             <td class="right rb-actions"><div class="rb-action-group">
                                 <a class="rb-action rb-action-view" href="{{ route($route . '.show', $record->id) }}" data-rkbu-drawer="{{ route($route . '.show', $record->id) }}" title="Detail RKBU" aria-label="Detail RKBU"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></a>
@@ -91,10 +92,11 @@
                                     <a class="rb-action rb-action-analysis" href="{{ route($route . '.analysis-preview', $record->id) }}" data-rkbu-drawer="{{ route($route . '.analysis-preview', $record->id) }}" title="Preview analisis kebutuhan" aria-label="Preview analisis kebutuhan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6m-6 4h6"/></svg></a>
                                     <a class="rb-action rb-action-download" href="{{ route($route . '.analysis-download', $record->id) }}" title="Unduh analisis kebutuhan dalam format Word" aria-label="Unduh analisis kebutuhan dalam format Word"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg></a>
                                 @endif
+                                @if ($confirmedShiftRequest && auth()->user()->hasRole('Operator') && auth()->user()->status_edit === 'aktif')<a class="rb-action rb-action-edit" href="{{ route($route . '.edit', ['id' => $record->id, 'change_request_id' => $confirmedShiftRequest]) }}" title="Kurangi/Edit RKBU sesuai permintaan yang dikonfirmasi" aria-label="Kurangi RKBU">✎</a>@endif
                                 @if ($canEdit)<a class="rb-action rb-action-edit" href="{{ route($route . '.edit', $record->id) }}" title="Edit RKBU" aria-label="Edit RKBU"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.8 4.3 4.3-.8L20 7.5 16.5 4 4 16.5Z"/><path d="m14.8 5.7 3.5 3.5"/></svg></a>
                                     <form method="post" action="{{ route($route . '.destroy', $record->id) }}" data-rkbu-confirm data-confirm-title="Hapus RKBU?" data-confirm-text="Data yang dihapus tidak dapat dikembalikan.">@csrf @method('DELETE')<button class="rb-action rb-action-delete" type="submit" title="Hapus RKBU" aria-label="Hapus RKBU"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button></form>
                                 @endif
-                                @if ($editableStatus && $isOwner)<form method="post" action="{{ route($route . '.submit', $record->id) }}" data-rkbu-confirm data-confirm-title="Ajukan RKBU?" data-confirm-text="RKBU akan diteruskan ke tahapan persetujuan sesuai workflow aktif.">@csrf<button class="rb-action rb-action-submit" type="submit" title="Ajukan RKBU" aria-label="Ajukan RKBU"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg></button></form>@endif
+                                @if ($editableStatus && $isOwner && !$confirmedShiftRequest)<form method="post" action="{{ route($route . '.submit', $record->id) }}" data-rkbu-confirm data-confirm-title="Ajukan RKBU?" data-confirm-text="RKBU akan diteruskan ke tahapan persetujuan sesuai workflow aktif.">@csrf<button class="rb-action rb-action-submit" type="submit" title="Ajukan RKBU" aria-label="Ajukan RKBU"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg></button></form>@endif
                             </div></td>
                         </tr>
                     @empty

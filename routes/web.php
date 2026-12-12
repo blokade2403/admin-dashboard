@@ -48,6 +48,7 @@ use App\Http\Controllers\Rkbu\RkbuModalKantorController;
 use App\Http\Controllers\Rkbu\RkbuModuleController;
 use App\Http\Controllers\Rkbu\RkbuPersediaanController;
 use App\Http\Controllers\Rkbu\RkbuBulkImportController;
+use App\Http\Controllers\Rkbu\RkbuChangeRequestController;
 use App\Http\Middleware\EnforceRkbuPhaseAccess;
 use App\Http\Controllers\UsulanBelanja\UsulanBelanjaController;
 use App\Http\Controllers\UsulanBelanja\UsulanBelanjaHistoryController;
@@ -90,6 +91,13 @@ Route::middleware('auth')->group(function () {
     Route::put('/my-profile', [MyProfileController::class, 'update'])->name('profile.update');
     Route::view('/modul', 'portal.index')->name('module-portal');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::prefix('rkbu/change-requests')->name('rkbu.change-requests.')->controller(RkbuChangeRequestController::class)->group(function () {
+        Route::get('/', 'index')->middleware('checkRole:Operator,Perencana,Super Admin')->name('index');
+        Route::get('/create', 'create')->middleware('checkRole:Operator')->name('create');
+        Route::post('/', 'store')->middleware('checkRole:Operator')->name('store');
+        Route::post('/{id}/decision', 'decide')->middleware('checkRole:Perencana,Super Admin')->whereUuid('id')->name('decision');
+        Route::get('/{id}/letter', 'download')->middleware('checkRole:Operator,Perencana,Super Admin')->whereUuid('id')->name('letter');
+    });
     Route::prefix('perencanaan/tugas')->name('perencanaan.tugas.')->middleware('checkRole:Perencana,Super Admin')->controller(TugasPerencanaanController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/laporan/{month}', 'report')->where('month', '\\d{4}-\\d{2}')->name('report');

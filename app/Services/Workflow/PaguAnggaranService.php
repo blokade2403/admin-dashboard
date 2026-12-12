@@ -6,7 +6,10 @@ use App\Models\MasterBackend\SettingInput\PaguAnggaran;
 use App\Models\MasterBackend\SettingInput\PaguAnggaranHistory;
 use App\Models\MasterBackend\SettingInput\TahunAnggaran;
 use App\Models\MasterBackend\SettingRkbu\RekeningBelanja;
+use App\Models\MasterBackend\SettingRkbu\SubKategoriRkbu;
+use App\Models\MasterBackend\SettingRkbu\SumberDana;
 use App\Models\Rkbu\Rkbu;
+use App\Models\Rkbu\RkbuChangeRequest;
 use App\Models\UsulanBelanja\UsulanBelanja;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -81,8 +84,8 @@ class PaguAnggaranService
         // Barjas and other grouped RKBU records use the ledger code stored on
         // jenis_belanja, while their subcategory may be a more detailed code.
         $jenisBelanjaCode = trim((string) $rkbu->jenisBelanja?->kode_jenis_belanja, '.');
-        $subcategoryMajorCode = implode('.', array_slice(explode('.', $subcategoryCode), 0, 2));
-        $jenisBelanjaMajorCode = implode('.', array_slice(explode('.', $jenisBelanjaCode), 0, 2));
+        $subcategoryMajorCode = implode('.', array_slice(explode('.', $subcategoryCode), 0, 3));
+        $jenisBelanjaMajorCode = implode('.', array_slice(explode('.', $jenisBelanjaCode), 0, 3));
         if ($jenisBelanjaCode !== '' && $jenisBelanjaMajorCode === $subcategoryMajorCode) {
             $jenisBelanjaAccountId = DB::table('rekening_belanjas')
                 ->join('aktivitas', 'aktivitas.id_aktivitas', '=', 'rekening_belanjas.id_aktivitas')
@@ -96,10 +99,14 @@ class PaguAnggaranService
             }
         }
 
-        // If there is no exact ledger for the detailed subcategory, preserve the
-        // existing subactivity/source based resolution using its broader ledger.
-        $subAccountCode = $rkbu->subKategoriRkbu?->sub_kategori_rekening?->kode_sub_kategori_rekening
-            ?: ($subcategoryCode !== '' ? rtrim($subcategoryCode, 'Xx.') : null);
+        // The linked subcategory ledger may be broad (for example 5.1). When
+        // the category identifies a more specific spending group (for example
+        // Barjas 5.1.02), keep that prefix so it cannot resolve to another group
+        // such as Pegawai 5.1.01.
+        $subAccountCode = $jenisBelanjaCode !== '' && $jenisBelanjaMajorCode === $subcategoryMajorCode
+            ? $jenisBelanjaMajorCode
+            : ($rkbu->subKategoriRkbu?->sub_kategori_rekening?->kode_sub_kategori_rekening
+                ?: ($subcategoryCode !== '' ? rtrim($subcategoryCode, 'Xx.') : null));
         if (! $subAccountCode) {
             return null;
         }
@@ -113,6 +120,12 @@ class PaguAnggaranService
             })
             ->when($rkbu->sub_kegiatan_id, fn ($query) => $query->where('sub_kegiatans.id_sub_kegiatan', $rkbu->sub_kegiatan_id))
             ->when($rkbu->sumber_dana_id, fn ($query) => $query->where('sub_kegiatans.id_sumber_dana', $rkbu->sumber_dana_id))
+            ->when(! $rkbu->sub_kegiatan_id && $rkbu->tahun_anggaran_id && $rkbu->sumberDana?->nama_sumber_dana, function ($query) use ($rkbu) {
+                $query->orderByRaw(
+                    'EXISTS (SELECT 1 FROM pagu_anggarans pa WHERE pa.id_kode_rekening_belanja = rekening_belanjas.id_kode_rekening_belanja AND pa.tahun_anggaran_id = ? AND pa.jenis_sumber_dana = ?) DESC',
+                    [$rkbu->tahun_anggaran_id, $rkbu->sumberDana->nama_sumber_dana],
+                );
+            })
             ->orderByRaw('LENGTH(rekening_belanjas.kode_rekening_belanja) DESC');
 
         return $query->value('rekening_belanjas.id_kode_rekening_belanja');
@@ -149,7 +162,7 @@ class PaguAnggaranService
         return $total;
     }
 
-    public function approvedRkbuForAccount(string $tahunId, string $accountId, ?string $fundingSource = null): float
+    public function approvedRkbuForAccount(string $tahunId, string $accountId, ?string $fundingSource = null, ?string $excludeRkbuId = null): float
     {
         $total = 0.0;
         $pagu = $this->paguForAccount($tahunId, $accountId, $fundingSource);
@@ -161,6 +174,7 @@ class PaguAnggaranService
         $rkbUs = Rkbu::query()
             ->where('tahun_anggaran_id', $tahunId)
             ->where('status', 'approved')
+            ->when($excludeRkbuId, fn ($query) => $query->where('id', '<>', $excludeRkbuId))
             ->with(['subKategoriRkbu.sub_kategori_rekening', 'subKegiatan.sumber_danas', 'sumberDana', 'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas', 'jenisBelanja']);
 
         foreach ($rkbUs->cursor() as $rkbu) {
@@ -479,13 +493,24 @@ class PaguAnggaranService
     {
         $rkbu->loadMissing(['subKategoriRkbu', 'sumberDana', 'subKegiatan.sumber_danas', 'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas']);
         $total = $newTotal ?? $this->detailTotal($rkbu);
+        $changeRequest = RkbuChangeRequest::query()
+            ->where('rkbu_id', $rkbu->id)
+            ->where('status', 'processed')
+            ->latest('processed_at')
+            ->first();
+        if ($changeRequest) {
+            $this->assertRkbuWithinChangeRequestPagu($rkbu, $changeRequest);
+            if ($this->isAccountReductionRequest($changeRequest, $total)) {
+                return;
+            }
+        }
         $subcategoryId = $rkbu->sub_kategori_rkbu_id;
         $source = $this->fundingSourceForSubcategoryPagu($rkbu);
 
         // Subcategory allocations constrain planning only. During later phases,
         // RKBU may shift between subcategories as long as the parent account
         // allocation below still covers the account total.
-        if ($this->phaseOrder($rkbu->tahun_anggaran_id) === 1) {
+        if (! $changeRequest && in_array($this->phaseOrder($rkbu->tahun_anggaran_id), [1, 3], true)) {
             $subcategoryPagu = $subcategoryId ? DB::table('pagu_subkategori_rkbus')
                 ->where('tahun_anggaran_id', $rkbu->tahun_anggaran_id)
                 ->where('sub_kategori_rkbu_id', $subcategoryId)
@@ -522,7 +547,7 @@ class PaguAnggaranService
             ]);
         }
 
-        $total = $this->approvedRkbuForAccount($rkbu->tahun_anggaran_id, $accountId, $source)
+        $total = $this->approvedRkbuForAccount($rkbu->tahun_anggaran_id, $accountId, $source, $rkbu->id)
             + $total;
 
         if ($total > (float) $pagu->jumlah_pagu) {
@@ -531,6 +556,212 @@ class PaguAnggaranService
                     . ', melebihi pagu Rp ' . number_format((float) $pagu->jumlah_pagu, 0, ',', '.') . '.',
             ]);
         }
+    }
+
+    public function assertChangeRequestWithinPagu(RkbuChangeRequest $changeRequest, ?float $requestedTotal = null): void
+    {
+        $amountToReserve = $requestedTotal ?? (float) $changeRequest->nilai_anggaran_diminta;
+        if ($changeRequest->jenis_permintaan === 'pergeseran'
+            && $changeRequest->rkbu_id
+            && $changeRequest->nilai_anggaran_sebelum !== null
+            && $amountToReserve < (float) $changeRequest->nilai_anggaran_sebelum) {
+            $source = Rkbu::query()->with(['subKategoriRkbu.sub_kategori_rekening', 'subKegiatan.sumber_danas', 'sumberDana', 'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas', 'jenisBelanja'])
+                ->find($changeRequest->rkbu_id);
+            $sourceAccountId = $source ? $this->resolveAccountId($source) : null;
+            $targetAccountId = $this->accountIdForChangeRequest($changeRequest);
+            if (! $sourceAccountId
+                || ! $targetAccountId
+                || ! $this->accountsSharePagu(
+                    $changeRequest->tahun_anggaran_id,
+                    (string) $sourceAccountId,
+                    (string) $targetAccountId,
+                    (string) $changeRequest->jenis_sumber_dana,
+                )
+                || mb_strtolower((string) $changeRequest->jenis_sumber_dana_sebelum) !== mb_strtolower((string) $changeRequest->jenis_sumber_dana)) {
+                throw ValidationException::withMessages([
+                    'pagu' => 'Permintaan pengurangan hanya dapat bergeser ke subkategori yang terpetakan ke rekening belanja yang sama dengan RKBU asal dan memakai sumber dana yang sama. Periksa pemetaan rekening dan sumber dana sebelum mengajukan kembali.',
+                ]);
+            }
+        }
+        if ($this->isAccountReductionRequest($changeRequest, $amountToReserve)) {
+            return;
+        }
+        if ($changeRequest->jenis_permintaan === 'pergeseran'
+            && $changeRequest->nilai_anggaran_sebelum !== null
+            && $amountToReserve < (float) $changeRequest->nilai_anggaran_sebelum) {
+            throw ValidationException::withMessages(['pagu' => 'Nilai permintaan lebih rendah, tetapi rekening/subkategori tujuan atau sumber dananya berbeda dari RKBU asal. Pengurangan hanya membebaskan pagu rekening asal. Ajukan pengurangan dengan rekening dan sumber dana yang sama; setelah disimpan, ajukan penambahan terpisah pada rekening tujuan.']);
+        }
+
+        $accountId = $this->accountIdForChangeRequest($changeRequest);
+        if (! $accountId) {
+            throw ValidationException::withMessages(['pagu' => 'Rekening Belanja untuk subkategori permintaan belum dapat ditentukan. Lengkapi pemetaan rekening belanja terlebih dahulu.']);
+        }
+
+        $pagu = $this->paguForAccount($changeRequest->tahun_anggaran_id, $accountId, $changeRequest->jenis_sumber_dana);
+        if ($pagu === null) {
+            throw ValidationException::withMessages(['pagu' => 'Pagu Rekening Belanja untuk sumber dana ini belum ditetapkan.']);
+        }
+
+        $reserved = $this->totalRkbuForAccount(
+            $changeRequest->tahun_anggaran_id,
+            $accountId,
+            $changeRequest->rkbu_id,
+            $changeRequest->jenis_sumber_dana,
+        );
+        $accountCodes = RekeningBelanja::query()->pluck('kode_rekening_belanja', 'id_kode_rekening_belanja');
+
+        $confirmedRequests = RkbuChangeRequest::query()
+            ->where('tahun_anggaran_id', $changeRequest->tahun_anggaran_id)
+            ->where('jenis_sumber_dana', $changeRequest->jenis_sumber_dana)
+            ->where('status', 'confirmed')
+            ->where('id', '<>', $changeRequest->id)
+            ->get();
+        foreach ($confirmedRequests as $otherRequest) {
+            if ($this->isAccountReductionRequest($otherRequest)) {
+                continue;
+            }
+            $otherAccountId = $this->accountIdForChangeRequest($otherRequest);
+            if ($otherAccountId && $this->accountIsWithinPagu($otherAccountId, $pagu, $accountCodes)) {
+                $reserved += (float) $otherRequest->nilai_anggaran_diminta;
+            }
+        }
+
+        $processedDrafts = RkbuChangeRequest::query()
+            ->with('rkbu.subKategoriRkbu.sub_kategori_rekening', 'rkbu.subKegiatan.sumber_danas', 'rkbu.sumberDana', 'rkbu.rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas', 'rkbu.jenisBelanja')
+            ->where('tahun_anggaran_id', $changeRequest->tahun_anggaran_id)
+            ->where('status', 'processed')
+            ->where('id', '<>', $changeRequest->id)
+            ->whereNotNull('rkbu_id')
+            ->get();
+        foreach ($processedDrafts as $processedRequest) {
+            $draft = $processedRequest->rkbu;
+            if (! $draft || $draft->status !== 'draft' || ! $this->rkbuMatchesFundingSource($draft, $changeRequest->jenis_sumber_dana)) {
+                continue;
+            }
+            if ($this->accountIsWithinPagu($this->resolveAccountId($draft), $pagu, $accountCodes)) {
+                $reserved += $this->detailTotal($draft);
+            }
+        }
+
+        if ($reserved + $amountToReserve > (float) $pagu->jumlah_pagu) {
+            throw ValidationException::withMessages(['pagu' => 'Permintaan melebihi sisa pagu Rekening Belanja sebesar Rp ' . number_format(max(0, (float) $pagu->jumlah_pagu - $reserved), 0, ',', '.') . '.']);
+        }
+    }
+
+    public function assertChangeRequestSourceUnchanged(RkbuChangeRequest $changeRequest): void
+    {
+        $source = Rkbu::query()
+            ->with(['subKategoriRkbu.sub_kategori_rekening', 'subKegiatan', 'jenisBelanja', 'sumberDana'])
+            ->lockForUpdate()
+            ->find($changeRequest->rkbu_id);
+        if (! $source
+            || $changeRequest->nilai_anggaran_sebelum === null
+            || abs($this->detailTotal($source) - (float) $changeRequest->nilai_anggaran_sebelum) > 0.005
+            || (string) $this->resolveAccountId($source) !== (string) $changeRequest->rekening_belanja_asal_id
+            || mb_strtolower((string) $source->sumberDana?->nama_sumber_dana) !== mb_strtolower((string) $changeRequest->jenis_sumber_dana_sebelum)) {
+            throw ValidationException::withMessages(['rkbu_id' => 'RKBU sumber berubah setelah permintaan dibuat. Muat ulang data dan ajukan permintaan pergeseran yang baru.']);
+        }
+    }
+
+    public function assertRkbuWithinChangeRequestPagu(Rkbu $rkbu, RkbuChangeRequest $changeRequest): void
+    {
+        $rkbu->loadMissing(['subKategoriRkbu', 'sumberDana', 'subKegiatan.sumber_danas', 'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas']);
+        if ((float) $this->detailTotal($rkbu) > (float) $changeRequest->nilai_anggaran_diminta) {
+            throw ValidationException::withMessages(['pagu' => 'Nilai RKBU melebihi nilai yang telah dikonfirmasi pada permintaan perubahan.']);
+        }
+
+        $requestTotal = (float) $this->detailTotal($rkbu);
+        $this->assertChangeRequestWithinPagu($changeRequest, $requestTotal);
+    }
+
+    public function accountIdForChangeRequest(RkbuChangeRequest $changeRequest): ?string
+    {
+        $source = $changeRequest->rkbu_id
+            ? Rkbu::query()->find($changeRequest->rkbu_id)
+            : null;
+
+        return $this->accountIdForSubcategory(
+            $changeRequest->tahun_anggaran_id,
+            $changeRequest->sub_kategori_rkbu_id,
+            $changeRequest->jenis_sumber_dana,
+            $source?->sub_kegiatan_id,
+        );
+    }
+
+    public function accountIdForSubcategory(string $yearId, string $subcategoryId, string $fundingSourceName, ?string $subActivityId = null): ?string
+    {
+        $subcategory = SubKategoriRkbu::query()
+            ->with(['sub_kategori_rekening', 'kategori.jenis_kategori_rkbu.jenis_belanja'])
+            ->find($subcategoryId);
+        $fundingSource = SumberDana::query()->where('nama_sumber_dana', $fundingSourceName)->first();
+        if (! $subcategory || ! $fundingSource) {
+            return null;
+        }
+        $jenisKategori = $subcategory->kategori?->jenis_kategori_rkbu;
+        $jenisBelanja = $jenisKategori?->jenis_belanja;
+
+        $rkbu = new Rkbu([
+            'tahun_anggaran_id' => $yearId,
+            'sub_kategori_rkbu_id' => $subcategory->id_sub_kategori_rkbu,
+            'jenis_kategori_rkbu_id' => $jenisKategori?->id_jenis_kategori_rkbu,
+            'jenis_belanja_id' => $jenisKategori?->id_jenis_belanja,
+            'sumber_dana_id' => $fundingSource->id_sumber_dana,
+            'sub_kegiatan_id' => $subActivityId,
+        ]);
+        $rkbu->setRelation('subKategoriRkbu', $subcategory);
+        $rkbu->setRelation('jenisBelanja', $jenisBelanja);
+        $rkbu->setRelation('sumberDana', $fundingSource);
+
+        return $this->resolveAccountId($rkbu);
+    }
+
+    public function isAccountReductionRequest(RkbuChangeRequest $changeRequest, ?float $newTotal = null): bool
+    {
+        if ($changeRequest->jenis_permintaan !== 'pergeseran'
+            || ! $changeRequest->rkbu_id
+            || ! $changeRequest->jenis_sumber_dana_sebelum
+            || mb_strtolower($changeRequest->jenis_sumber_dana_sebelum) !== mb_strtolower($changeRequest->jenis_sumber_dana)
+            || $changeRequest->nilai_anggaran_sebelum === null) {
+            return false;
+        }
+
+        $targetTotal = $newTotal ?? (float) $changeRequest->nilai_anggaran_diminta;
+        if ($targetTotal >= (float) $changeRequest->nilai_anggaran_sebelum) {
+            return false;
+        }
+
+        $source = Rkbu::query()->with(['subKategoriRkbu.sub_kategori_rekening', 'subKegiatan.sumber_danas', 'sumberDana', 'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas', 'jenisBelanja'])
+            ->find($changeRequest->rkbu_id);
+        if (! $source) {
+            return false;
+        }
+
+        $sourceAccountId = $this->resolveAccountId($source);
+        $targetAccountId = $this->accountIdForChangeRequest($changeRequest);
+        if (! $sourceAccountId || ! $targetAccountId || ! $this->accountsSharePagu(
+            $changeRequest->tahun_anggaran_id,
+            (string) $sourceAccountId,
+            (string) $targetAccountId,
+            (string) $changeRequest->jenis_sumber_dana,
+        )) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function accountsSharePagu(string $tahunId, string $sourceAccountId, string $targetAccountId, string $fundingSource): bool
+    {
+        if ($sourceAccountId === $targetAccountId) {
+            return true;
+        }
+
+        $sourcePagu = $this->paguForAccount($tahunId, $sourceAccountId, $fundingSource);
+        $targetPagu = $this->paguForAccount($tahunId, $targetAccountId, $fundingSource);
+
+        return $sourcePagu !== null
+            && $targetPagu !== null
+            && (string) $sourcePagu->id_kode_rekening_belanja === (string) $targetPagu->id_kode_rekening_belanja;
     }
 
     private function fundingSourceForSubcategoryPagu(Rkbu $rkbu): string

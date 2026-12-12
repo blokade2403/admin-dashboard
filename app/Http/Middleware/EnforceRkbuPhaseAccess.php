@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Rkbu\Rkbu;
+use App\Models\Rkbu\RkbuChangeRequest;
 use App\Services\Workflow\PaguAnggaranService;
 use Closure;
 use Illuminate\Http\Request;
@@ -27,7 +28,10 @@ class EnforceRkbuPhaseAccess
         }
 
         if (in_array($action, ['create', 'store'], true)) {
-            $paguService->assertCreateAllowedByCurrentUser(session('tahun_anggaran_id'));
+            $changeRequest = $this->authorizedChangeRequest($request, 'penambahan');
+            if (! $changeRequest) {
+                $paguService->assertCreateAllowedByCurrentUser(session('tahun_anggaran_id'));
+            }
 
             if ($action === 'store' && $paguService->phaseOrder(session('tahun_anggaran_id')) >= 2) {
                 $existingIds = Rkbu::query()
@@ -66,7 +70,10 @@ class EnforceRkbuPhaseAccess
         }
 
         if ($rkbuId && ($rkbu = Rkbu::find($rkbuId))) {
-            $paguService->assertRkbuEditableByCurrentUser($rkbu);
+            $changeRequest = $this->authorizedChangeRequest($request, 'pergeseran', $rkbu->id);
+            if (! $changeRequest) {
+                $paguService->assertRkbuEditableByCurrentUser($rkbu);
+            }
             if ($action === 'update' && $paguService->phaseOrder($rkbu->tahun_anggaran_id) >= 2) {
                 return DB::transaction(function () use ($next, $request, $rkbu, $paguService) {
                     $response = $next($request);
@@ -78,5 +85,25 @@ class EnforceRkbuPhaseAccess
         }
 
         return $next($request);
+    }
+
+    private function authorizedChangeRequest(Request $request, string $type, ?string $rkbuId = null): ?RkbuChangeRequest
+    {
+        $user = $request->user();
+        $requestId = $request->input('change_request_id') ?? $request->query('change_request_id');
+        $module = $request->route('rkbuModule') ?? ($request->routeIs('rkbu.barjas.*') ? 'barjas' : null);
+        if (! $user || ! $user->hasRole('Operator') || $user->status_edit !== 'aktif' || ! $requestId || ! $module) {
+            return null;
+        }
+
+        return RkbuChangeRequest::query()
+            ->whereKey($requestId)
+            ->where('requested_by', $user->id)
+            ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
+            ->where('module', $module)
+            ->where('jenis_permintaan', $type)
+            ->where('status', 'confirmed')
+            ->when($rkbuId, fn ($query) => $query->where('rkbu_id', $rkbuId))
+            ->first();
     }
 }

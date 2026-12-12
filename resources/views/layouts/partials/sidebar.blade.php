@@ -91,6 +91,7 @@
         @if(Route::has('persediaan.inventory.index'))<section class="nav-group"><h2>Persediaan</h2><a class="nav-link @if(request()->routeIs('persediaan.inventory.*')) is-active @endif" href="{{ route('persediaan.inventory.index') }}"><svg><use href="#icon-package"/></svg><span>Manajemen Persediaan</span></a></section>@endif
 
         <section class="nav-group"><h2>Proses</h2>
+            @if($user->hasRole('Operator') || $user->hasRole('Perencana') || $user->hasRole('Super Admin'))<a class="nav-link @if(request()->routeIs('rkbu.change-requests.*')) is-active @endif" href="{{ route('rkbu.change-requests.index') }}"><svg><use href="#icon-file-chart"/></svg><span>Permintaan Perubahan RKBU</span></a>@endif
             @if($canAccessRkbu)
                 @php($rkbuRoutes = ['rkbu.pegawai.*','rkbu.barjas.*','rkbu.persediaan.*','rkbu.modal_alkes.*','rkbu.modal_kantor.*'])
                 <div class="nav-disclosure @if(request()->routeIs(...$rkbuRoutes)) is-open @endif">

@@ -19,6 +19,7 @@ use App\Models\MasterBackend\SettingUser\PositionAssignment;
 use App\Models\MasterBackend\UserProfil\User;
 use App\Models\Rkbu\Rkbu;
 use App\Models\Rkbu\RkbuDetailBarjas;
+use App\Models\Rkbu\RkbuChangeRequest;
 use App\Models\UserValidatorRole;
 use App\Models\WorkFlow\Approval;
 use App\Models\WorkFlow\ApprovalLog;
@@ -27,6 +28,7 @@ use App\Models\WorkFlow\WorkflowInstance;
 use App\Models\WorkFlow\WorkflowStep;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
@@ -80,6 +82,19 @@ class RkbuBarjasController extends Controller
         $perPageInput = $request->validate(['per_page' => 'nullable|integer|in:10,25,50']);
         $perPage = (int) ($perPageInput['per_page'] ?? 10);
         $rkbubarjas = $listQuery->latest('rkbu_detail_barjass.created_at')->paginate($perPage)->withQueryString();
+        if (auth()->user()->hasRole('Operator') && $rkbubarjas->getCollection()->isNotEmpty()) {
+            $confirmedShiftRequests = RkbuChangeRequest::query()
+                ->where('requested_by', auth()->id())
+                ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
+                ->where('module', 'barjas')
+                ->where('jenis_permintaan', 'pergeseran')
+                ->where('status', 'confirmed')
+                ->whereIn('rkbu_id', $rkbubarjas->getCollection()->pluck('rkbu_id')->filter()->unique())
+                ->get()->keyBy('rkbu_id');
+            $rkbubarjas->getCollection()->each(function ($item) use ($confirmedShiftRequests) {
+                $item->confirmed_change_request_id = $confirmedShiftRequests->get($item->rkbu_id)?->id;
+            });
+        }
         $uraian_satu            = UraianSatu::all();
         $uraian_dua             = UraianDua::all();
         $sumber_dana            = SumberDana::all();
@@ -120,7 +135,7 @@ class RkbuBarjasController extends Controller
             ->stream('rkbu-barjas-' . now()->format('Ymd-His') . '.pdf');
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $uraian_satu            = UraianSatu::all();
         $uraian_dua             = UraianDua::all();
@@ -129,8 +144,9 @@ class RkbuBarjasController extends Controller
         $ppn                    = Ppn::where('status', 'aktif')->first();
         $programs = Program::orderBy('nama_program')
             ->get();
+        $changeRequest = $this->authorizedChangeRequest($request, 'penambahan');
 
-        return view('rkbu.rkbu_barjas.create', compact('uraian_satu', 'uraian_dua', 'sub_kategori_rkbu', 'ppn', 'komponens', 'programs'), [
+        return view('rkbu.rkbu_barjas.create', compact('uraian_satu', 'uraian_dua', 'sub_kategori_rkbu', 'ppn', 'komponens', 'programs', 'changeRequest'), [
             'title' => 'Halaman Tambah RKBU',
             'routePrefix'           => 'rkbu.barjas',
         ]);
@@ -138,6 +154,8 @@ class RkbuBarjasController extends Controller
 
     public function store(Request $request)
     {
+        $changeRequest = $this->authorizedChangeRequest($request, 'penambahan');
+        if ($request->filled('change_request_id') && ! $changeRequest) abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
         $linkEcatalog = trim((string) $request->input('link_ekatalog', ''));
         $request->merge(['link_ekatalog' => $linkEcatalog === '' ? null : $linkEcatalog]);
 
@@ -170,6 +188,9 @@ class RkbuBarjasController extends Controller
             'upload_file_4' => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:5120',
             'upload_file_5' => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:5120',
         ]);
+        if ($changeRequest && $changeRequest->sub_kategori_rkbu_id !== $request->sub_kategori_rkbu_id) {
+            abort(403, 'Subkategori harus sesuai dengan permintaan yang telah dikonfirmasi.');
+        }
 
         DB::beginTransaction();
 
@@ -181,7 +202,7 @@ class RkbuBarjasController extends Controller
             );
             $tahunAnggaranId = Session::get('tahun_anggaran_id');
             $unitId = Session::get('unit_id');
-            $sumberDana = SumberDana::where('nama_sumber_dana', 'BLUD')->firstOrFail();
+            $sumberDana = SumberDana::where('nama_sumber_dana', $changeRequest?->jenis_sumber_dana ?? 'BLUD')->firstOrFail();
             $jenisBelanja = JenisBelanja::where(
                 'nama_jenis_belanja',
                 'LIKE',
@@ -207,21 +228,19 @@ class RkbuBarjasController extends Controller
             $volume1 = (float) $request->volume_1;
             $volume2 = (float) ($request->volume_2 ?? 1);
             $jumlahVolume = $volume1 * $volume2;
-            $hargaSatuan = (float) str_replace(
-                '.',
-                '',
-                $request->harga_satuan
-            );
+            // HTML number inputs submit a dot as the decimal separator (for
+            // example 1000000.00). Do not strip it as a thousands separator.
+            $hargaSatuan = (float) $request->input('harga_satuan');
             $ppn = $request->boolean('is_ppn') ? (float) ($request->ppn ?? 0) : 0;
             $subtotal = $jumlahVolume * $hargaSatuan;
             $nilaiPpn = ($subtotal * $ppn) / 100;
             $totalAnggaran = $subtotal + $nilaiPpn;
 
-            $uploadFile1 = null;
-            $uploadFile2 = null;
-            $uploadFile3 = null;
-            $uploadFile4 = null;
-            $uploadFile5 = null;
+            $uploadFile1 = $changeRequest?->detail_payload['upload_file_1'] ?? null;
+            $uploadFile2 = $changeRequest?->detail_payload['upload_file_2'] ?? null;
+            $uploadFile3 = $changeRequest?->detail_payload['upload_file_3'] ?? null;
+            $uploadFile4 = $changeRequest?->detail_payload['upload_file_4'] ?? null;
+            $uploadFile5 = $changeRequest?->detail_payload['upload_file_5'] ?? null;
 
             if ($request->hasFile('upload_file_1')) {
                 $uploadFile1 = $request->file('upload_file_1')
@@ -279,6 +298,11 @@ class RkbuBarjasController extends Controller
                 'upload_file_5' => $uploadFile5,
             ]);
 
+            if ($changeRequest) {
+                app(\App\Services\Workflow\PaguAnggaranService::class)->assertRkbuWithinChangeRequestPagu($rkbu->fresh(), $changeRequest);
+                $changeRequest->update(['rkbu_id' => $rkbu->id, 'status' => 'processed', 'processed_by' => auth()->id(), 'processed_at' => now()]);
+            }
+
             DB::commit();
 
             return redirect()
@@ -290,13 +314,14 @@ class RkbuBarjasController extends Controller
         } catch (\Exception $e) {
 
             DB::rollBack();
+            if ($e instanceof ValidationException) throw $e;
             report($e);
 
             return back()->withInput()->with('error', 'Data RKBU belum dapat disimpan. Periksa isian lalu coba kembali.');
         }
     }
 
-    public function edit($id)
+    public function edit(Request $request, $id)
     {
         $uraian_satu            = UraianSatu::all();
         $uraian_dua             = UraianDua::all();
@@ -313,6 +338,8 @@ class RkbuBarjasController extends Controller
                 $query->where('created_by', auth()->id());
             }
         })->findOrFail($id);
+        $changeRequest = $this->authorizedChangeRequest($request, 'pergeseran', $barjas->rkbu?->id);
+        if ($request->filled('change_request_id') && ! $changeRequest) abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
         $pengusulUsers = auth()->user()->hasRole('Super Admin')
             ? User::query()->where(fn($query) => $query->where('status_user', 'aktif')->orWhere('id', $barjas->rkbu->created_by))->orderBy('nama')->get(['id', 'nama', 'username'])
             : collect();
@@ -336,6 +363,7 @@ class RkbuBarjasController extends Controller
                 'sub_kategori_rkbu',
                 'ppn',
                 'pengusulUsers'
+                , 'changeRequest'
             ),
             ['routePrefix'           => 'rkbu.barjas',]
         );
@@ -469,6 +497,8 @@ class RkbuBarjasController extends Controller
                         $query->where('created_by', auth()->id());
                     }
                 })->findOrFail($id);
+            $changeRequest = $this->authorizedChangeRequest($request, 'pergeseran', $detail->rkbu?->id);
+            if ($request->filled('change_request_id') && ! $changeRequest) abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
 
             $linkEcatalog = trim((string) $request->input('link_ekatalog', ''));
             $request->merge(['link_ekatalog' => $linkEcatalog === '' ? null : $linkEcatalog]);
@@ -502,6 +532,9 @@ class RkbuBarjasController extends Controller
                 'upload_file_4' => 'nullable|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:5120',
                 'upload_file_5' => 'nullable|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:5120',
             ]);
+            if ($changeRequest && $changeRequest->sub_kategori_rkbu_id !== $request->sub_kategori_rkbu_id) {
+                abort(403, 'Subkategori harus sesuai dengan permintaan yang telah dikonfirmasi.');
+            }
 
             $newCreatorId = auth()->user()->hasRole('Super Admin')
                 ? $request->validate(['created_by' => ['required', 'uuid', Rule::exists('users', 'id')]])['created_by']
@@ -515,11 +548,8 @@ class RkbuBarjasController extends Controller
 
             $jumlahVolume = $volume1 * $volume2;
 
-            $hargaSatuan = (float) str_replace(
-                '.',
-                '',
-                $request->harga_satuan
-            );
+            // Keep decimal values from the HTML number input intact.
+            $hargaSatuan = (float) $request->input('harga_satuan');
 
             $ppn = $request->boolean('is_ppn') ? (float) ($request->ppn ?? 0) : 0;
 
@@ -593,8 +623,17 @@ class RkbuBarjasController extends Controller
                 'jenis_kategori_rkbu_id' => $subKategori->kategori->id_jenis_kategori_rkbu,
                 'sub_kategori_rkbu_id' => $subKategori->id_sub_kategori_rkbu,
             ];
+            if ($changeRequest) {
+                $rkbuValues['sumber_dana_id'] = SumberDana::where('nama_sumber_dana', $changeRequest->jenis_sumber_dana)->firstOrFail()->id_sumber_dana;
+            }
             if ($newCreatorId) $rkbuValues['created_by'] = $newCreatorId;
             $detail->rkbu->update($rkbuValues);
+
+            if ($changeRequest) {
+                $detail->rkbu->refresh();
+                app(\App\Services\Workflow\PaguAnggaranService::class)->assertRkbuWithinChangeRequestPagu($detail->rkbu, $changeRequest);
+                $changeRequest->update(['status' => 'processed', 'processed_by' => auth()->id(), 'processed_at' => now()]);
+            }
 
             if (
                 auth()->user()
@@ -631,6 +670,7 @@ class RkbuBarjasController extends Controller
         } catch (\Exception $e) {
 
             DB::rollBack();
+            if ($e instanceof ValidationException) throw $e;
             report($e);
 
             return back()
@@ -664,6 +704,23 @@ class RkbuBarjasController extends Controller
         app(\App\Services\Workflow\UsulanBelanjaBalanceService::class)->applyToDetail($barjas);
 
         return view('rkbu.rkbu_barjas.show', compact('barjas'));
+    }
+
+    private function authorizedChangeRequest(Request $request, string $type, ?string $rkbuId = null): ?RkbuChangeRequest
+    {
+        $user = $request->user();
+        $id = $request->input('change_request_id') ?? $request->query('change_request_id');
+        if (! $user?->hasRole('Operator') || $user->status_edit !== 'aktif' || ! $id) return null;
+
+        return RkbuChangeRequest::query()
+            ->whereKey($id)
+            ->where('requested_by', $user->id)
+            ->where('tahun_anggaran_id', Session::get('tahun_anggaran_id'))
+            ->where('module', 'barjas')
+            ->where('jenis_permintaan', $type)
+            ->where('status', 'confirmed')
+            ->when($rkbuId, fn ($query) => $query->where('rkbu_id', $rkbuId))
+            ->first();
     }
 
     private function generateNomorRkbu()

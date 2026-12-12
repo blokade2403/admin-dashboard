@@ -39,7 +39,7 @@
         $analysisTextNames = ['latar_belakang', 'pembahasan_analisis', 'maksud_tujuan', 'target_sasaran'];
         $analysisNarratives = array_values(array_filter($groups['analysis'], fn ($field) => in_array($field['name'], $analysisTextNames, true)));
         $analysisMetrics = array_values(array_filter($groups['analysis'], fn ($field) => !in_array($field['name'], $analysisTextNames, true)));
-        $totalEstimate = (float) ($record?->total_anggaran ?? 0);
+        $totalEstimate = (float) ($record?->total_anggaran ?? ($changeRequest?->nilai_anggaran_diminta ?? 0));
     @endphp
     <main class="rkbu-management rb-form-page rb-module-form">
         <nav class="rb-tabs" aria-label="Navigasi RKBU"><a href="{{ route($route . '.index') }}">Daftar {{ $config['title'] }}</a><a class="is-current" href="{{ $record ? route($route . '.edit', $record->id) : route($route . '.create') }}">{{ $record ? 'Edit Data RKBU' : '+ Tambah Data RKBU' }}</a></nav>
@@ -56,6 +56,7 @@
                 <form id="{{ $formId }}" class="rb-form-card rb-module-form-card" method="post" action="{{ $action }}" enctype="multipart/form-data" data-rkbu-form data-rkbu-confirm data-confirm-title="Simpan data RKBU?" data-confirm-text="Pastikan semua rincian kebutuhan sudah benar sebelum disimpan.">
                     @csrf
                     @if ($method !== 'POST')@method($method)@endif
+                    @if($changeRequest)<input type="hidden" name="change_request_id" value="{{ $changeRequest->id }}"><div class="rm-alert success rb-wide">@if($changeRequest->jenis_permintaan === 'penambahan')Rincian dari permohonan sudah terisi otomatis. Periksa kembali, lalu simpan RKBU dengan total maksimal Rp {{ number_format((float) $changeRequest->nilai_anggaran_diminta, 0, ',', '.') }}.@elsePermintaan pengurangan telah dikonfirmasi. Total RKBU setelah perubahan tidak boleh melebihi Rp {{ number_format((float) $changeRequest->nilai_anggaran_diminta, 0, ',', '.') }}.@endif RKBU akan mengikuti workflow persetujuan biasa.</div>@endif
 
                     <section class="rb-form-section">
                         <header class="rb-section-heading"><span>1</span><div><h2>Identitas Komponen &amp; Klasifikasi</h2><p>Tentukan kelompok kebutuhan dan data identitas komponen.</p></div><b class="rb-catalog-badge">Identitas</b></header>
@@ -67,8 +68,11 @@
                                     <datalist id="rkbuComponentList">@foreach ($komponens as $component)<option value="{{ $component->nama_barang }}">{{ $component->kode_barang }} · {{ $component->satuan }}</option>@endforeach</datalist>
                                 </div>
                             @endif
-                            @if (!$record)
-                                <label class="rb-field rb-wide"><span>Sub Kategori RKBU <b>*</b></span><select name="sub_kategori_rkbu_id" required data-searchable><option value="">Cari sub kategori...</option>@foreach ($subcategories as $subcategory)<option value="{{ $subcategory->id_sub_kategori_rkbu }}" @selected(old('sub_kategori_rkbu_id') === $subcategory->id_sub_kategori_rkbu)>{{ $subcategory->kode_sub_kategori_rkbu ?? '' }} - {{ $subcategory->nama_sub_kategori_rkbu }}</option>@endforeach</select>@error('sub_kategori_rkbu_id')<small class="rm-error">{{ $message }}</small>@enderror</label>
+                            @if ($record && in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true) && auth()->user()->hasRole('Super Admin'))
+                                <label class="rb-field rb-wide"><span>Pengusul <b>*</b></span><select name="created_by" required data-searchable>@foreach ($pengusulUsers as $pengusul)<option value="{{ $pengusul->id }}" @selected(old('created_by', $record->rkbu?->created_by) === $pengusul->id)>{{ $pengusul->nama }}</option>@endforeach</select>@error('created_by')<small class="rm-error">{{ $message }}</small>@enderror</label>
+                            @endif
+                            @if (!$record || $changeRequest)
+                                <label class="rb-field rb-wide"><span>Sub Kategori RKBU <b>*</b></span><select name="sub_kategori_rkbu_id" required data-searchable><option value="">Cari sub kategori...</option>@foreach ($subcategories as $subcategory)<option value="{{ $subcategory->id_sub_kategori_rkbu }}" @selected(old('sub_kategori_rkbu_id', $changeRequest?->sub_kategori_rkbu_id) === $subcategory->id_sub_kategori_rkbu)>{{ $subcategory->kode_sub_kategori_rkbu ?? '' }} - {{ $subcategory->nama_sub_kategori_rkbu }}</option>@endforeach</select>@error('sub_kategori_rkbu_id')<small class="rm-error">{{ $message }}</small>@enderror</label>
                             @else
                                 <div class="rb-field rb-wide"><span>Sub Kategori RKBU</span><input type="text" readonly value="{{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu ?? 'Kategori tersimpan' }}"><input type="hidden" name="sub_kategori_rkbu_id" value="{{ $record->rkbu?->sub_kategori_rkbu_id ?? '' }}"></div>
                             @endif
@@ -85,7 +89,7 @@
                             @if ($groups['calculation'])<div class="rb-form-grid">@include('rkbu.modules.fields', ['formFields' => $groups['calculation']])</div>@endif
                             @if ($isModalModule || $config['route'] === 'persediaan')<label class="rb-field"><span>Total Anggaran</span><input class="calc-total-field" type="text" value="Rp {{ number_format((float) ($record?->total_anggaran ?? 0), 0, ',', '.') }}" readonly></label>@endif
                             @if ($taxField && isset($ppn))
-                                <div class="rb-tax-switch"><span class="rb-tax-icon">％</span><div><b>Pajak Pertambahan Nilai (PPN {{ $ppn->ppn }}%)</b><small class="rb-tax-description">Nonaktif — total anggaran belum termasuk PPN.</small></div><label class="rb-switch"><input id="use-tax" type="checkbox" name="is_ppn" value="1" @checked((bool) old('is_ppn', (float) ($record?->ppn ?? 0) > 0))><span></span><i class="sr-only">Berlaku PPN</i></label><select class="rb-tax-rate" name="ppn" aria-label="Persentase PPN"><option value="0" @selected((float) old('ppn', $record?->ppn ?? 0) === 0.0)>0%</option><option value="{{ $ppn->ppn }}" @selected((float) old('ppn', $record?->ppn ?? 0) === (float) $ppn->ppn)>{{ $ppn->ppn }}%</option></select></div>
+                                <div class="rb-tax-switch"><span class="rb-tax-icon">％</span><div><b>Pajak Pertambahan Nilai (PPN {{ $ppn->ppn }}%)</b><small class="rb-tax-description">Nonaktif — total anggaran belum termasuk PPN.</small></div><label class="rb-switch"><input id="use-tax" type="checkbox" name="is_ppn" value="1" @checked((bool) old('is_ppn', $changeRequest?->detail_payload['is_ppn'] ?? ((float) ($record?->ppn ?? 0) > 0)))><span></span><i class="sr-only">Berlaku PPN</i></label><select class="rb-tax-rate" name="ppn" aria-label="Persentase PPN"><option value="0" @selected((float) old('ppn', $changeRequest?->detail_payload['ppn'] ?? ($record?->ppn ?? 0)) === 0.0)>0%</option><option value="{{ $ppn->ppn }}" @selected((float) old('ppn', $changeRequest?->detail_payload['ppn'] ?? ($record?->ppn ?? 0)) === (float) $ppn->ppn)>{{ $ppn->ppn }}%</option></select></div>
                             @endif
                         @else<div class="rb-section-note">Bagian ini tidak memiliki kalkulasi tambahan untuk jenis usulan ini.</div>@endif
                     </section>
@@ -93,7 +97,7 @@
                     <section class="rb-form-section">
                         <header class="rb-section-heading"><span>3</span><div><h2>Skala Prioritas &amp; Rincian Kebutuhan</h2><p>Jelaskan spesifikasi, lokasi penggunaan, dan rincian pendukung usulan.</p></div><b class="rb-catalog-badge">Rincian</b></header>
                         @if ($priorityField)
-                            <fieldset class="rb-priority-field"><legend>Skala Prioritas Usulan</legend><div class="rb-priority-grid">@foreach ([['Prioritas 1','Wajib','Usulan mendesak untuk pelayanan medis atau operasional langsung.','Tinggi'],['Prioritas 2','Menengah','Usulan penunjang kelancaran unit kerja.','Sedang'],['Prioritas 3','Cadangan','Dapat disesuaikan dengan ketersediaan pagu.','Rendah']] as $i => $priority)<label class="rb-priority-option p{{ $i + 1 }}"><input type="radio" name="rating" value="{{ $priority[3] }}" @checked(in_array(old('rating', $record?->rating), [$priority[0], $priority[3]], true))><span><b>{{ $priority[0] }}</b><small>{{ $priority[1] }}</small></span><em>{{ $priority[2] }}</em></label>@endforeach</div></fieldset>
+                            <fieldset class="rb-priority-field"><legend>Skala Prioritas Usulan</legend><div class="rb-priority-grid">@foreach ([['Prioritas 1','Wajib','Usulan mendesak untuk pelayanan medis atau operasional langsung.','Tinggi'],['Prioritas 2','Menengah','Usulan penunjang kelancaran unit kerja.','Sedang'],['Prioritas 3','Cadangan','Dapat disesuaikan dengan ketersediaan pagu.','Rendah']] as $i => $priority)<label class="rb-priority-option p{{ $i + 1 }}"><input type="radio" name="rating" value="{{ $priority[3] }}" @checked(in_array(old('rating', $changeRequest?->detail_payload['rating'] ?? $record?->rating), [$priority[0], $priority[3]], true))><span><b>{{ $priority[0] }}</b><small>{{ $priority[1] }}</small></span><em>{{ $priority[2] }}</em></label>@endforeach</div></fieldset>
                         @endif
                         @if ($groups['details'])<div class="rb-form-grid">@include('rkbu.modules.fields', ['formFields' => $groups['details']])</div>@elseif (!$priorityField)<div class="rb-section-note">Rincian tambahan dikelola pada bagian identitas dan perhitungan.</div>@endif
                     </section>

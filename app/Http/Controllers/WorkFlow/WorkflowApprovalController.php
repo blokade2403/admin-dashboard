@@ -1303,12 +1303,6 @@ class WorkflowApprovalController extends Controller
             }
 
             $approvalRkbu = $approval->workflowInstance?->rkbu;
-            if ($approvalRkbu) {
-                $paguService = app(PaguAnggaranService::class);
-                if ($paguService->phaseOrder($approvalRkbu->tahun_anggaran_id) >= 2) {
-                    abort_unless($paguService->isAdministrator(), 403, 'Approval RKBU pada fase perubahan hanya dapat dilakukan Administrator.');
-                }
-            }
 
             $currentPosition = $approval->position
                 ?? $approval->validatorUser?->position
@@ -1427,6 +1421,20 @@ class WorkflowApprovalController extends Controller
                 'success' => true,
                 'message' => 'Approval berhasil.',
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first() ?? 'Data tidak memenuhi validasi pagu.',
+            ], 422);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], $e->getStatusCode());
         } catch (Exception $e) {
             DB::rollBack();
 

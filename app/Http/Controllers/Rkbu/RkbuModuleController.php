@@ -13,6 +13,8 @@ use App\Models\Rkbu\RkbuDetailModal;
 use App\Models\Rkbu\RkbuDetailModalAlkes;
 use App\Models\Rkbu\RkbuDetailPegawai;
 use App\Models\Rkbu\RkbuDetailPersediaan;
+use App\Models\Rkbu\RkbuChangeRequest;
+use App\Models\User;
 use App\Support\Rkbu\RkbuListFilters;
 use App\Services\Workflow\WorkflowApprovalService;
 use Illuminate\Database\Eloquent\Builder;
@@ -138,6 +140,13 @@ class RkbuModuleController extends Controller
         ],
     ];
 
+    public static function changeRequestFields(string $module): array
+    {
+        abort_unless(isset(self::MODULES[$module]), 404);
+
+        return self::MODULES[$module]['fields'];
+    }
+
     private const MODAL_FIELDS = [
         ['name' => 'nama_barang', 'label' => 'Nama Barang', 'type' => 'text', 'required' => true],
         ['name' => 'spesifikasi', 'label' => 'Spesifikasi', 'type' => 'textarea'],
@@ -221,6 +230,20 @@ class RkbuModuleController extends Controller
             ->paginate((int) $request->input('per_page', 15) === 25 ? 25 : ((int) $request->input('per_page', 15) === 50 ? 50 : 15))
             ->withQueryString();
 
+        if (auth()->user()->hasRole('Operator') && $records->getCollection()->isNotEmpty()) {
+            $confirmedShiftRequests = RkbuChangeRequest::query()
+                ->where('requested_by', auth()->id())
+                ->where('tahun_anggaran_id', Session::get('tahun_anggaran_id'))
+                ->where('module', $module)
+                ->where('jenis_permintaan', 'pergeseran')
+                ->where('status', 'confirmed')
+                ->whereIn('rkbu_id', $records->getCollection()->map(fn ($record) => $record->rkbu?->id)->filter()->unique())
+                ->get()->keyBy('rkbu_id');
+            $records->getCollection()->each(function ($record) use ($confirmedShiftRequests) {
+                $record->confirmed_change_request_id = $confirmedShiftRequests->get($record->rkbu?->id)?->id;
+            });
+        }
+
         return view('rkbu.modules.index', compact('config', 'records', 'subcategories', 'selectedSubcategory', 'filters'), [
             'title' => $config['title'],
             'routePrefix' => 'rkbu.' . $config['route'],
@@ -235,10 +258,12 @@ class RkbuModuleController extends Controller
         $module = $this->module($request);
         $config = self::MODULES[$module];
         $subcategories = $this->subcategories($module)->get();
+        $changeRequest = $this->authorizedChangeRequest($request, $module, 'penambahan');
 
         return view('rkbu.modules.form', [
             'config' => $config,
             'record' => null,
+            'changeRequest' => $changeRequest,
             'subcategories' => $subcategories,
             'action' => route('rkbu.' . $config['route'] . '.store'),
             'method' => 'POST',
@@ -253,6 +278,10 @@ class RkbuModuleController extends Controller
         $validated = $request->validate($this->rules($config) + [
             'sub_kategori_rkbu_id' => ['required', 'uuid', 'exists:sub_kategori_rkbus,id_sub_kategori_rkbu'],
         ]);
+        $changeRequest = $this->authorizedChangeRequest($request, $module, 'penambahan');
+        if ($request->filled('change_request_id') && (! $changeRequest || $changeRequest->sub_kategori_rkbu_id !== $validated['sub_kategori_rkbu_id'])) {
+            abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
+        }
 
         $subcategory = $this->subcategories($module)
             ->findOrFail($validated['sub_kategori_rkbu_id']);
@@ -261,9 +290,9 @@ class RkbuModuleController extends Controller
 
         abort_if(! $category || ! $categoryType, 422, 'Kategori RKBU tidak lengkap.');
 
-        $record = DB::transaction(function () use ($request, $config, $subcategory, $category, $categoryType) {
+        $record = DB::transaction(function () use ($request, $config, $subcategory, $category, $categoryType, $changeRequest) {
             // $sumberDana = SumberDana::query()->firstOrFail();
-            $sumberDana = SumberDana::where('nama_sumber_dana', 'BLUD')->firstOrFail();
+            $sumberDana = SumberDana::where('nama_sumber_dana', $changeRequest?->jenis_sumber_dana ?? 'BLUD')->firstOrFail();
             $tahunAnggaranId = Session::get('tahun_anggaran_id');
             $unitId = Session::get('unit_id');
 
@@ -283,10 +312,23 @@ class RkbuModuleController extends Controller
             ]);
 
             $values = $this->detailValues($request, $config, null);
+            if ($changeRequest) {
+                foreach (self::FILE_FIELDS as $fileField) {
+                    if (! $request->hasFile($fileField) && ! empty($changeRequest->detail_payload[$fileField])) {
+                        $values[$fileField] = $changeRequest->detail_payload[$fileField];
+                    }
+                }
+            }
             $values['id'] = (string) Str::uuid();
             $values['rkbu_id'] = $rkbu->id;
 
-            return $config['model']::create($values);
+            $record = $config['model']::create($values);
+            if ($changeRequest) {
+                app(\App\Services\Workflow\PaguAnggaranService::class)->assertRkbuWithinChangeRequestPagu($rkbu->fresh(), $changeRequest);
+                $changeRequest->update(['rkbu_id' => $rkbu->id, 'status' => 'processed', 'processed_by' => auth()->id(), 'processed_at' => now()]);
+            }
+
+            return $record;
         });
 
         return redirect()
@@ -318,13 +360,21 @@ class RkbuModuleController extends Controller
         $module = $this->module($request);
         $config = self::MODULES[$module];
         $record = $this->editableRecord($module, $id);
+        $changeRequest = $this->authorizedChangeRequest($request, $module, 'pergeseran', $record->rkbu?->id);
+        if ($request->filled('change_request_id') && ! $changeRequest) {
+            abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
+        }
 
         return view('rkbu.modules.form', [
             'config' => $config,
             'record' => $record,
-            'subcategories' => collect(),
+            'changeRequest' => $changeRequest,
+            'subcategories' => $changeRequest ? $this->subcategories($module)->get() : collect(),
             'action' => route('rkbu.' . $config['route'] . '.update', $record->id),
             'method' => 'PUT',
+            'pengusulUsers' => auth()->user()->hasRole('Super Admin') && in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true)
+                ? User::query()->where(fn (Builder $query) => $query->where('status_user', 'aktif')->orWhere('id', $record->rkbu->created_by))->orderBy('nama')->get(['id', 'nama'])
+                : collect(),
             ...$this->formOptions($config),
         ]);
     }
@@ -334,15 +384,44 @@ class RkbuModuleController extends Controller
         $module = $this->module($request);
         $config = self::MODULES[$module];
         $record = $this->editableRecord($module, $id);
+        $changeRequest = $this->authorizedChangeRequest($request, $module, 'pergeseran', $record->rkbu?->id);
+        if ($request->filled('change_request_id') && ! $changeRequest) {
+            abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
+        }
         $request->validate($this->rules($config));
+        $validated = [];
+        if ($changeRequest) {
+            $validated = $request->validate([
+                'sub_kategori_rkbu_id' => ['required', 'uuid', Rule::exists('sub_kategori_rkbus', 'id_sub_kategori_rkbu')],
+            ]);
+            abort_unless($validated['sub_kategori_rkbu_id'] === $changeRequest->sub_kategori_rkbu_id, 403, 'Subkategori harus sesuai dengan permintaan yang telah dikonfirmasi.');
+        }
+        $newCreatorId = auth()->user()->hasRole('Super Admin') && in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true)
+            ? $request->validate(['created_by' => ['required', 'uuid', Rule::exists('users', 'id')->where(fn ($query) => $query->where('status_user', 'aktif')->orWhere('id', $record->rkbu->created_by))]])['created_by']
+            : null;
 
         $previousFiles = [];
         foreach (self::FILE_FIELDS as $fileField) {
             $previousFiles[$fileField] = $record->{$fileField};
         }
 
-        DB::transaction(function () use ($request, $record, $config) {
+        DB::transaction(function () use ($request, $record, $config, $newCreatorId, $changeRequest, $validated) {
             $record->update($this->detailValues($request, $config));
+            if ($changeRequest) {
+                $subcategory = $this->subcategories($config['route'])->findOrFail($validated['sub_kategori_rkbu_id']);
+                $sumberDana = SumberDana::where('nama_sumber_dana', $changeRequest->jenis_sumber_dana)->firstOrFail();
+                $record->rkbu->update([
+                    'sub_kategori_rkbu_id' => $subcategory->id_sub_kategori_rkbu,
+                    'jenis_kategori_rkbu_id' => $subcategory->kategori?->id_jenis_kategori_rkbu,
+                    'sumber_dana_id' => $sumberDana->id_sumber_dana,
+                ]);
+                $record->rkbu->refresh();
+                app(\App\Services\Workflow\PaguAnggaranService::class)->assertRkbuWithinChangeRequestPagu($record->rkbu, $changeRequest);
+                $changeRequest->update(['status' => 'processed', 'processed_by' => auth()->id(), 'processed_at' => now()]);
+            }
+            if ($newCreatorId) {
+                $record->rkbu->update(['created_by' => $newCreatorId]);
+            }
         });
 
         foreach ($previousFiles as $fileField => $path) {
@@ -459,6 +538,25 @@ class RkbuModuleController extends Controller
         return $module;
     }
 
+    private function authorizedChangeRequest(Request $request, string $module, string $type, ?string $rkbuId = null): ?RkbuChangeRequest
+    {
+        $user = auth()->user();
+        $id = $request->input('change_request_id') ?? $request->query('change_request_id');
+        if (! $user?->hasRole('Operator') || $user->status_edit !== 'aktif' || ! $id) {
+            return null;
+        }
+
+        return RkbuChangeRequest::query()
+            ->whereKey($id)
+            ->where('requested_by', $user->id)
+            ->where('tahun_anggaran_id', Session::get('tahun_anggaran_id'))
+            ->where('module', $module)
+            ->where('jenis_permintaan', $type)
+            ->where('status', 'confirmed')
+            ->when($rkbuId, fn (Builder $query) => $query->where('rkbu_id', $rkbuId))
+            ->first();
+    }
+
     private function ownedRecords(string $module): Builder
     {
         return $this->recordsForModule($module)
@@ -498,7 +596,8 @@ class RkbuModuleController extends Controller
         }
         $record = $query->findOrFail($id);
 
-        abort_unless(in_array($record->rkbu->status, ['draft', 'revision', 'rejected'], true), 403);
+        $changeRequest = $this->authorizedChangeRequest(request(), $module, 'pergeseran', $record->rkbu?->id);
+        abort_unless(in_array($record->rkbu->status, ['draft', 'revision', 'rejected'], true) || $changeRequest, 403);
 
         return $record;
     }

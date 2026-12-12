@@ -60,6 +60,7 @@ class PaguAnggaranController extends Controller
                     null,
                     $pagu->jenis_sumber_dana
                 );
+                $pagu->sisa_pagu_rkbu = (float) $pagu->jumlah_pagu - (float) $pagu->rkbu_tervalidasi;
 
                 return $pagu;
             });
