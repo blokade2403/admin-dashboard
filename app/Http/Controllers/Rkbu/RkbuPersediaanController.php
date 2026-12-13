@@ -6,6 +6,7 @@ use App\DataTables\Rkbu\RkbuPersediaanDataTable;
 use App\Http\Controllers\Controller;
 use App\Models\MasterBackend\SettingInput\Komponen;
 use App\Models\MasterBackend\SettingInput\Ppn;
+use App\Models\MasterBackend\SettingInput\JudulHeader;
 use App\Models\MasterBackend\SettingInput\UraianDua;
 use App\Models\MasterBackend\SettingInput\UraianSatu;
 use App\Models\MasterBackend\SettingRkbu\JenisBelanja;
@@ -61,17 +62,49 @@ class RkbuPersediaanController extends Controller
         ]);
     }
 
-    public function print(RkbuPersediaanDataTable $dataTable)
+    public function print(Request $request)
     {
-        $persediaans = $dataTable->query(new RkbuDetailPersediaan())->get();
+        $filters = RkbuListFilters::validate($request);
+        $validated = $request->validate(['q' => 'nullable|string|max:100']);
+        $search = trim((string) ($validated['q'] ?? ''));
+        $query = RkbuDetailPersediaan::query()
+            ->with(['rkbu.unit', 'rkbu.subKategoriRkbu.kategori.jenis_kategori_rkbu', 'rkbu.subKegiatan.kegiatan.program', 'rkbu.tahunAnggaran'])
+            ->whereHas('rkbu', function ($rkbu) {
+                $rkbu->where('tahun_anggaran_id', session('tahun_anggaran_id'));
+                $user = auth()->user();
+                $canManageAll = $user && ($user->hasRole('Super Admin')
+                    || ($user->hasRole('Administrator') && $user->status_edit === 'aktif'));
+                if (! $canManageAll) $rkbu->where('created_by', auth()->id());
+            });
+        RkbuListFilters::apply($query, $filters);
+        if (! empty($filters['approval_status'])) {
+            $query->whereHas('rkbu', fn ($rkbu) => $rkbu->where('status', $filters['approval_status']));
+        }
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '%_\\') . '%';
+            $query->where(function ($items) use ($like) {
+                $items->where('nama_barang', 'like', $like)
+                    ->orWhere('spesifikasi', 'like', $like)
+                    ->orWhere('satuan_1', 'like', $like)
+                    ->orWhereHas('rkbu', fn ($rkbu) => $rkbu
+                        ->where('nomor_rkbu', 'like', $like)
+                        ->orWhereHas('subKategoriRkbu', fn ($sub) => $sub
+                            ->where('kode_sub_kategori_rkbu', 'like', $like)
+                            ->orWhere('nama_sub_kategori_rkbu', 'like', $like))
+                        ->orWhereHas('creator', fn ($user) => $user->where('nama', 'like', $like)));
+            });
+        }
+        $persediaans = $query->orderBy('nama_barang')->get();
 
         $pdf = Pdf::loadView('rkbu.rkbu_persediaan.pdf', [
             'records' => $persediaans,
-            'title' => 'RKBU Persediaan',
-            'approvalStatuses' => RkbuListFilters::APPROVAL_STATUSES,
+            'judulHeader' => JudulHeader::first(),
+            'totalAnggaran' => $persediaans->sum('total_anggaran'),
             'tahunAnggaran' => session('tahun_anggaran'),
-            'printedAt' => now(),
         ])->setPaper('a4', 'landscape');
+
+        $pdf->render();
+        $pdf->getCanvas()->page_text(48, 565, 'Halaman {PAGE_NUM}/{PAGE_COUNT}', null, 8, [0, 0, 0]);
 
         return $pdf->stream('rkbu-persediaan-' . now()->format('Ymd-His') . '.pdf');
     }

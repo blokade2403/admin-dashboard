@@ -47,6 +47,7 @@ use App\Http\Controllers\Rkbu\RkbuModalAlkesController;
 use App\Http\Controllers\Rkbu\RkbuModalKantorController;
 use App\Http\Controllers\Rkbu\RkbuModuleController;
 use App\Http\Controllers\Rkbu\RkbuPersediaanController;
+use App\Http\Controllers\Rkbu\RkbuReportExcelController;
 use App\Http\Controllers\Rkbu\RkbuBulkImportController;
 use App\Http\Controllers\Rkbu\RkbuChangeRequestController;
 use App\Http\Middleware\EnforceRkbuPhaseAccess;
@@ -488,6 +489,7 @@ Route::middleware('auth')->group(function () {
                 ->name('index');
             Route::get('/barjas/print', [RkbuBarjasController::class, 'print'])
                 ->name('barjas.print');
+            Route::get('/barjas/excel', [RkbuReportExcelController::class, 'download'])->defaults('rkbuModule', 'barjas')->name('barjas.excel');
             Route::get('/barjas/template', [RkbuBulkImportController::class, 'template'])->defaults('module', 'barjas')->name('barjas.template');
             Route::post('/barjas/import', [RkbuBulkImportController::class, 'import'])->defaults('module', 'barjas')->name('barjas.import');
             Route::post('/barjas/bulk-delete', [RkbuBarjasController::class, 'bulkDestroy'])->name('barjas.bulk-delete');
@@ -499,6 +501,7 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/persediaan/print', [RkbuPersediaanController::class, 'print'])
                 ->name('persediaan.print');
+            Route::get('/persediaan/excel', [RkbuReportExcelController::class, 'download'])->defaults('rkbuModule', 'persediaan')->name('persediaan.excel');
             Route::get('/persediaan/template', [RkbuPersediaanController::class, 'downloadTemplate'])
                 ->name('persediaan.template');
             Route::post('/persediaan/import', [RkbuPersediaanController::class, 'import'])
@@ -515,6 +518,7 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/modal_kantor/print', [RkbuModalKantorController::class, 'print'])
                 ->name('modal_kantor.print');
+            Route::get('/modal_kantor/excel', [RkbuReportExcelController::class, 'download'])->defaults('rkbuModule', 'modal_kantor')->name('modal_kantor.excel');
             Route::get('/modal_kantor/template', [RkbuBulkImportController::class, 'template'])->defaults('module', 'modal_kantor')->name('modal_kantor.template');
             Route::post('/modal_kantor/import', [RkbuBulkImportController::class, 'import'])->defaults('module', 'modal_kantor')->name('modal_kantor.import');
             Route::get('/modal_kantor/{id}/analisa/preview', [RkbuModalKantorController::class, 'previewAnalysis'])->name('modal_kantor.analysis-preview');
@@ -531,6 +535,7 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/modal_alkes/print', [RkbuModalAlkesController::class, 'print'])
                 ->name('modal_alkes.print');
+            Route::get('/modal_alkes/excel', [RkbuReportExcelController::class, 'download'])->defaults('rkbuModule', 'modal_alkes')->name('modal_alkes.excel');
             Route::get('/modal_alkes/template', [RkbuBulkImportController::class, 'template'])->defaults('module', 'modal_alkes')->name('modal_alkes.template');
             Route::post('/modal_alkes/import', [RkbuBulkImportController::class, 'import'])->defaults('module', 'modal_alkes')->name('modal_alkes.import');
             Route::get('/modal_alkes/{id}/analisa/preview', [RkbuModalAlkesController::class, 'previewAnalysis'])->name('modal_alkes.analysis-preview');

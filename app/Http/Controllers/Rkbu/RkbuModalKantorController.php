@@ -65,18 +65,16 @@ class RkbuModalKantorController extends Controller
         ]);
     }
 
-    public function print(RkbuModalKantorDataTable $dataTable)
+    public function print(Request $request)
     {
-        $records = $dataTable->query(new RkbuDetailModal())->get();
-
-        return Pdf::loadView('rkbu.rkbu_persediaan.pdf', [
-            'records' => $records,
-            'title' => 'RKBU Modal',
-            'approvalStatuses' => RkbuListFilters::APPROVAL_STATUSES,
-            'tahunAnggaran' => session('tahun_anggaran'),
-            'printedAt' => now(),
-        ])->setPaper('a4', 'landscape')
-            ->stream('rkbu-modal-' . now()->format('Ymd-His') . '.pdf');
+        return app(\App\Support\Rkbu\RkbuModalPdf::class)->stream(
+            $request,
+            RkbuDetailModal::class,
+            'RKBU Modal Kantor',
+            'rkbu-modal-kantor',
+            ['kantor', 'peralatan kantor'],
+            'Modal Kantor'
+        );
     }
 
     public function create()

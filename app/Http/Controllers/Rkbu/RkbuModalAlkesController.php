@@ -65,18 +65,15 @@ class RkbuModalAlkesController extends Controller
         ]);
     }
 
-    public function print(RkbuModalAlkesDataTable $dataTable)
+    public function print(Request $request)
     {
-        $records = $dataTable->query(new RkbuDetailModalAlkes())->get();
-
-        return Pdf::loadView('rkbu.rkbu_persediaan.pdf', [
-            'records' => $records,
-            'title' => 'RKBU Modal',
-            'approvalStatuses' => RkbuListFilters::APPROVAL_STATUSES,
-            'tahunAnggaran' => session('tahun_anggaran'),
-            'printedAt' => now(),
-        ])->setPaper('a4', 'landscape')
-            ->stream('rkbu-modal-' . now()->format('Ymd-His') . '.pdf');
+        return app(\App\Support\Rkbu\RkbuModalPdf::class)->stream(
+            $request,
+            RkbuDetailModalAlkes::class,
+            'RKBU Modal Alkes',
+            'rkbu-modal-alkes',
+            ['alkes', 'alat kesehatan']
+        );
     }
 
     public function create()
