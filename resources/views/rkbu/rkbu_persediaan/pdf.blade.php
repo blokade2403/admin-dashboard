@@ -40,7 +40,7 @@
     <div class="letterhead">
         <strong>{{ $judulHeader?->header1 }}</strong>
         <strong>{{ $judulHeader?->nama_rs }}</strong>
-        <strong>{{ $judulHeader?->header4 }}</strong>
+        <strong>{{ $judulHeader?->header6 }}</strong>
         <strong>TAHUN ANGGARAN {{ $tahunAnggaran ?? '—' }}</strong>
     </div>
 
@@ -66,10 +66,17 @@
             <tr class="columns"><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7=(4+6)-(5×12 bln)</th><th>8=(5×12 bln)</th><th>9=(8+(5×10))</th><th>10</th><th>11=(9-7)</th><th>12</th><th>13</ th><th>14=(11×12)+(13)</ th></tr>
         </thead>
         <tbody>
-            @if($jenisKategori || $kategori || $subKategori)
-                <tr class="group"><td colspan="14">{{ collect([$jenisKategori?->kode_jenis_kategori_rkbu, $jenisKategori?->nama_jenis_kategori_rkbu, $kategori?->kode_kategori_rkbu, $kategori?->nama_kategori_rkbu, $subKategori?->kode_sub_kategori_rkbu, $subKategori?->nama_sub_kategori_rkbu])->filter()->implode(' ') }}</td></tr>
-            @endif
+            @php($activeSubcategoryId = null)
             @forelse($records as $record)
+                @php($recordSubcategory = $record->rkbu?->subKategoriRkbu)
+                @if($recordSubcategory && $recordSubcategory->id_sub_kategori_rkbu !== $activeSubcategoryId)
+                    @php($recordCategory = $recordSubcategory->kategori)
+                    @php($recordType = $recordCategory?->jenis_kategori_rkbu)
+                    @if($recordType)<tr class="group hierarchy"><td colspan="14">{{ trim(($recordType->kode_jenis_kategori_rkbu ?? '') . ' ' . ($recordType->nama_jenis_kategori_rkbu ?? '')) }}</td></tr>@endif
+                    @if($recordCategory)<tr class="group hierarchy category"><td colspan="14">{{ trim(($recordCategory->kode_kategori_rkbu ?? '') . ' ' . ($recordCategory->nama_kategori_rkbu ?? '')) }}</td></tr>@endif
+                    <tr class="group hierarchy subcategory"><td colspan="14">{{ trim(($recordSubcategory->kode_sub_kategori_rkbu ?? '') . ' ' . ($recordSubcategory->nama_sub_kategori_rkbu ?? '')) }}</td></tr>
+                    @php($activeSubcategoryId = $recordSubcategory->id_sub_kategori_rkbu)
+                @endif
                 <tr>
                     <td class="center">{{ $loop->iteration }}</td>
                     <td><span class="name">{{ $record->nama_barang }}</span><div class="small">Spesifikasi: {{ $record->spesifikasi ?: '—' }}</div></td>

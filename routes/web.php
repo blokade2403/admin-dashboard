@@ -527,7 +527,11 @@ Route::middleware('auth')->group(function () {
             Route::get('/modal_kantor/create', [RkbuModuleController::class, 'create'])->defaults('rkbuModule', 'modal_kantor')->name('modal_kantor.create');
             Route::get('/modal_kantor/{id}/edit', [RkbuModuleController::class, 'edit'])->defaults('rkbuModule', 'modal_kantor')->whereUuid('id')->name('modal_kantor.edit');
             Route::get('/modal_kantor/{id}', [RkbuModuleController::class, 'show'])->defaults('rkbuModule', 'modal_kantor')->whereUuid('id')->name('modal_kantor.show');
-            Route::resource('modal_kantor', RkbuModalKantorController::class)->except(['index', 'create', 'edit', 'show']);
+            Route::delete('/modal_kantor/{id}', [RkbuModuleController::class, 'destroy'])
+                ->defaults('rkbuModule', 'modal_kantor')
+                ->whereUuid('id')
+                ->name('modal_kantor.destroy');
+            Route::resource('modal_kantor', RkbuModalKantorController::class)->except(['index', 'create', 'edit', 'show', 'destroy']);
             Route::post('/modal_kantor/{id}/submit', [RkbuModalKantorController::class, 'submit'])
                 ->name('modal_kantor.submit');
             Route::post('/modal_kantor/bulk-submit', [RkbuModalKantorController::class, 'bulkSubmit'])

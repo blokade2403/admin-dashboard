@@ -36,7 +36,7 @@
     <div class="letterhead">
         <strong>{{ $judulHeader?->header1 }}</strong>
         <strong>{{ $judulHeader?->nama_rs }}</strong>
-        <strong>{{ $judulHeader?->header4 }}</strong>
+        <strong>{{ $judulHeader?->header6 }}</strong>
         <strong>TAHUN ANGGARAN {{ $tahunAnggaran ?? '—' }}</strong>
     </div>
 
