@@ -16,6 +16,42 @@
     </header>
     @if(session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
 
+    @if(auth()->user()->hasRole('Administrator') || auth()->user()->hasRole('Super Admin'))
+    @php
+        $approvedSummaryCards = [
+            ['label' => 'Total Anggaran', 'amount' => $approvedRkbuBudget, 'icon' => 'icon-landmark'],
+            ['label' => 'Belanja Pegawai', 'amount' => $approvedCategoryTotals['pegawai']['total'], 'icon' => 'icon-users'],
+            ['label' => 'Belanja Barang Jasa', 'amount' => $approvedCategoryTotals['barjas']['total'], 'icon' => 'icon-chart'],
+            ['label' => 'Belanja Modal', 'amount' => $approvedCategoryTotals['modal']['total'], 'icon' => 'icon-bag'],
+        ];
+        $bludCardDefinitions = [
+            ['key' => 'total', 'label' => 'Total Belanja', 'paguLabel' => 'Belanja', 'approved' => $bludSummaryTotal['approved'], 'pagu' => $bludSummaryTotal['pagu'], 'selisih' => $bludSummaryTotal['selisih'], 'icon' => 'icon-landmark'],
+            ['key' => 'pegawai', 'label' => 'Belanja Pegawai', 'paguLabel' => 'Belanja Pegawai', 'approved' => $bludSummaryCategories->get('pegawai')['approved'] ?? 0, 'pagu' => $bludSummaryCategories->get('pegawai')['pagu'] ?? 0, 'selisih' => $bludSummaryCategories->get('pegawai')['selisih'] ?? 0, 'icon' => 'icon-users'],
+            ['key' => 'barjas', 'label' => 'Belanja Barang Jasa', 'paguLabel' => 'Belanja Barang Jasa', 'approved' => $bludSummaryCategories->get('barjas')['approved'] ?? 0, 'pagu' => $bludSummaryCategories->get('barjas')['pagu'] ?? 0, 'selisih' => $bludSummaryCategories->get('barjas')['selisih'] ?? 0, 'icon' => 'icon-chart'],
+            ['key' => 'modal', 'label' => 'Belanja Modal', 'paguLabel' => 'Belanja Modal', 'approved' => $bludSummaryCategories->get('modal')['approved'] ?? 0, 'pagu' => $bludSummaryCategories->get('modal')['pagu'] ?? 0, 'selisih' => $bludSummaryCategories->get('modal')['selisih'] ?? 0, 'icon' => 'icon-bag'],
+        ];
+    @endphp
+    <section class="dash-approved-summary" aria-label="Ringkasan anggaran yang disetujui">
+        <div class="dash-approved-row dash-approved-all">
+            @foreach($approvedSummaryCards as $card)
+                <article class="dash-approved-card">
+                    <header><span>{{ $card['label'] }}</span><i aria-hidden="true">↗</i></header>
+                    <div class="dash-approved-value"><svg><use href="#{{ $card['icon'] }}"/></svg><strong>Rp. {{ number_format((float) $card['amount'], 0, ',', '.') }}</strong></div>
+                </article>
+            @endforeach
+        </div>
+        <div class="dash-approved-row dash-approved-blud">
+            @foreach($bludCardDefinitions as $card)
+                <article class="dash-approved-card">
+                    <header><span>{{ $card['label'] }} BLUD</span><i class="dash-approval-delta {{ $card['selisih'] < 0 ? 'is-over' : 'is-remaining' }}" aria-label="{{ $card['selisih'] < 0 ? 'Melebihi pagu' : 'Sisa pagu' }} Rp {{ number_format(abs((float) $card['selisih']), 0, ',', '.') }}">{{ $card['selisih'] < 0 ? '↘' : '↗' }} Rp. {{ number_format(abs((float) $card['selisih']), 0, ',', '.') }}</i></header>
+                    <strong class="dash-approved-main">Rp. {{ number_format((float) $card['approved'], 0, ',', '.') }}</strong>
+                    <footer><span>Pagu {{ $card['paguLabel'] }} BLUD</span><b>Rp. {{ number_format((float) $card['pagu'], 0, ',', '.') }}</b><svg><use href="#{{ $card['icon'] }}"/></svg></footer>
+                </article>
+            @endforeach
+        </div>
+    </section>
+    @endif
+
     <section class="dash-kpis" aria-label="Indikator utama">
         <article class="dash-kpi"><div class="dash-kpi-top"><span>Total pagu rekening</span><i class="tone-blue"><svg><use href="#icon-wallet"/></svg></i></div><strong>Rp {{ number_format($totalAnggaranRekening, 0, ',', '.') }}</strong><footer><span><i class="green-dot"></i>Pagu tahun berjalan</span><b>Plafon RBA</b></footer></article>
         <article class="dash-kpi"><div class="dash-kpi-top"><span>Rencana RKBU</span><i class="tone-violet"><svg><use href="#icon-layers"/></svg></i></div><strong>Rp {{ number_format($rkbuBudget, 0, ',', '.') }}</strong><footer class="kpi-column"><span><b>{{ number_format($totalRkbu) }}</b> dokumen kebutuhan</span>@if($overBudget > 0)<b class="over-budget"><svg><use href="#icon-shield"/></svg>+Rp {{ number_format($overBudget, 0, ',', '.') }} ({{ number_format(max(0, $budgetUsedRatio - 100), 1, ',', '.') }}%)</b>@endif</footer></article>
@@ -53,6 +89,7 @@
 
         </style>
     @endif
+    <link rel="stylesheet" href="{{ asset('css/dashboard-approved-summary.css') }}">
 @endpush
 @push('scripts')
     @if (is_file(public_path('js/dashboard-overview.js')))

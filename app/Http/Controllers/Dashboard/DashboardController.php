@@ -47,6 +47,11 @@ class DashboardController extends Controller
 
         $rkbuBudget = 0.0;
         $approvedRkbuBudget = 0.0;
+        $approvedCategoryTotals = [
+            'pegawai' => ['label' => 'Belanja Pegawai', 'total' => 0.0],
+            'barjas' => ['label' => 'Belanja Barang Jasa', 'total' => 0.0],
+            'modal' => ['label' => 'Belanja Modal', 'total' => 0.0],
+        ];
         $categoryTotals = [];
         $bludApprovedTotal = 0.0;
         $bludCategoryTotals = [
@@ -66,6 +71,21 @@ class DashboardController extends Controller
                 ->where('rkbus.tahun_anggaran_id', $tahunAnggaranId)
                 ->where('rkbus.status', 'approved')
                 ->sum('detail.total_anggaran');
+
+            $approvedCategoryRows = DB::table($table . ' as detail')
+                ->join('rkbus', 'rkbus.id', '=', 'detail.rkbu_id')
+                ->join('jenis_belanjas as jenis_belanja', 'jenis_belanja.id_jenis_belanja', '=', 'rkbus.jenis_belanja_id')
+                ->where('rkbus.tahun_anggaran_id', $tahunAnggaranId)
+                ->where('rkbus.status', 'approved')
+                ->groupBy('jenis_belanja.nama_jenis_belanja')
+                ->selectRaw('jenis_belanja.nama_jenis_belanja as jenis, SUM(detail.total_anggaran) as total')
+                ->get();
+
+            foreach ($approvedCategoryRows as $row) {
+                $jenis = mb_strtolower((string) $row->jenis);
+                $group = str_contains($jenis, 'pegawai') ? 'pegawai' : (str_contains($jenis, 'modal') ? 'modal' : 'barjas');
+                $approvedCategoryTotals[$group]['total'] += (float) $row->total;
+            }
 
             $grouped = DB::table($table . ' as detail')
                 ->join('rkbus', 'rkbus.id', '=', 'detail.rkbu_id')
@@ -179,6 +199,16 @@ class DashboardController extends Controller
             $row['selisih'] = $row['pagu'] - $row['belanja'];
             return $row;
         });
+        $bludSummaryCategories = $bludComparisonCategories->map(function ($row, $key) use ($bludCategoryTotals) {
+            $row['approved'] = (float) ($bludCategoryTotals[$key]['total'] ?? 0);
+            $row['selisih'] = $row['pagu'] - $row['approved'];
+            return $row;
+        });
+        $bludSummaryTotal = [
+            'pagu' => (float) ($bludComparisonTotal['pagu'] ?? 0),
+            'approved' => (float) $bludApprovedTotal,
+            'selisih' => (float) ($bludComparisonTotal['pagu'] ?? 0) - (float) $bludApprovedTotal,
+        ];
 
         $bludCategoryChart = collect($bludCategoryTotals)->values()->map(function ($row) use ($bludApprovedTotal) {
             $row['persentase'] = $bludApprovedTotal > 0 ? round($row['total'] / $bludApprovedTotal * 100, 1) : 0;
@@ -312,6 +342,9 @@ class DashboardController extends Controller
             'approvedRkbu',
             'rkbuBudget',
             'approvedRkbuBudget',
+            'approvedCategoryTotals',
+            'bludSummaryCategories',
+            'bludSummaryTotal',
             'categoryChart',
             'bludApprovedTotal',
             'bludCategoryChart',
