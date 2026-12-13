@@ -14,6 +14,7 @@
     @php
         $route = 'rkbu.' . $config['route'];
         $isPegawai = $config['model'] === \App\Models\Rkbu\RkbuDetailPegawai::class;
+        $supportsBulkSubmit = in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true);
         $importModules = ['persediaan', 'modal_kantor', 'modal_alkes', 'pegawai'];
         $importUser = auth()->user();
         $canImport = in_array($config['route'], $importModules, true) && $importUser && (
@@ -85,11 +86,11 @@
                     </div>
                 </div>
             </form>
-            @if ($config['route'] === 'persediaan')
+            @if ($supportsBulkSubmit)
                 <div class="rb-bulk-toolbar" data-bulk-toolbar hidden><span class="rb-selected-count" data-selected-count>0 dipilih</span><form id="bulkSubmitForm" method="post" action="{{ route($route . '.bulk-submit') }}" data-rkbu-confirm data-confirm-title="Ajukan RKBU terpilih?" data-confirm-text="RKBU yang memenuhi syarat akan diteruskan ke workflow persetujuan.">@csrf<button type="submit" class="rb-bulk-submit" disabled>✓ Ajukan Terpilih</button></form><button type="button" class="rb-bulk-cancel" data-clear-selection>Batalkan pilihan</button></div>
             @endif
             <div class="rb-table-scroll"><table class="rb-table">
-                <thead><tr>@if ($config['route'] === 'persediaan')<th class="rb-check"><input class="rb-select-all" type="checkbox" aria-label="Pilih seluruh RKBU yang dapat diajukan"></th>@endif<th class="rb-number">No.</th><th>Detail komponen &amp; status validasi berjenjang</th><th>Pengusul &amp; unit</th><th class="right">Jumlah volume</th><th class="right">Harga satuan</th><th class="right">Total anggaran</th><th>Status</th><th class="right">Aksi</th></tr></thead>
+                <thead><tr>@if ($supportsBulkSubmit)<th class="rb-check"><input class="rb-select-all" type="checkbox" aria-label="Pilih seluruh RKBU yang dapat diajukan"></th>@endif<th class="rb-number">No.</th><th>Detail komponen &amp; status validasi berjenjang</th><th>Pengusul &amp; unit</th><th class="right">Jumlah volume</th><th class="right">Harga satuan</th><th class="right">Total anggaran</th><th>Status</th><th class="right">Aksi</th></tr></thead>
                 <tbody>
                     @forelse ($records as $record)
                         @php($rkbu = $record->rkbu)
@@ -99,7 +100,7 @@
                         @php($confirmedShiftRequest = $record->confirmed_change_request_id ?? null)
                         @php($canEdit = $editableStatus && ($canManageRecords || $isOwner) && !$confirmedShiftRequest)
                         <tr>
-                            @if ($config['route'] === 'persediaan')
+                            @if ($supportsBulkSubmit)
                                 @php($canBulkSubmit = $editableStatus && $isOwner)
                                 <td class="rb-check"><input class="rb-row-check" type="checkbox" value="{{ $record->id }}" data-can-submit="{{ $canBulkSubmit ? '1' : '0' }}" aria-label="Pilih {{ $itemName }}" @disabled(!$canBulkSubmit)></td>
                             @endif
@@ -124,7 +125,7 @@
                             </div></td>
                         </tr>
                     @empty
-                        <tr><td colspan="{{ $config['route'] === 'persediaan' ? 9 : 8 }}"><div class="rm-empty">Belum ada data RKBU yang sesuai filter.</div></td></tr>
+                        <tr><td colspan="{{ $supportsBulkSubmit ? 9 : 8 }}"><div class="rm-empty">Belum ada data RKBU yang sesuai filter.</div></td></tr>
                     @endforelse
                 </tbody>
             </table></div>

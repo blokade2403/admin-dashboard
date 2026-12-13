@@ -1,0 +1,147 @@
+.income-page{display:grid;gap:20px;max-width:1600px;margin:0 auto;color:#17243a}
+.income-alert{padding:13px 16px;border:1px solid;border-radius:12px;font-size:13px;font-weight:600}
+.income-alert.is-success{background:#ecfdf5;border-color:#a7f3d0;color:#047857}
+.income-alert.is-error{background:#fff1f2;border-color:#fecdd3;color:#be123c}
+.income-hero,.income-manage-card,.income-chart-card,.income-table-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 2px 12px -2px rgba(15,23,42,.05),0 1px 3px -1px rgba(15,23,42,.03)}
+.income-hero{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px 26px}
+.income-hero-copy{min-width:0}
+.income-eyebrow{display:inline-flex;align-items:center;gap:8px;color:#0284c7;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.income-eyebrow>i{width:7px;height:7px;border-radius:50%;background:#0ea5e9;box-shadow:0 0 0 4px #e0f2fe}
+.income-hero h1{margin:8px 0 5px;color:#0f172a;font-family:"Plus Jakarta Sans",Inter,sans-serif;font-size:clamp(22px,2.4vw,30px);font-weight:800;letter-spacing:-.04em;line-height:1.2}
+.income-hero p,.income-section-heading p,.income-table-heading p{margin:0;color:#64748b;font-size:12px;line-height:1.6}
+.income-hero-tools{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.income-jump-links{display:flex;align-items:center;gap:3px;padding:4px;border-radius:11px;background:#f1f5f9}
+.income-jump-links a{padding:8px 10px;border-radius:8px;color:#64748b;font-size:11px;font-weight:650;text-decoration:none;white-space:nowrap}
+.income-jump-links a:first-child,.income-jump-links a:hover{background:#fff;color:#0f172a;box-shadow:0 1px 3px #0f172a12}
+.income-year-picker{display:grid;gap:3px;min-width:150px;padding:7px 11px;border:1px solid #dbe3ec;border-radius:11px;background:#f8fafc}
+.income-year-picker label{color:#64748b;font-size:9px;font-weight:700}
+.income-year-picker select{max-width:190px;border:0;background:transparent;color:#0f172a;font-size:12px;font-weight:750;outline:0}
+.income-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.income-kpi{min-width:0;padding:18px 19px;border:1px solid #e2e8f0;border-radius:16px;background:#fff;box-shadow:0 2px 12px -2px rgba(15,23,42,.05)}
+.income-kpi:nth-child(2){border-color:#fde68a}
+.income-kpi:nth-child(3){border-color:#a7f3d0}
+.income-kpi-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.income-kpi-heading>span{color:#64748b;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+.income-kpi-heading>i{display:grid;place-items:center;width:34px;height:34px;border-radius:11px}
+.income-kpi-heading>i svg,.income-section-heading svg,.income-tabs svg,.income-button svg,.income-search svg,.income-manage-badge svg,.income-edit-label svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.income-kpi-heading .is-blue{background:#eff6ff;color:#0284c7}
+.income-kpi-heading .is-amber{background:#fffbeb;color:#d97706}
+.income-kpi-heading .is-green{background:#ecfdf5;color:#059669}
+.income-kpi-heading .is-violet{background:#eef2ff;color:#4f46e5}
+.income-kpi>strong{display:block;overflow:hidden;color:#0f172a;font-size:clamp(17px,2vw,24px);font-weight:800;letter-spacing:-.04em;text-overflow:ellipsis;white-space:nowrap}
+.income-kpi>strong.is-negative{color:#e11d48}
+.income-kpi>small{display:block;margin-top:8px;color:#94a3b8;font-size:10px}
+.income-kpi-progress{display:flex;align-items:center;gap:8px;margin-top:8px;color:#64748b;font-size:10px}
+.income-progress-track{height:5px;flex:1;overflow:hidden;border-radius:9px;background:#e2e8f0}
+.income-progress-track i{display:block;height:100%;border-radius:inherit;background:#10b981}
+.income-manage-card,.income-chart-card,.income-table-card{overflow:hidden}
+.income-section-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px 22px}
+.income-section-heading h2,.income-table-heading h2{margin:5px 0;color:#0f172a;font-family:"Plus Jakarta Sans",Inter,sans-serif;font-size:17px;font-weight:800;letter-spacing:-.025em}
+.income-manage-badge,.income-readonly-badge{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #bbf7d0;border-radius:99px;background:#f0fdf4;color:#047857;font-size:10px;font-weight:700;white-space:nowrap}
+.income-manage-badge svg{width:14px;height:14px}
+.income-readonly-badge{border-color:#e2e8f0;background:#f8fafc;color:#64748b}
+.income-tabs{display:flex;gap:4px;overflow-x:auto;padding:0 20px;border-bottom:1px solid #e2e8f0;background:#f8fafc}
+.income-tabs button{display:inline-flex;align-items:center;gap:8px;padding:12px 13px;border:0;border-bottom:2px solid transparent;background:transparent;color:#64748b;font:650 11px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.income-tabs button.is-active{border-bottom-color:#0284c7;background:#fff;color:#0369a1;font-weight:800}
+.income-tabs svg{width:15px;height:15px}
+.income-tab-panel{padding:20px 22px}
+.income-tab-panel[hidden]{display:none}
+.income-form-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:end;gap:14px}
+.income-field{display:grid;grid-column:span 4;gap:6px;min-width:0;color:#334155;font-size:11px;font-weight:700}
+.income-field-wide{grid-column:span 12}
+.income-field small{color:#94a3b8;font-size:9px;font-weight:500}
+.income-field input,.income-field select{width:100%;min-height:40px;padding:9px 11px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#1e293b;font:12px Inter,system-ui,sans-serif;outline:0}
+.income-field input:focus,.income-field select:focus{border-color:#38bdf8;box-shadow:0 0 0 3px #0ea5e91a}
+.income-field input[type=file]{padding:6px;font-size:10px}
+.income-form-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:13px;border-top:1px solid #f1f5f9}
+.income-form-actions p{margin:0;color:#94a3b8;font-size:10px;line-height:1.5}
+.income-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border:0;border-radius:10px;color:#fff;font:750 11px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.income-button.is-green{background:#059669}
+.income-button.is-green:hover{background:#047857}
+.income-button.is-blue{background:#0284c7}
+.income-button.is-blue:hover{background:#0369a1}
+.income-button.is-dark{background:#0f172a}
+.income-button.is-dark:hover{background:#1e293b}
+.income-empty-note,.income-readonly-note{padding:16px;border:1px dashed #cbd5e1;border-radius:12px;background:#f8fafc;color:#64748b;font-size:12px;line-height:1.6}
+.income-readonly-note{margin:0 22px 20px}
+.income-silpa-check{display:flex;grid-column:span 4;align-items:center;gap:8px;padding-bottom:11px;color:#475569;font-size:11px;font-weight:650}
+.income-silpa-check input{width:16px;height:16px;accent-color:#0284c7}
+.income-add-account{padding-bottom:18px;border-bottom:1px solid #e2e8f0}
+.income-account-list{display:grid;gap:8px;padding-top:17px}
+.income-account-list h3{display:flex;align-items:center;gap:8px;margin:0 0 3px;color:#334155;font-size:11px;font-weight:800}
+.income-account-list h3 span{padding:3px 7px;border-radius:99px;background:#f1f5f9;color:#64748b;font-size:9px}
+.income-account-edit{border:1px solid #e2e8f0;border-radius:11px}
+.income-account-edit summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;cursor:pointer;list-style:none}
+.income-account-edit summary::-webkit-details-marker{display:none}
+.income-account-edit summary>span:first-child{display:grid;gap:3px;min-width:0}
+.income-account-edit summary b{color:#334155;font:700 10px ui-monospace,Consolas,monospace}
+.income-account-edit summary small{overflow:hidden;color:#64748b;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.income-edit-label{display:inline-flex;align-items:center;gap:5px;color:#0284c7;font-size:10px;font-weight:700}
+.income-edit-label svg{width:13px;height:13px}
+.income-account-edit-form{display:grid;grid-template-columns:1fr 1.5fr auto auto;align-items:end;gap:10px;padding:14px;border-top:1px solid #e2e8f0;background:#f8fafc}
+.income-account-edit-form .income-field{grid-column:auto}
+.income-chart-card{padding:0 0 18px}
+.income-chart-card .income-section-heading{align-items:flex-end}
+.income-chart-card .income-section-heading p{margin-top:4px}
+.income-legend{display:flex;flex-wrap:wrap;gap:12px;color:#64748b;font-size:10px;font-weight:650}
+.income-legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.income-legend i{width:9px;height:9px;border-radius:3px}
+.income-legend .is-amber{background:#fbbf24}
+.income-legend .is-green{background:#10b981}
+.income-legend .is-blue{background:#0ea5e9}
+.income-chart{display:grid;grid-template-columns:repeat(12,minmax(34px,1fr));gap:8px;align-items:end;height:220px;margin:4px 22px 0;padding:0 4px;border-bottom:1px solid #e2e8f0}
+.income-chart-month{display:grid;grid-template-rows:1fr auto;align-items:end;height:100%;min-width:0;text-align:center}
+.income-chart-bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:100%;padding-top:10px}
+.income-chart-bar{width:min(19px,28%);min-height:0;border-radius:4px 4px 0 0;transition:opacity .15s ease}
+.income-chart-bar:hover{opacity:.72}
+.income-chart-bar.is-target{background:#fbbf24}
+.income-chart-bar.is-income{background:#10b981}
+.income-chart-bar.is-expense{background:#0ea5e9}
+.income-chart-month small{padding:8px 0;color:#64748b;font-size:9px;font-weight:700}
+.income-table-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:20px 22px;border-bottom:1px solid #e2e8f0}
+.income-table-heading h2{margin-bottom:4px}
+.income-table-filters{display:flex;align-items:center;gap:8px}
+.income-search{display:flex;align-items:center;gap:8px;min-width:220px;padding:0 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc}
+.income-search svg{width:14px;height:14px;flex:none;color:#94a3b8}
+.income-search input{width:100%;height:36px;border:0;background:transparent;color:#334155;font:11px Inter,system-ui,sans-serif;outline:0}
+.income-table-filters>select{height:38px;padding:0 10px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;color:#475569;font:650 10px Inter,system-ui,sans-serif}
+.income-table-wrap{overflow:auto}
+.income-table{width:100%;min-width:1500px;border-collapse:separate;border-spacing:0;text-align:left}
+.income-table th{padding:12px 10px;border-bottom:1px solid #e2e8f0;background:#f8fafc;color:#64748b;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.income-table td{padding:12px 10px;border-bottom:1px solid #f1f5f9;color:#334155;font-size:10px;vertical-align:middle}
+.income-table tbody tr:hover td{background:#f8fafc}
+.income-table .numeric{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.income-table .center{text-align:center}
+.income-table .income-account-col{position:sticky;left:0;z-index:2;min-width:260px;max-width:330px;background:#fff;box-shadow:2px 0 5px -3px #0f172a20}
+.income-table thead .income-account-col{z-index:3;background:#f8fafc}
+.income-table tbody tr:hover .income-account-col{background:#f8fafc}
+.income-table tbody .income-account-col strong{display:block;color:#1e293b;font-size:11px;line-height:1.45}
+.income-table tbody .income-account-col small{display:block;margin-top:4px;color:#94a3b8;font:9px ui-monospace,Consolas,monospace}
+.income-silpa-tag{margin-left:6px;padding:2px 5px;border-radius:4px;background:#eef2ff;color:#4f46e5;font:700 8px Inter,system-ui,sans-serif}
+.income-proof-link{display:inline-block;margin-top:6px;color:#0284c7;font-size:9px;text-decoration:none}
+.income-proof-link:hover{text-decoration:underline}
+.income-target-cell>strong,.income-realization-cell>strong{display:block;color:#0f172a;font-size:10px}
+.income-realization-cell>strong{color:#059669}
+.income-cell-edit{position:relative;margin-top:5px}
+.income-cell-edit summary{display:inline-flex;color:#0284c7;font-size:9px;font-weight:700;cursor:pointer;list-style:none}
+.income-cell-edit summary::-webkit-details-marker{display:none}
+.income-month-edit{margin:0}
+.income-month-edit summary{color:#64748b;font-variant-numeric:tabular-nums}
+.income-month-edit[open] summary{color:#0284c7}
+.income-cell-edit form{position:absolute;top:24px;right:0;z-index:8;display:grid;gap:9px;width:230px;padding:12px;border:1px solid #dbe3ec;border-radius:12px;background:#fff;box-shadow:0 12px 30px #0f172a20;text-align:left}
+.income-month-edit form{top:22px}
+.income-cell-edit form label{display:grid;gap:4px;color:#475569;font-size:9px;font-weight:700}
+.income-cell-edit form input{width:100%;min-height:32px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#0f172a;font:10px Inter,system-ui,sans-serif}
+.income-cell-edit form input[type=file]{font-size:8px}
+.income-cell-edit form .income-button{min-height:32px;font-size:9px}
+.income-achievement{display:inline-block;padding:4px 7px;border:1px solid #e2e8f0;border-radius:99px;background:#f8fafc;color:#64748b;font-size:9px;font-weight:750;white-space:nowrap}
+.income-achievement.is-progress{border-color:#bae6fd;background:#f0f9ff;color:#0369a1}
+.income-achievement.is-complete{border-color:#a7f3d0;background:#ecfdf5;color:#047857}
+.income-empty-row{padding:36px!important;color:#94a3b8!important;text-align:center}
+.income-table tfoot th,.income-table tfoot td{position:sticky;bottom:0;padding-top:13px;padding-bottom:13px;border-bottom:0;border-top:2px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:10px;font-weight:800}
+.income-table tfoot .income-account-col{background:#f1f5f9}
+.income-table tfoot th span{display:block;margin-top:4px;color:#94a3b8;font-size:8px;font-weight:600}
+.income-table-footer{display:flex;justify-content:space-between;gap:12px;padding:11px 20px;background:#f8fafc;color:#94a3b8;font-size:9px}
+@media(max-width:1050px){.income-hero{align-items:flex-start;flex-direction:column}.income-hero-tools{width:100%;justify-content:space-between}.income-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.income-account-edit-form{grid-template-columns:1fr 1fr}.income-account-edit-form .income-button{grid-column:2}.income-chart-card .income-section-heading{align-items:flex-start;flex-direction:column}}
+@media(max-width:700px){.income-page{gap:14px}.income-hero{padding:18px}.income-hero-tools{align-items:flex-start;flex-direction:column}.income-jump-links{max-width:100%;overflow:auto}.income-year-picker{width:100%}.income-section-heading,.income-table-heading{align-items:flex-start;flex-direction:column;padding:17px}.income-kpi{padding:15px}.income-tabs{padding:0 10px}.income-tab-panel{padding:16px}.income-field{grid-column:span 6}.income-field-wide{grid-column:span 12}.income-form-actions{align-items:flex-start;flex-direction:column}.income-form-actions .income-button{width:100%}.income-silpa-check{grid-column:span 12}.income-table-filters{width:100%;align-items:stretch;flex-direction:column}.income-search{min-width:0}.income-chart{gap:3px;margin:4px 12px 0}.income-chart-bars{gap:2px}.income-chart-bar{width:28%}.income-table-footer{flex-direction:column}}
+@media(max-width:460px){.income-kpis{grid-template-columns:1fr}.income-field,.income-field-wide{grid-column:span 12}.income-account-edit-form{grid-template-columns:1fr}.income-account-edit-form .income-silpa-check,.income-account-edit-form .income-button{grid-column:auto}.income-legend{gap:8px;font-size:9px}.income-chart{height:180px}}
