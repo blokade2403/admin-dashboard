@@ -195,7 +195,7 @@ class PaguAnggaranService
             ->where('jenis_permintaan', 'penambahan')
             ->exists();
 
-        if ($phaseOrder !== 1 && ! $isAdditionChangeRequest) {
+        if ($phaseOrder === 2 || ($phaseOrder !== 1 && ! $isAdditionChangeRequest)) {
             return;
         }
 
@@ -219,10 +219,6 @@ class PaguAnggaranService
             }
 
             throw new \RuntimeException('Pagu subkategori RKBU untuk sumber dana ' . $source . ' belum ditetapkan. RKBU belum dapat diajukan pada fase perencanaan.');
-        }
-
-        if ($phaseOrder !== 1) {
-            return;
         }
 
         $reserved = Rkbu::query()
@@ -509,6 +505,13 @@ class PaguAnggaranService
             ->first();
     }
 
+    public function paguAmountForAccount(string $tahunId, string $accountId, ?string $fundingSource = null): ?float
+    {
+        $pagu = $this->paguForAccount($tahunId, $accountId, $fundingSource);
+
+        return $pagu ? (float) $pagu->jumlah_pagu : null;
+    }
+
     public function assertRkbuWithinPagu(Rkbu $rkbu, ?float $newTotal = null): void
     {
         $rkbu->loadMissing(['subKategoriRkbu', 'sumberDana', 'subKegiatan.sumber_danas', 'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas']);
@@ -518,7 +521,7 @@ class PaguAnggaranService
             ->where('status', 'processed')
             ->latest('processed_at')
             ->first();
-        if ($changeRequest) {
+        if ($changeRequest && $changeRequest->jenis_permintaan !== 'paket_pergeseran') {
             $this->assertRkbuWithinChangeRequestPagu($rkbu, $changeRequest);
             if ($this->isAccountReductionRequest($changeRequest, $total)) {
                 return;
@@ -580,6 +583,80 @@ class PaguAnggaranService
 
     public function assertChangeRequestWithinPagu(RkbuChangeRequest $changeRequest, ?float $requestedTotal = null): void
     {
+        if ($changeRequest->jenis_permintaan === 'paket_pergeseran') {
+            $accountId = $this->accountIdForChangeRequest($changeRequest);
+            if (! $accountId) {
+                throw ValidationException::withMessages([
+                    'pagu' => 'Rekening Belanja paket tidak dapat ditentukan dari pemetaan subkategori sumber.',
+                ]);
+            }
+
+            $pagu = $this->paguForAccount(
+                $changeRequest->tahun_anggaran_id,
+                $accountId,
+                $changeRequest->jenis_sumber_dana,
+            );
+            if (! $pagu) {
+                throw ValidationException::withMessages([
+                    'pagu' => 'Pagu Rekening Belanja untuk sumber dana paket ini belum ditetapkan.',
+                ]);
+            }
+
+            $totalReduction = (float) $changeRequest->lines()
+                ->where('line_type', 'source')
+                ->sum('amount');
+            $totalAddition = (float) $changeRequest->lines()
+                ->where('line_type', 'destination')
+                ->sum('amount');
+            $projectedTotal = $this->totalRkbuForAccount(
+                $changeRequest->tahun_anggaran_id,
+                $accountId,
+                null,
+                $changeRequest->jenis_sumber_dana,
+            ) + $totalAddition - $totalReduction;
+            $otherReservations = 0.0;
+            $accountCodes = RekeningBelanja::query()->pluck('kode_rekening_belanja', 'id_kode_rekening_belanja');
+
+            $confirmedRequests = RkbuChangeRequest::query()
+                ->where('tahun_anggaran_id', $changeRequest->tahun_anggaran_id)
+                ->where('jenis_sumber_dana', $changeRequest->jenis_sumber_dana)
+                ->where('status', 'confirmed')
+                ->where('id', '<>', $changeRequest->id)
+                ->get();
+            foreach ($confirmedRequests as $otherRequest) {
+                if ($this->isAccountReductionRequest($otherRequest)) {
+                    continue;
+                }
+
+                $otherAccountId = $this->accountIdForChangeRequest($otherRequest);
+                if (! $otherAccountId || ! $this->accountIsWithinPagu($otherAccountId, $pagu, $accountCodes)) {
+                    continue;
+                }
+
+                if ($otherRequest->jenis_permintaan === 'paket_pergeseran') {
+                    $otherReduction = (float) $otherRequest->lines()
+                        ->where('line_type', 'source')
+                        ->sum('amount');
+                    $otherAddition = (float) $otherRequest->lines()
+                        ->where('line_type', 'destination')
+                        ->sum('amount');
+                    $otherReservations += $otherAddition - $otherReduction;
+                } else {
+                    $otherReservations += (float) $otherRequest->nilai_anggaran_diminta;
+                }
+            }
+
+            if ($projectedTotal + $otherReservations > (float) $pagu->jumlah_pagu) {
+                throw ValidationException::withMessages([
+                    'pagu' => 'Total RKBU Rekening Belanja setelah pergeseran dan reservasi permintaan lain menjadi Rp '
+                        . number_format($projectedTotal + $otherReservations, 0, ',', '.')
+                        . ', melebihi pagu Rp ' . number_format((float) $pagu->jumlah_pagu, 0, ',', '.') . '.',
+                ]);
+            }
+
+            return;
+        }
+
         $amountToReserve = $requestedTotal ?? (float) $changeRequest->nilai_anggaran_diminta;
         if ($changeRequest->jenis_permintaan === 'pergeseran'
             && $changeRequest->rkbu_id
@@ -625,9 +702,36 @@ class PaguAnggaranService
         $reserved = $this->totalRkbuForAccount(
             $changeRequest->tahun_anggaran_id,
             $accountId,
-            $changeRequest->rkbu_id,
+            $changeRequest->jenis_permintaan === 'paket_pergeseran' ? null : $changeRequest->rkbu_id,
             $changeRequest->jenis_sumber_dana,
         );
+        if ($changeRequest->jenis_permintaan === 'paket_pergeseran') {
+            $sourceCredits = $changeRequest->lines()
+                ->where('line_type', 'source')
+                ->with('rkbu')
+                ->get()
+                ->filter(function ($line) {
+                    $source = $line->rkbu;
+                    if (in_array($source?->status, ['proses', 'approved', 'revision'], true)) {
+                        return true;
+                    }
+                    if (! $source || $source->status !== 'draft') {
+                        return false;
+                    }
+
+                    return RkbuChangeRequest::query()
+                        ->where('status', 'processed')
+                        ->where(function ($query) use ($source) {
+                            $query->where('rkbu_id', $source->id)
+                                ->orWhereHas('lines', fn ($lines) => $lines
+                                    ->where('rkbu_id', $source->id)
+                                    ->orWhere('created_rkbu_id', $source->id));
+                        })
+                        ->exists();
+                })
+                ->sum('amount');
+            $reserved = max(0, $reserved - (float) $sourceCredits);
+        }
         $accountCodes = RekeningBelanja::query()->pluck('kode_rekening_belanja', 'id_kode_rekening_belanja');
 
         $confirmedRequests = RkbuChangeRequest::query()
@@ -653,13 +757,40 @@ class PaguAnggaranService
             ->where('id', '<>', $changeRequest->id)
             ->whereNotNull('rkbu_id')
             ->get();
+        $processedDraftIds = [];
         foreach ($processedDrafts as $processedRequest) {
+            if ($processedRequest->jenis_permintaan === 'paket_pergeseran') {
+                $packageRkbuIds = $processedRequest->lines()
+                    ->where(function ($query) {
+                        $query->where('line_type', 'source')
+                            ->orWhereNotNull('created_rkbu_id');
+                    })
+                    ->get(['rkbu_id', 'created_rkbu_id'])
+                    ->flatMap(fn ($line) => [$line->rkbu_id, $line->created_rkbu_id])
+                    ->filter()
+                    ->unique();
+                foreach (Rkbu::query()
+                    ->whereIn('id', $packageRkbuIds)
+                    ->where('status', 'draft')
+                    ->with(['subKategoriRkbu.sub_kategori_rekening', 'subKegiatan.sumber_danas', 'sumberDana', 'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas', 'jenisBelanja'])
+                    ->get() as $packageRkbu) {
+                    if ($this->rkbuMatchesFundingSource($packageRkbu, $changeRequest->jenis_sumber_dana)
+                        && ! isset($processedDraftIds[$packageRkbu->id])
+                        && $this->accountIsWithinPagu($this->resolveAccountId($packageRkbu), $pagu, $accountCodes)) {
+                        $reserved += $this->detailTotal($packageRkbu);
+                        $processedDraftIds[$packageRkbu->id] = true;
+                    }
+                }
+                continue;
+            }
             $draft = $processedRequest->rkbu;
             if (! $draft || $draft->status !== 'draft' || ! $this->rkbuMatchesFundingSource($draft, $changeRequest->jenis_sumber_dana)) {
                 continue;
             }
-            if ($this->accountIsWithinPagu($this->resolveAccountId($draft), $pagu, $accountCodes)) {
+            if (! isset($processedDraftIds[$draft->id])
+                && $this->accountIsWithinPagu($this->resolveAccountId($draft), $pagu, $accountCodes)) {
                 $reserved += $this->detailTotal($draft);
+                $processedDraftIds[$draft->id] = true;
             }
         }
 
@@ -686,6 +817,12 @@ class PaguAnggaranService
     public function assertRkbuWithinChangeRequestPagu(Rkbu $rkbu, RkbuChangeRequest $changeRequest): void
     {
         $rkbu->loadMissing(['subKategoriRkbu', 'sumberDana', 'subKegiatan.sumber_danas', 'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas']);
+        if ($changeRequest->jenis_permintaan === 'paket_pergeseran') {
+            $this->assertChangeRequestWithinPagu($changeRequest);
+
+            return;
+        }
+
         if ((float) $this->detailTotal($rkbu) > (float) $changeRequest->nilai_anggaran_diminta) {
             throw ValidationException::withMessages(['pagu' => 'Nilai RKBU melebihi nilai yang telah dikonfirmasi pada permintaan perubahan.']);
         }

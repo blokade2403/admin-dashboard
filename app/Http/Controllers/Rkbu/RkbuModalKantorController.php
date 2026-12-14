@@ -211,6 +211,7 @@ class RkbuModalKantorController extends Controller
                 'rating' => $request->rating,
                 'link_ekatalog'     => $request->link_ekatalog,
                 'ppn' => $ppn,
+                'pergeseran_pengurangan' => 0,
                 'total_anggaran' => $totalAnggaran,
                 'penempatan' => $request->penempatan,
                 'latar_belakang' => $request->latar_belakang,
@@ -434,7 +435,9 @@ class RkbuModalKantorController extends Controller
 
             $nilaiPpn = ($subtotal * $ppn) / 100;
 
-            $totalAnggaran = $subtotal + $nilaiPpn;
+            $grossTotal = $subtotal + $nilaiPpn;
+            $pergeseranPengurangan = (float) ($detail->pergeseran_pengurangan ?? 0);
+            $totalAnggaran = max(0, $grossTotal - $pergeseranPengurangan);
 
             $uploadFile1 = $detail->upload_file_1;
             $uploadFile2 = $detail->upload_file_2;
@@ -478,6 +481,7 @@ class RkbuModalKantorController extends Controller
                 'sisa_vol_rkbu'     => $jumlahVolume,
                 'harga_satuan'      => $hargaSatuan,
                 'ppn'               => $ppn,
+                'pergeseran_pengurangan' => $pergeseranPengurangan,
                 'total_anggaran'    => $totalAnggaran,
                 'sisa_anggaran_rkbu' => $totalAnggaran,
                 'rating'            => $request->rating,

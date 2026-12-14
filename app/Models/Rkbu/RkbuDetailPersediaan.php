@@ -14,6 +14,7 @@ class RkbuDetailPersediaan extends Model
     protected $fillable = [
         'id',
         'rkbu_id',
+        'pergeseran_pengurangan',
         'nama_barang',
         'spesifikasi',
         'satuan_1',

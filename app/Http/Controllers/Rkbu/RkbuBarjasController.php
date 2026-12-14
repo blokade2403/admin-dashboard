@@ -89,6 +89,8 @@ class RkbuBarjasController extends Controller
         $perPageInput = $request->validate(['per_page' => 'nullable|integer|in:10,25,50']);
         $perPage = (int) ($perPageInput['per_page'] ?? 10);
         $rkbubarjas = $listQuery->latest('rkbu_detail_barjass.created_at')->paginate($perPage)->withQueryString();
+        app(\App\Services\Workflow\UsulanBelanjaBalanceService::class)
+            ->applyToCollection($rkbubarjas->getCollection());
         if (auth()->user()->hasRole('Operator') && $rkbubarjas->getCollection()->isNotEmpty()) {
             $confirmedShiftRequests = RkbuChangeRequest::query()
                 ->where('requested_by', auth()->id())
@@ -317,6 +319,7 @@ class RkbuBarjasController extends Controller
                 'rating' => $request->rating,
                 'link_ekatalog'     => $request->link_ekatalog,
                 'ppn' => $ppn,
+                'pergeseran_pengurangan' => 0,
                 'total_anggaran' => $totalAnggaran,
                 'penempatan' => $request->penempatan,
                 'standar_kebutuhan' => $request->standar_kebutuhan,
@@ -641,7 +644,9 @@ class RkbuBarjasController extends Controller
 
             $nilaiPpn = ($subtotal * $ppn) / 100;
 
-            $totalAnggaran = $subtotal + $nilaiPpn;
+            $grossTotal = $subtotal + $nilaiPpn;
+            $pergeseranPengurangan = (float) ($detail->pergeseran_pengurangan ?? 0);
+            $totalAnggaran = max(0, $grossTotal - $pergeseranPengurangan);
 
             $uploadFile1 = $detail->upload_file_1;
             $uploadFile2 = $detail->upload_file_2;
@@ -685,6 +690,7 @@ class RkbuBarjasController extends Controller
                 'sisa_vol_rkbu'     => $jumlahVolume,
                 'harga_satuan'      => $hargaSatuan,
                 'ppn'               => $ppn,
+                'pergeseran_pengurangan' => $pergeseranPengurangan,
                 'total_anggaran'    => $totalAnggaran,
                 'sisa_anggaran_rkbu' => $totalAnggaran,
                 'rating'            => $request->rating,

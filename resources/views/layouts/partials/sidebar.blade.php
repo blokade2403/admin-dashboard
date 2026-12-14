@@ -120,7 +120,8 @@
         </section>
 
         <section class="nav-group"><h2>Validasi</h2>
-            @if($canValidateRkbu)<a class="nav-link @if(request()->routeIs('workflowapproval.*')) is-active @endif" href="{{ route('workflowapproval.index') }}"><svg><use href="#icon-clipboard-check"/></svg><span>Approval RKBU</span>@if(request()->routeIs('workflowapproval.index'))<span class="nav-link-tag">Aktif</span>@endif</a>@endif
+            @if($canValidateRkbu)<a class="nav-link @if(request()->routeIs('workflowapproval.*') && request('approval_type') !== 'paket_pergeseran') is-active @endif" href="{{ route('workflowapproval.index') }}"><svg><use href="#icon-clipboard-check"/></svg><span>Approval RKBU</span>@if(request()->routeIs('workflowapproval.index') && request('approval_type') !== 'paket_pergeseran')<span class="nav-link-tag">Aktif</span>@endif</a>@endif
+            @if(($hasActiveWorkflowAssignment ?? false) && Route::has('workflowapproval.index'))<a class="nav-link @if(request()->routeIs('workflowapproval.index') && request('approval_type') === 'paket_pergeseran') is-active @endif" href="{{ route('workflowapproval.index', ['approval_type' => 'paket_pergeseran']) }}"><svg><use href="#icon-clipboard-check"/></svg><span>Approval Usulan Pergeseran</span>@if(request()->routeIs('workflowapproval.index') && request('approval_type') === 'paket_pergeseran')<span class="nav-link-tag">Aktif</span>@endif @if(($rkbuTransferApprovalCount ?? 0) > 0)<span class="nav-link-tag">{{ $rkbuTransferApprovalCount }}</span>@endif</a>@endif
             @if($canValidateSpending && Route::has('usulan-belanja.validasi.index'))<a class="nav-link @if(request()->routeIs('usulan-belanja.validasi.*')) is-active @endif" href="{{ route('usulan-belanja.validasi.index') }}"><svg><use href="#icon-badge-check"/></svg><span>Approval Belanja</span></a>@endif
         </section>
 

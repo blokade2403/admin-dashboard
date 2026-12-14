@@ -322,7 +322,7 @@ class RkbuModuleController extends Controller
                 'status' => 'draft',
             ]);
 
-            $values = $this->detailValues($request, $config, null);
+            $values = $this->detailValues($request, $config);
             if ($changeRequest) {
                 foreach (self::FILE_FIELDS as $fileField) {
                     if (! $request->hasFile($fileField) && ! empty($changeRequest->detail_payload[$fileField])) {
@@ -481,7 +481,7 @@ class RkbuModuleController extends Controller
         $originalSubKegiatanId = $record->rkbu?->sub_kegiatan_id;
 
         DB::transaction(function () use ($request, $record, $config, $newCreatorId, $changeRequest, $validated, $shouldUpdateSubKegiatan, $subKegiatanUpdate, $sourceFundingId, $originalSubKegiatanId) {
-            $record->update($this->detailValues($request, $config));
+            $record->update($this->detailValues($request, $config, $record));
             if ($changeRequest) {
                 $subcategory = $this->subcategories($config['route'])->findOrFail($validated['sub_kategori_rkbu_id']);
                 $sumberDana = SumberDana::where('nama_sumber_dana', $changeRequest->jenis_sumber_dana)->firstOrFail();
@@ -837,7 +837,7 @@ class RkbuModuleController extends Controller
         return $options;
     }
 
-    private function detailValues(Request $request, array $config): array
+    private function detailValues(Request $request, array $config, ?Model $existingRecord = null): array
     {
         $fieldNames = array_column($config['fields'], 'name');
         $values = $request->only($fieldNames);
@@ -880,7 +880,7 @@ class RkbuModuleController extends Controller
             $values['jumlah_volume'] = $bulan;
             $values['total_gaji_pokok'] = $totalGajiPokok;
             $values['total_remunerasi'] = $totalRemunerasi;
-            $values['total_anggaran'] = $totalGajiPokok + $totalRemunerasi;
+            $grossTotal = $totalGajiPokok + $totalRemunerasi;
         } else {
             $values['ppn'] = in_array('ppn', $fieldNames, true)
                 ? ($request->boolean('is_ppn')
@@ -890,9 +890,11 @@ class RkbuModuleController extends Controller
             $values['harga_satuan'] = (float) ($request->input('harga_satuan') ?? 0);
             $subtotal = $quantity * $values['harga_satuan'];
             $total = $subtotal + ($subtotal * $values['ppn'] / 100);
-            $values['total_anggaran'] = $total;
+            $grossTotal = $total;
         }
 
+        $values['pergeseran_pengurangan'] = (float) ($existingRecord?->pergeseran_pengurangan ?? 0);
+        $values['total_anggaran'] = max(0, $grossTotal - $values['pergeseran_pengurangan']);
         $values['status_komponen'] = 'draft';
         $values['sisa_vol_rkbu'] = $quantity;
         $values['sisa_anggaran_rkbu'] = $values['total_anggaran'];

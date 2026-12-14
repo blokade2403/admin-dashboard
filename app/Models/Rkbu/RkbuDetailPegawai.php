@@ -14,6 +14,7 @@ class RkbuDetailPegawai extends Model
     protected $fillable = [
         'id',
         'rkbu_id',
+        'pergeseran_pengurangan',
         'jumlah_volume',
         'total_anggaran',
         'nama_pegawai',

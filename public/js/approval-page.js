@@ -269,6 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const query = url.searchParams;
         query.set('draw', String(draw)); query.set('start', String(state.start)); query.set('length', String(state.length));
         query.set('module', document.querySelector('#filterModule').value);
+        query.set('approval_type', app.dataset.approvalType || 'all');
         query.set('unit_id', document.querySelector('#filterUnit').value);
         query.set('sumber_dana_id', document.querySelector('#filterSource').value);
         query.set('sub_kegiatan_id', document.querySelector('#filterSubactivity').value);

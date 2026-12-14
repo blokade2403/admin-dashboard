@@ -269,6 +269,7 @@ class RkbuPersediaanController extends Controller
             }
 
             $values = $this->detailValues($validated, $ppn);
+            $values['pergeseran_pengurangan'] = 0;
             $values['rkbu_id'] = $rkbu->id;
             $values['status_komponen'] = 'draft';
             $values = array_merge($values, $this->storeUploads($request));
@@ -377,7 +378,7 @@ class RkbuPersediaanController extends Controller
             $ppn = $this->ppnForRequest($request);
 
             $detail->update(array_merge(
-                $this->detailValues($validated, $ppn),
+                $this->detailValues($validated, $ppn, (float) ($detail->pergeseran_pengurangan ?? 0)),
                 $this->storeUploads($request, $detail),
             ));
 
@@ -471,7 +472,7 @@ class RkbuPersediaanController extends Controller
         return (float) Ppn::where('status', 'aktif')->firstOrFail()->ppn;
     }
 
-    private function detailValues(array $validated, float $ppn): array
+    private function detailValues(array $validated, float $ppn, float $pergeseranPengurangan = 0): array
     {
         $stok               = (int) $validated['stok'];
         $rataRata           = (int) ($validated['rata_rata_pemakaian'] ?? 0);
@@ -483,7 +484,8 @@ class RkbuPersediaanController extends Controller
         $kebutuhanPlusBuffer = $kebutuhanTahun + ($rataRata * $buffer);
         $jumlahVolume       = max(0, $kebutuhanPlusBuffer - $proyeksiSisaStok);
         $hargaSatuan        = (float) $validated['harga_satuan'];
-        $totalAnggaran      = round($jumlahVolume * $hargaSatuan * (1 + ($ppn / 100)), 2);
+        $grossTotal         = round($jumlahVolume * $hargaSatuan * (1 + ($ppn / 100)), 2);
+        $totalAnggaran      = max(0, $grossTotal - $pergeseranPengurangan);
 
         return [
             'nama_barang'           => $validated['nama_barang'],
@@ -501,6 +503,7 @@ class RkbuPersediaanController extends Controller
             'jumlah_volume'         => $jumlahVolume,
             'harga_satuan'          => $hargaSatuan,
             'ppn'                   => $ppn,
+            'pergeseran_pengurangan' => $pergeseranPengurangan,
             'total_anggaran'        => $totalAnggaran,
             'rating'                => $validated['rating'] ?? null,
             'link_ekatalog'         => $validated['link_ekatalog'] ?? null,

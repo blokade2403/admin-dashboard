@@ -46,7 +46,8 @@ class UsulanBelanjaBalanceService
                 continue;
             }
 
-            $reserved = $this->reservedBalances($type, $typedDetails->modelKeys(), $excludeUsulanId);
+            $detailIds = $typedDetails->map(fn ($detail) => $detail->getKey())->all();
+            $reserved = $this->reservedBalances($type, $detailIds, $excludeUsulanId);
             foreach ($typedDetails as $detail) {
                 $balance = $reserved->get($detail->getKey());
                 $detail->setAttribute('sisa_vol_rkbu', max(

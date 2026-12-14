@@ -16,6 +16,7 @@ class RkbuDetailBarjas extends Model
     protected $keyType = 'string';
     protected $fillable = [
         'rkbu_id',
+        'pergeseran_pengurangan',
         'nama_barang',
         'spesifikasi',
         'volume_1',

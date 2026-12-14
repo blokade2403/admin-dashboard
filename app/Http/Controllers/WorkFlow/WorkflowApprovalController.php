@@ -104,6 +104,8 @@ class WorkflowApprovalController extends Controller
         $this->abortAdministrator();
         $module = $request->query('module', 'all');
         abort_unless(in_array($module, ['all', 'barjas', 'pegawai', 'persediaan', 'modal', 'modal-kantor', 'modal-alkes'], true), 404);
+        $approvalType = $request->query('approval_type', 'all');
+        abort_unless(in_array($approvalType, ['all', 'paket_pergeseran'], true), 404);
         $subKegiatans = SubKegiatan::query()->with('sumber_danas')->orderBy('kode_sub_kegiatan')->get();
 
         return view(
@@ -112,6 +114,7 @@ class WorkflowApprovalController extends Controller
                 'title' => 'Approval Saya',
                 'paguAccountSummary' => $paguService->accountSummary(session('tahun_anggaran_id'), $module),
                 'module' => $module,
+                'approvalType' => $approvalType,
                 'units' => Unit::query()->orderBy('nama_unit')->get(['id', 'nama_unit']),
                 'isSuperAdmin' => $this->isSuperAdmin(),
                 'sumberDanas' => SumberDana::query()->orderBy('nama_sumber_dana')->get(),
@@ -165,6 +168,7 @@ class WorkflowApprovalController extends Controller
             : app(WorkflowApprovalDataTable::class)->approvalsForCurrentPosition($this->currentValidatorAssignments());
         $approval = $approvalQuery->with([
             'workflowInstance.rkbu.detailBarjas',
+            'workflowInstance.changeRequest',
             'workflowInstance.rkbu.detailPegawai',
             'workflowInstance.rkbu.detailPersediaan',
             'workflowInstance.rkbu.detailModal',
@@ -203,11 +207,13 @@ class WorkflowApprovalController extends Controller
         ])->findOrFail(
             $approval->workflowInstance->dokumen_id
         );
+        $changeRequest = $approval->workflowInstance?->changeRequest;
         $paguService = app(PaguAnggaranService::class);
         $phaseOrder = $paguService->phaseOrder($rkbu->tahun_anggaran_id);
         $hasSuperAdminRole = auth()->user()->hasRole('Super Admin');
-        $canEditRkbu = $hasSuperAdminRole || $paguService->isAdministrator()
-            || ($phaseOrder === 1 && $approval->status === 'pending' && ! $isSuperAdmin);
+        $canEditRkbu = $changeRequest?->jenis_permintaan !== 'paket_pergeseran'
+            && ($hasSuperAdminRole || $paguService->isAdministrator()
+                || ($phaseOrder === 1 && $approval->status === 'pending' && ! $isSuperAdmin));
         $canManageHeader = $canEditRkbu && $paguService->isAdministrator();
         $details = app(WorkflowApprovalDataTable::class)->detailsForRkbu($rkbu);
         $headerLocked = $details->contains(fn ($detail) => $this->isDetailLockedByUsulan($detail));
@@ -324,6 +330,10 @@ class WorkflowApprovalController extends Controller
         return response()->json([
             'approval' => $approval,
             'rkbu' => $rkbu,
+            'changeRequest' => $changeRequest,
+            'packageReportUrl' => $changeRequest?->jenis_permintaan === 'paket_pergeseran'
+                ? route('rkbu.change-requests.package.report', $changeRequest->id)
+                : null,
             'printUrl' => route('workflowapproval.print', $approval->id),
             'module' => app(WorkflowApprovalDataTable::class)->moduleLabel($rkbu, $details),
             'detailColumns' => $detailRows->isNotEmpty() ? array_values(array_filter(array_keys($detailRows->first()), fn ($column) => $column !== '_meta')) : [],
@@ -1308,6 +1318,7 @@ class WorkflowApprovalController extends Controller
                 : app(WorkflowApprovalDataTable::class)->approvalsForCurrentPosition($assignments);
             $approval = $approvalQuery->with([
                 'workflowInstance.rkbu',
+                'workflowInstance.changeRequest',
                 'workflowStep',
                 'validatorUser.position',
                 'position',
@@ -1376,7 +1387,22 @@ class WorkflowApprovalController extends Controller
                 }
             }
 
-            if (! $nextStep && $approvalRkbu) {
+            $changeRequest = $approval->workflowInstance?->changeRequest;
+            if (! $nextStep && $changeRequest?->jenis_permintaan === 'paket_pergeseran') {
+                if ($changeRequest->status !== 'confirmed') {
+                    throw new Exception('Paket pergeseran tidak lagi menunggu approval.');
+                }
+
+                $paguService = app(PaguAnggaranService::class);
+                $paguService->assertChangeRequestWithinPagu($changeRequest);
+                app(\App\Services\Workflow\RkbuTransferPackageService::class)
+                    ->apply($changeRequest, (string) $request->user()->id);
+                $changeRequest->update([
+                    'status' => 'processed',
+                    'processed_by' => $request->user()->id,
+                    'processed_at' => now(),
+                ]);
+            } elseif (! $nextStep && $approvalRkbu) {
                 app(PaguAnggaranService::class)->assertRkbuWithinPagu($approvalRkbu);
             }
 
@@ -1397,16 +1423,20 @@ class WorkflowApprovalController extends Controller
                     'status' => 'approved',
                     'current_position_id' => null,
                 ]);
-                $approval->workflowInstance
-                    ->rkbu
-                    ->update([
-                        'status' => 'approved',
-                    ]);
+                if ($changeRequest?->jenis_permintaan !== 'paket_pergeseran') {
+                    $approval->workflowInstance
+                        ->rkbu
+                        ->update([
+                            'status' => 'approved',
+                        ]);
+                }
                 DB::commit();
 
                 return response()->json([
                     'success' => true,
-                    'message' => 'Approval selesai.',
+                    'message' => $changeRequest?->jenis_permintaan === 'paket_pergeseran'
+                        ? 'Approval selesai dan paket pergeseran telah diterapkan.'
+                        : 'Approval selesai.',
 
                 ]);
             }
@@ -1480,7 +1510,7 @@ class WorkflowApprovalController extends Controller
             $approvalQuery = $isSuperAdmin
                 ? app(WorkflowApprovalDataTable::class)->approvalsForCurrentYear()
                 : app(WorkflowApprovalDataTable::class)->approvalsForCurrentPosition($assignments);
-            $approval = $approvalQuery->with('workflowInstance')
+            $approval = $approvalQuery->with(['workflowInstance', 'workflowInstance.changeRequest'])
                 ->where('status', 'pending')
                 ->findOrFail($id);
             if (! $isSuperAdmin) {
@@ -1494,14 +1524,22 @@ class WorkflowApprovalController extends Controller
                 'approved_at' => now(),
             ]);
             $this->logApprovalAction($approval, $assignment, 'rejected', $request->note);
+            if ($approval->workflowInstance?->changeRequest?->jenis_permintaan === 'paket_pergeseran') {
+                $approval->workflowInstance->changeRequest->update([
+                    'status' => 'rejected',
+                    'catatan_konfirmasi' => $request->note,
+                ]);
+            }
 
             $approval->workflowInstance->update([
                 'status' => 'rejected',
             ]);
 
-            $approval->workflowInstance->rkbu()->update([
-                'status' => 'rejected',
-            ]);
+            if ($approval->workflowInstance?->changeRequest?->jenis_permintaan !== 'paket_pergeseran') {
+                $approval->workflowInstance->rkbu()->update([
+                    'status' => 'rejected',
+                ]);
+            }
 
             DB::commit();
 
@@ -1541,6 +1579,7 @@ class WorkflowApprovalController extends Controller
                 : app(WorkflowApprovalDataTable::class)->approvalsForCurrentPosition($assignments);
             $approval = $approvalQuery->with([
                 'workflowInstance.rkbu',
+                'workflowInstance.changeRequest',
                 'workflowInstance.currentPosition',
             ])
                 ->where('status', 'pending')
@@ -1556,12 +1595,19 @@ class WorkflowApprovalController extends Controller
                 'approved_at' => now(),
             ]);
             $this->logApprovalAction($approval, $assignment, 'revision', $request->note);
+            if ($approval->workflowInstance?->changeRequest?->jenis_permintaan === 'paket_pergeseran') {
+                $approval->workflowInstance->changeRequest->update([
+                    'status' => 'rejected',
+                    'catatan_konfirmasi' => $request->note,
+                ]);
+            }
 
             $approval->workflowInstance->update([
                 'status' => 'revision',
             ]);
 
-            if ($approval->workflowInstance->rkbu) {
+            if ($approval->workflowInstance->rkbu
+                && $approval->workflowInstance?->changeRequest?->jenis_permintaan !== 'paket_pergeseran') {
 
                 $approval->workflowInstance
                     ->rkbu

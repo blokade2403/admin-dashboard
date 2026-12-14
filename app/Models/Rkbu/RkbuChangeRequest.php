@@ -5,6 +5,7 @@ namespace App\Models\Rkbu;
 use App\Models\MasterBackend\SettingInput\TahunAnggaran;
 use App\Models\MasterBackend\SettingRkbu\SubKategoriRkbu;
 use App\Models\MasterBackend\UserProfil\User;
+use App\Models\WorkFlow\WorkflowInstance;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
@@ -40,4 +41,6 @@ class RkbuChangeRequest extends Model
     public function confirmer() { return $this->belongsTo(User::class, 'confirmed_by'); }
     public function processor() { return $this->belongsTo(User::class, 'processed_by'); }
     public function subKategori() { return $this->belongsTo(SubKategoriRkbu::class, 'sub_kategori_rkbu_id', 'id_sub_kategori_rkbu'); }
+    public function lines() { return $this->hasMany(RkbuChangeRequestLine::class, 'rkbu_change_request_id'); }
+    public function workflowInstance() { return $this->hasOne(WorkflowInstance::class, 'rkbu_change_request_id'); }
 }

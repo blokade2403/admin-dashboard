@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', 'Approval RKBU')
+@section('title', $approvalType === 'paket_pergeseran' ? 'Approval Usulan Pergeseran' : 'Approval RKBU')
 @section('breadcrumb', 'Validasi / Approval Saya')
 @section('content')
 @php
@@ -8,9 +8,9 @@
     $approvedTotal = $summaryRows->sum('approved_total');
     $remainingTotal = $summaryRows->sum('selisih');
 @endphp
-<div class="approval-page" id="approvalApp" data-module="{{ $module }}" data-list-url="{{ route('workflowapproval.data') }}" data-bulk-url="{{ route('workflowapproval.bulk-action') }}" data-tag-preview-url="{{ route('workflowapproval.bulk-tagging.preview') }}" data-tag-url="{{ route('workflowapproval.bulk-tagging') }}" data-approve-template="{{ route('workflowapproval.approve', ['id' => '__APPROVAL_ID__']) }}" data-revision-template="{{ route('workflowapproval.revision', ['id' => '__APPROVAL_ID__']) }}" data-reject-template="{{ route('workflowapproval.reject', ['id' => '__APPROVAL_ID__']) }}" data-is-super-admin="{{ $isSuperAdmin ? '1' : '0' }}" data-can-tag="{{ auth()->user()->hasRole('Super Admin') ? '1' : '0' }}">
+<div class="approval-page" id="approvalApp" data-module="{{ $module }}" data-approval-type="{{ $approvalType }}" data-list-url="{{ route('workflowapproval.data') }}" data-bulk-url="{{ route('workflowapproval.bulk-action') }}" data-tag-preview-url="{{ route('workflowapproval.bulk-tagging.preview') }}" data-tag-url="{{ route('workflowapproval.bulk-tagging') }}" data-approve-template="{{ route('workflowapproval.approve', ['id' => '__APPROVAL_ID__']) }}" data-revision-template="{{ route('workflowapproval.revision', ['id' => '__APPROVAL_ID__']) }}" data-reject-template="{{ route('workflowapproval.reject', ['id' => '__APPROVAL_ID__']) }}" data-is-super-admin="{{ $isSuperAdmin ? '1' : '0' }}" data-can-tag="{{ auth()->user()->hasRole('Super Admin') ? '1' : '0' }}">
     <div class="approval-page-heading">
-        <div class="approval-title-wrap"><span class="approval-title-icon"><svg><use href="#icon-clipboard-check"/></svg></span><div><div class="approval-title-line"><h1>Approval Saya</h1><span class="approval-count" id="approvalCount">Mengambil data…</span></div><p>Tinjau usulan RKBU dan proses persetujuan sesuai kewenangan Anda.</p></div></div>
+        <div class="approval-title-wrap"><span class="approval-title-icon"><svg><use href="#icon-clipboard-check"/></svg></span><div><div class="approval-title-line"><h1>{{ $approvalType === 'paket_pergeseran' ? 'Approval Usulan Pergeseran' : 'Approval Saya' }}</h1><span class="approval-count" id="approvalCount">Mengambil data…</span></div><p>{{ $approvalType === 'paket_pergeseran' ? 'Tinjau dan setujui paket pergeseran RKBU sesuai tahapan workflow.' : 'Tinjau usulan RKBU dan proses persetujuan sesuai kewenangan Anda.' }}</p></div></div>
         <div class="approval-heading-actions"><a class="approval-print-link" href="{{ route('monitoring-anggaran.keseluruhan') }}"><svg><use href="#icon-landmark"/></svg><span>Ringkasan Pagu</span></a><a class="approval-print-link" href="{{ route('workflowapproval.print-all') }}"><svg><use href="#icon-file-chart"/></svg><span>Cetak &amp; Ekspor</span></a></div>
     </div>
 
@@ -24,18 +24,24 @@
             'modal-kantor' => 'Modal Kantor',
         ];
     @endphp
+    <nav class="approval-module-tabs" aria-label="Pilih jenis antrean approval">
+        <a href="{{ route('workflowapproval.index', ['module' => 'all']) }}" @class(['is-active' => $approvalType === 'all']) @if($approvalType === 'all') aria-current="page" @endif>Semua Approval RKBU</a>
+        <a href="{{ route('workflowapproval.index', ['approval_type' => 'paket_pergeseran']) }}" @class(['is-active' => $approvalType === 'paket_pergeseran']) @if($approvalType === 'paket_pergeseran') aria-current="page" @endif>Usulan Pergeseran</a>
+    </nav>
+    @if($approvalType === 'all')
     <nav class="approval-module-tabs" aria-label="Pilih modul RKBU">
         @foreach($approvalModules as $moduleKey => $moduleLabel)
             <a href="{{ route('workflowapproval.index', ['module' => $moduleKey]) }}" @class(['is-active' => $module === $moduleKey]) @if($module === $moduleKey) aria-current="page" @endif>{{ $moduleLabel }}</a>
         @endforeach
     </nav>
+    @endif
 
     <section class="approval-summary-grid" aria-label="Ringkasan pagu"><article class="approval-summary-card"><span class="approval-summary-icon blue"><svg><use href="#icon-landmark"/></svg></span><div><span class="approval-summary-label">Pagu Anggaran</span><strong>Rp {{ number_format($paguTotal, 0, ",", ".") }}</strong><small>Sesuai sumber dana aktif</small></div></article><article class="approval-summary-card"><span class="approval-summary-icon cyan"><svg><use href="#icon-package"/></svg></span><div><span class="approval-summary-label">Nilai RKBU Disetujui</span><strong class="blue-value">Rp {{ number_format($approvedTotal, 0, ",", ".") }}</strong><small>Total item terdaftar: <b id="approvalFilteredCount">?</b> usulan</small></div></article><article class="approval-summary-card"><span class="approval-summary-icon green"><svg><use href="#icon-check"/></svg></span><div><span class="approval-summary-label">Sisa Pagu</span><strong class="green-value">Rp {{ number_format($remainingTotal, 0, ",", ".") }}</strong><small>Serapan perencanaan</small></div></article><article class="approval-summary-card"><span class="approval-summary-icon amber"><svg><use href="#icon-shield"/></svg></span><div><span class="approval-summary-label">Status Validasi</span><strong><span id="approvalPendingCount">?</span> menunggu</strong><small>Jenjang berjalan sesuai workflow</small></div></article></section>
 
     <section class="approval-budget-banner"><div class="budget-banner-icon"><svg><use href="#icon-receipt"/></svg></div><div class="budget-banner-copy"><span>REKENING BELANJA AKTIF</span><strong>{{ count($summaryRows) }} rekening pagu pada modul ini</strong><small>Total disetujui Rp {{ number_format($approvedTotal, 0, ",", ".") }} dari Rp {{ number_format($paguTotal, 0, ",", ".") }}.</small></div><a href="{{ route('monitoring-anggaran.keseluruhan') }}">Lihat ringkasan pagu <svg><use href="#icon-chevron-right"/></svg></a></section>
 
     <section class="approval-list-panel">
-        <div class="approval-list-heading"><div><span class="approval-kicker">ALUR VALIDASI</span><h2>Approval RKBU <span class="year-chip">Tahun Anggaran {{ session('tahun_anggaran', 'Aktif') }}</span></h2></div><div class="approval-list-actions"><button class="approval-print-link" type="button" id="resetApprovalFilters"><svg><use href="#icon-refresh"/></svg>Reset Filter</button><button class="approval-refresh" type="button" id="refreshApprovals"><svg><use href="#icon-refresh"/></svg><span>Muat ulang</span></button></div></div>
+        <div class="approval-list-heading"><div><span class="approval-kicker">ALUR VALIDASI</span><h2>{{ $approvalType === 'paket_pergeseran' ? 'Paket Pergeseran' : 'Approval RKBU' }} <span class="year-chip">Tahun Anggaran {{ session('tahun_anggaran', 'Aktif') }}</span></h2></div><div class="approval-list-actions"><button class="approval-print-link" type="button" id="resetApprovalFilters"><svg><use href="#icon-refresh"/></svg>Reset Filter</button><button class="approval-refresh" type="button" id="refreshApprovals"><svg><use href="#icon-refresh"/></svg><span>Muat ulang</span></button></div></div>
         <input type="hidden" id="filterModule" value="{{ $module }}">
         <div class="approval-filter-grid">
             <label><span>Unit kerja</span><select id="filterUnit" data-searchable><option value="">Semua unit kerja</option>@foreach($units as $unit)<option value="{{ $unit->id }}">{{ $unit->nama_unit }}</option>@endforeach</select></label>

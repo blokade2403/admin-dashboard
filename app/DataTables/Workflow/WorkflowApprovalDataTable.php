@@ -58,10 +58,13 @@ class WorkflowApprovalDataTable
 
         $module = $request->query('module', 'all');
         abort_unless(in_array($module, ['all', 'barjas', 'pegawai', 'persediaan', 'modal', 'modal-kantor', 'modal-alkes'], true), 404);
+        $approvalType = $request->query('approval_type', 'all');
+        abort_unless(in_array($approvalType, ['all', 'paket_pergeseran'], true), 404);
         $data = ($isSuperAdmin
             ? $this->approvalsForCurrentYear()
             : $this->approvalsForCurrentPosition($assignments))->with([
             'workflowInstance.rkbu.creator',
+            'workflowInstance.changeRequest.lines',
             'workflowInstance.rkbu.unit',
             'workflowInstance.rkbu.sumberDana',
             'workflowInstance.rkbu.subKegiatan',
@@ -81,6 +84,11 @@ class WorkflowApprovalDataTable
             'workflowStep',
             'validatorUser',
         ]);
+
+        if ($approvalType === 'paket_pergeseran') {
+            $data->whereHas('workflowInstance.changeRequest', fn (Builder $query) => $query
+                ->where('jenis_permintaan', 'paket_pergeseran'));
+        }
 
         if (! empty($filters['approval_status'])) {
             $data->where('status', $filters['approval_status']);
@@ -151,15 +159,19 @@ class WorkflowApprovalDataTable
             'recordsTotal' => $recordsTotal,
             'recordsFiltered' => $recordsFiltered,
             'data' => $rows->values()->map(fn ($row, $index) => $this->formatApprovalRow($row, $start + $index + 1, $module, $isSuperAdmin))->all(),
-            'filterOptions' => $this->availableFilterOptions($module, $isSuperAdmin, $assignments),
+            'filterOptions' => $this->availableFilterOptions($module, $isSuperAdmin, $assignments, $approvalType),
         ]);
     }
 
-    private function availableFilterOptions(string $module, bool $isSuperAdmin, ?Collection $assignments): array
+    private function availableFilterOptions(string $module, bool $isSuperAdmin, ?Collection $assignments, string $approvalType): array
     {
         $approvals = $isSuperAdmin
             ? $this->approvalsForCurrentYear()
             : $this->approvalsForCurrentPosition($assignments);
+        if ($approvalType === 'paket_pergeseran') {
+            $approvals->whereHas('workflowInstance.changeRequest', fn (Builder $query) => $query
+                ->where('jenis_permintaan', 'paket_pergeseran'));
+        }
 
         $rkbuIds = (clone $approvals)
             ->join('workflow_instances as filter_workflow_instances', 'filter_workflow_instances.id', '=', 'approvals.workflow_instance_id')
@@ -208,6 +220,7 @@ class WorkflowApprovalDataTable
     private function formatApprovalRow($row, int $index, string $module, bool $isSuperAdmin): array
     {
         $rkbu = $row->workflowInstance?->rkbu;
+        $changeRequest = $row->workflowInstance?->changeRequest;
         $details = $this->detailsForRkbu($rkbu);
         $detail = $details->first();
         $subcategory = $rkbu?->subKategoriRkbu;
@@ -269,6 +282,16 @@ class WorkflowApprovalDataTable
             . '<div>Sisa Volume : <span>' . e($detail?->sisa_vol_rkbu ?? '-') . ' ' . e($detail?->satuan_1 ?? '') . ' x ' . e($detail?->volume_2 ?? '') . ' ' . e($detail?->satuan_2 ?? '') . '</span></div>'
             . '<div>Sisa Anggaran : <span class="text-primary">Rp. ' . number_format((float) ($detail?->sisa_anggaran_rkbu ?? 0), 0, ',', '.') . '</span></div>'
             . '</div></div></div></div>';
+        if ($changeRequest?->jenis_permintaan === 'paket_pergeseran') {
+            $totalReduction = (float) $changeRequest->lines->where('line_type', 'source')->sum('amount');
+            $totalAddition = (float) $changeRequest->lines->where('line_type', 'destination')->sum('amount');
+            $componentHtml .= '<div class="alert alert-info mt-3"><strong>Approval paket pergeseran</strong>'
+                . '<div>Pengurangan: Rp ' . number_format($totalReduction, 0, ',', '.') . '</div>'
+                . '<div>Penambahan: Rp ' . number_format($totalAddition, 0, ',', '.') . '</div>'
+                . '<div>Pengurangan bersih: Rp ' . number_format(max(0, $totalReduction - $totalAddition), 0, ',', '.') . '</div>'
+                . '<div>Alasan: ' . e($changeRequest->alasan) . '</div>'
+                . '<a href="' . e(route('rkbu.change-requests.package.report', $changeRequest->id)) . '" target="_blank" rel="noopener">Buka laporan paket</a></div>';
+        }
 
         if ($detail && $detail->getTable() === 'rkbu_detail_pegawais') {
             $volumeHtml = '<div class="text-end text-dark fs-6">' . e($detail->jumlah_volume ?? '-') . ' bulan</div>';
@@ -286,6 +309,13 @@ class WorkflowApprovalDataTable
             $priceHtml .= '<div class="text-end text-muted fs-7">PPN: ' . e($detail->ppn ?? 0) . '%</div>';
         }
         $totalHtml = '<div class="text-end text-dark fw-bold fs-6">Rp. ' . number_format((float) $details->sum('total_anggaran'), 0, ',', '.') . '</div>';
+        if ($changeRequest?->jenis_permintaan === 'paket_pergeseran') {
+            $totalHtml = '<div class="text-end text-dark fw-bold fs-6">Pengurangan Rp '
+                . number_format((float) $changeRequest->lines->where('line_type', 'source')->sum('amount'), 0, ',', '.')
+                . '<br>Penambahan Rp '
+                . number_format((float) $changeRequest->lines->where('line_type', 'destination')->sum('amount'), 0, ',', '.')
+                . '</div>';
+        }
         $remainingVolume = $detail
             ? trim(implode(' ', array_filter([
                 $detail->sisa_vol_rkbu ?? null,
@@ -313,7 +343,9 @@ class WorkflowApprovalDataTable
             ];
         }
         $editUrl = null;
-        if ($detail && auth()->user()?->hasRole('Super Admin')) {
+        if ($detail
+            && $changeRequest?->jenis_permintaan !== 'paket_pergeseran'
+            && auth()->user()?->hasRole('Super Admin')) {
             $editRoute = match ($rowModule) {
                 'pegawai' => 'rkbu.pegawai.edit',
                 'persediaan' => 'rkbu.persediaan.edit',
@@ -450,7 +482,15 @@ class WorkflowApprovalDataTable
             'workflowInstance.rkbu',
             fn(Builder $query) => $query
                 ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
-                ->whereColumn('rkbus.workflow_instance_id', 'workflow_instances.id')
+                ->where(function (Builder $instanceQuery) {
+                    $instanceQuery->whereColumn('rkbus.workflow_instance_id', 'workflow_instances.id')
+                        ->orWhereExists(function ($requestQuery) {
+                            $requestQuery->selectRaw('1')
+                                ->from('rkbu_change_requests as package_requests')
+                                ->whereColumn('package_requests.id', 'workflow_instances.rkbu_change_request_id')
+                                ->whereColumn('package_requests.rkbu_id', 'rkbus.id');
+                        });
+                })
         );
     }
 

@@ -19,6 +19,7 @@ class Approval extends Model
     protected $fillable = [
         'workflow_instance_id',
         'workflow_step_id',
+        'validator_role_id',
         'validator_user_id',
         'position_id',
         'position_assignment_id',

@@ -50,6 +50,7 @@
         </header>
         @if ($errors->any())<div class="rm-alert error" role="alert">Data belum valid. Periksa isian yang ditandai di bawah.</div>@endif
         @if (session('error'))<div class="rm-alert error" role="alert">{{ session('error') }}</div>@endif
+        @if($record && (float) ($record->pergeseran_pengurangan ?? 0) > 0)<div class="rm-alert success" role="status">Penyesuaian pengurangan paket sebesar Rp {{ number_format((float) $record->pergeseran_pengurangan, 2, ',', '.') }} tetap diperhitungkan pada total saat rincian diperbarui.</div>@endif
 
         <div class="rb-form-layout">
             <div class="rb-form-main">

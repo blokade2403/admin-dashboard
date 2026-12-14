@@ -16,6 +16,7 @@ use App\Models\Rkbu\RkbuDetailModalAlkes;
 use App\Models\Rkbu\RkbuDetailPegawai;
 use App\Models\Rkbu\RkbuDetailPersediaan;
 use App\Services\Workflow\PaguAnggaranService;
+use App\Services\Workflow\RkbuTransferPackageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -39,7 +40,7 @@ class RkbuChangeRequestController extends Controller
         abort_unless($canReview || $user->hasRole('Operator'), 403);
 
         $baseQuery = RkbuChangeRequest::query()
-            ->with(['requester', 'confirmer', 'rkbu', 'subKategori'])
+            ->with(['requester', 'confirmer', 'rkbu', 'subKategori', 'lines.rkbu', 'lines.subKategori', 'lines.createdRkbu'])
             ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
             ->when(! $canReview, fn ($query) => $query->where('requested_by', $user->id));
 
@@ -66,6 +67,13 @@ class RkbuChangeRequestController extends Controller
             ->latest()->paginate(20)->withQueryString();
 
         $requests->getCollection()->each(function (RkbuChangeRequest $changeRequest) use ($user) {
+            if ($changeRequest->jenis_permintaan === 'paket_pergeseran') {
+                $changeRequest->report_url = route('rkbu.change-requests.package.report', $changeRequest->id);
+                if ($changeRequest->status === 'processed') {
+                    $changeRequest->rkbu_url = route('rkbu.' . $changeRequest->module . '.index');
+                }
+                return;
+            }
             if ($changeRequest->status === 'processed' && $changeRequest->rkbu_id) {
                 $detail = self::MODULES[$changeRequest->module]['model']::query()->where('rkbu_id', $changeRequest->rkbu_id)->first();
                 if ($detail) $changeRequest->rkbu_url = route('rkbu.' . $changeRequest->module . '.show', $detail->id);
@@ -306,6 +314,14 @@ class RkbuChangeRequestController extends Controller
             if ($data['decision'] === 'confirmed') {
                 if ($changeRequest->jenis_permintaan === 'pergeseran') {
                     $paguService->assertChangeRequestSourceUnchanged($changeRequest);
+                } elseif ($changeRequest->jenis_permintaan === 'paket_pergeseran') {
+                    $packageService = app(\App\Services\Workflow\RkbuTransferPackageService::class);
+                    foreach ($changeRequest->lines()->where('line_type', 'source')->get() as $line) {
+                        $packageService->assertSourceMatchesRequest($changeRequest, $line);
+                    }
+                    foreach ($changeRequest->lines()->where('line_type', 'destination')->get() as $line) {
+                        $packageService->assertDestinationUnchanged($changeRequest, $line);
+                    }
                 }
                 $paguService->assertChangeRequestWithinPagu($changeRequest);
             }
@@ -316,9 +332,15 @@ class RkbuChangeRequestController extends Controller
                 'confirmed_at' => now(),
                 'catatan_konfirmasi' => $data['catatan_konfirmasi'] ?? null,
             ]);
+
+            if ($data['decision'] === 'confirmed' && $changeRequest->jenis_permintaan === 'paket_pergeseran') {
+                app(RkbuTransferPackageService::class)->startApprovalWorkflow($changeRequest->fresh());
+            }
         });
 
-        return back()->with('success', 'Keputusan permintaan berhasil disimpan.');
+        return back()->with('success', $data['decision'] === 'confirmed'
+            ? 'Permintaan dikonfirmasi dan diteruskan ke tahap approval berikutnya.'
+            : 'Permintaan ditolak.');
     }
 
     public function download(Request $request, string $id)

@@ -6,6 +6,7 @@ use App\Models\MasterBackend\SettingUser\Position;
 use App\Models\MasterBackend\SettingUser\PositionAssignment;
 use App\Models\MasterBackend\UserProfil\User;
 use App\Models\Rkbu\Rkbu;
+use App\Models\Rkbu\RkbuChangeRequest;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,20 @@ class WorkflowInstance extends Model
 
     protected $table = 'workflow_instances';
 
-    protected $fillable = ['workflow_id', 'dokumen_id', 'dokumen_type', 'status'];
+    protected $fillable = [
+        'workflow_id',
+        'current_step_id',
+        'current_position_id',
+        'dokumen_id',
+        'dokumen_type',
+        'rkbu_change_request_id',
+        'submitted_by',
+        'submitted_position_id',
+        'submitted_assignment_id',
+        'submitted_at',
+        'finished_at',
+        'status',
+    ];
 
     public $incrementing = false;
 
@@ -65,6 +79,11 @@ class WorkflowInstance extends Model
             Rkbu::class,
             'dokumen_id'
         );
+    }
+
+    public function changeRequest()
+    {
+        return $this->belongsTo(RkbuChangeRequest::class, 'rkbu_change_request_id');
     }
 
     public function currentPosition()

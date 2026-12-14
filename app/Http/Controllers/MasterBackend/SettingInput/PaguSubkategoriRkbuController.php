@@ -147,10 +147,11 @@ class PaguSubkategoriRkbuController extends Controller
         $validated = $this->validated($request, $paguSubkategori);
         $newAmount = (float) $validated['jumlah_pagu'];
         $oldAmount = (float) $paguSubkategori->jumlah_pagu;
-        if ($newAmount < $oldAmount) {
-            $this->assertPaguCoversExistingRkbu($paguSubkategori, $newAmount);
-        }
         DB::transaction(function () use ($request, $paguSubkategori, $validated, $oldAmount, $newAmount) {
+            if ($newAmount < $oldAmount) {
+                $this->assertPaguCoversExistingRkbu($paguSubkategori);
+            }
+
             $paguSubkategori->update($validated);
             if ($newAmount !== $oldAmount) {
                 $this->recordHistory($request, $paguSubkategori, 'diubah', $oldAmount, $newAmount);
@@ -171,9 +172,9 @@ class PaguSubkategoriRkbuController extends Controller
 
     public function destroy(PaguSubkategoriRkbu $paguSubkategori)
     {
-        $this->assertPaguCoversExistingRkbu($paguSubkategori, 0);
         $yearId = $paguSubkategori->tahun_anggaran_id;
         DB::transaction(function () use ($paguSubkategori) {
+            $this->assertPaguCoversExistingRkbu($paguSubkategori);
             $this->recordHistory(request(), $paguSubkategori, 'dihapus', $paguSubkategori->jumlah_pagu, null);
             $paguSubkategori->delete();
         });
@@ -203,21 +204,41 @@ class PaguSubkategoriRkbuController extends Controller
         return collect($validated)->except('alasan')->all();
     }
 
-    private function assertPaguCoversExistingRkbu(PaguSubkategoriRkbu $pagu, float $newAmount): void
+    private function assertPaguCoversExistingRkbu(PaguSubkategoriRkbu $pagu): void
     {
-        $used = Rkbu::query()
+        $service = app(PaguAnggaranService::class);
+        $rkbUs = Rkbu::query()
             ->where('tahun_anggaran_id', $pagu->tahun_anggaran_id)
             ->where('sub_kategori_rkbu_id', $pagu->sub_kategori_rkbu_id)
             ->whereIn('status', ['proses', 'approved', 'revision'])
             ->with(['sumberDana', 'subKegiatan.sumber_danas', 'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas'])
             ->get()
-            ->filter(fn (Rkbu $rkbu) => app(PaguAnggaranService::class)->rkbuMatchesFundingSource($rkbu, $pagu->jenis_sumber_dana))
-            ->sum(fn (Rkbu $rkbu) => app(PaguAnggaranService::class)->detailTotal($rkbu));
+            ->filter(fn (Rkbu $rkbu) => $service->rkbuMatchesFundingSource($rkbu, $pagu->jenis_sumber_dana));
 
-        if ($newAmount < $used) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'jumlah_pagu' => 'Pagu tidak dapat diturunkan menjadi Rp ' . number_format($newAmount, 0, ',', '.') . ' karena total RKBU aktif sebesar Rp ' . number_format($used, 0, ',', '.') . '. Sesuaikan atau batalkan RKBU melalui proses perubahan terlebih dahulu.',
-            ]);
+        $accountIds = $rkbUs
+            ->map(fn (Rkbu $rkbu) => $service->resolveAccountId($rkbu))
+            ->filter()
+            ->unique()
+            ->values();
+
+        foreach ($accountIds as $accountId) {
+            $accountPagu = $service->paguAmountForAccount(
+                $pagu->tahun_anggaran_id,
+                (string) $accountId,
+                $pagu->jenis_sumber_dana,
+            );
+            $used = $service->totalRkbuForAccount(
+                $pagu->tahun_anggaran_id,
+                (string) $accountId,
+                null,
+                $pagu->jenis_sumber_dana,
+            );
+
+            if ($accountPagu === null || $used > $accountPagu) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'jumlah_pagu' => 'Perubahan pagu subkategori hanya dapat dilakukan jika total RKBU aktif pada Rekening Belanja masih tercakup pagunya.',
+                ]);
+            }
         }
     }
 

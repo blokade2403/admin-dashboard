@@ -50,6 +50,7 @@ use App\Http\Controllers\Rkbu\RkbuPersediaanController;
 use App\Http\Controllers\Rkbu\RkbuReportExcelController;
 use App\Http\Controllers\Rkbu\RkbuBulkImportController;
 use App\Http\Controllers\Rkbu\RkbuChangeRequestController;
+use App\Http\Controllers\Rkbu\RkbuTransferPackageController;
 use App\Http\Middleware\EnforceRkbuPhaseAccess;
 use App\Http\Controllers\UsulanBelanja\UsulanBelanjaController;
 use App\Http\Controllers\UsulanBelanja\UsulanBelanjaHistoryController;
@@ -96,6 +97,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/', 'index')->middleware('checkRole:Operator,Perencana,Super Admin')->name('index');
         Route::get('/create', 'create')->middleware('checkRole:Operator')->name('create');
         Route::post('/', 'store')->middleware('checkRole:Operator')->name('store');
+        Route::get('/package/create', [RkbuTransferPackageController::class, 'create'])->middleware('checkRole:Operator')->name('package.create');
+        Route::post('/package', [RkbuTransferPackageController::class, 'store'])->middleware('checkRole:Operator')->name('package.store');
+        Route::get('/{id}/report', [RkbuTransferPackageController::class, 'report'])->whereUuid('id')->name('package.report');
         Route::post('/{id}/decision', 'decide')->middleware('checkRole:Perencana,Super Admin')->whereUuid('id')->name('decision');
         Route::get('/{id}/letter', 'download')->middleware('checkRole:Operator,Perencana,Super Admin')->whereUuid('id')->name('letter');
     });

@@ -17,7 +17,9 @@ class ApprovalNotificationComposer
             $view->with([
                 'approvalNotifications' => $notifications,
                 'approvalNotificationTotal' => 0,
+                'hasActiveWorkflowAssignment' => false,
                 'rkbuApprovalCount' => 0,
+                'rkbuTransferApprovalCount' => 0,
                 'usulanBelanjaApprovalCount' => 0,
                 'pengadaanApprovalCount' => 0,
                 'spjAvailableCount' => 0,
@@ -43,6 +45,7 @@ class ApprovalNotificationComposer
         $positionIds = $userAssignments->pluck('position_id')->filter()->unique();
 
         $rkbuCount = 0;
+        $rkbuTransferCount = 0;
         if ($pending && Schema::hasTable('rkbus')) {
             $rkbuQuery = (clone $pending)->whereIn(DB::raw('LOWER(workflow.modul)'), ['rkbu', 'validasi_rkbu'])
                 ->join('rkbus as rkbu', 'rkbu.id', '=', 'instance.dokumen_id')
@@ -74,6 +77,12 @@ class ApprovalNotificationComposer
                         });
                 });
             $rkbuCount = $rkbuQuery->distinct()->count('approval.workflow_instance_id');
+            if (Schema::hasColumn('workflow_instances', 'rkbu_change_request_id')) {
+                $rkbuTransferCount = (clone $rkbuQuery)
+                    ->whereNotNull('instance.rkbu_change_request_id')
+                    ->distinct()
+                    ->count('approval.workflow_instance_id');
+            }
         }
         if ($rkbuCount > 0) {
             $notifications[] = ['label' => 'Validasi RKBU', 'count' => $rkbuCount, 'url' => route('workflowapproval.index'), 'icon' => 'ki-notification-on'];
@@ -133,7 +142,9 @@ class ApprovalNotificationComposer
         $view->with([
             'approvalNotifications' => $notifications,
             'approvalNotificationTotal' => array_sum(array_column($notifications, 'count')),
+            'hasActiveWorkflowAssignment' => $userAssignments->isNotEmpty(),
             'rkbuApprovalCount' => $rkbuCount,
+            'rkbuTransferApprovalCount' => $rkbuTransferCount,
             'usulanBelanjaApprovalCount' => $usulanCount,
             'pengadaanApprovalCount' => $pengadaanCount,
             'spjAvailableCount' => $spjAvailableCount,
