@@ -1,0 +1,77 @@
+.pagu-modal-backdrop{padding:20px;background:rgba(15,23,42,.58);backdrop-filter:blur(4px)}
+.pagu-config-modal{width:min(720px,100%);max-height:min(92vh,900px);min-height:0;border:0;border-radius:17px;box-shadow:0 25px 60px rgba(15,23,42,.3)}
+.pagu-config-modal>.user-modal-header{position:relative;align-items:center;min-height:108px;padding:20px 24px;background:linear-gradient(112deg,#17275f 0%,#1d3b9c 58%,#2450d1 100%);border:0;color:#fff;overflow:hidden}
+.pagu-config-modal>.user-modal-header:before,.pagu-config-modal>.user-modal-header:after{position:absolute;content:"";border-radius:50%;pointer-events:none;background:rgba(255,255,255,.045)}
+.pagu-config-modal>.user-modal-header:before{width:145px;height:145px;right:-35px;top:-70px}
+.pagu-config-modal>.user-modal-header:after{width:95px;height:95px;right:60px;bottom:-55px}
+.pagu-config-modal .modal-heading-icon{width:47px;height:47px;flex:none;border:1px solid #ffffff45;border-radius:12px;background:#ffffff12;color:#fff}
+.pagu-config-modal .modal-heading-copy{position:relative;z-index:1}
+.pagu-config-modal .modal-eyebrow{color:#c7d7ff;font-size:10px;font-weight:800;letter-spacing:.08em}
+.pagu-config-modal .user-modal-header h2{color:#fff;font-size:21px;letter-spacing:-.03em}
+.pagu-config-modal .user-modal-header p{color:#e0eaff;font-size:12px}
+.pagu-config-modal .user-modal-close{position:relative;z-index:1;background:#ffffff10;color:#e0eaff}
+.pagu-config-modal .user-modal-close:hover{background:#ffffff20;color:#fff}
+.pagu-modal-form{display:flex;flex:1;flex-direction:column;min-height:0}
+.pagu-config-modal .pagu-modal-body{display:grid;flex:1;gap:14px;min-height:0;padding:18px 24px;background:#f8fafc;overflow-y:auto;scrollbar-color:#cbd5e1 transparent;scrollbar-width:thin}
+.pagu-modal-section{min-width:0;padding:17px 19px;border:1px solid #e2e8f0;border-radius:13px;background:#f8fafc;box-shadow:0 1px 3px #0f172a07}
+.pagu-modal-section+.pagu-modal-section{background:#fff}
+.pagu-modal-section-heading{display:flex;align-items:center;gap:9px;min-height:29px;margin-bottom:14px;padding-bottom:9px;border-bottom:1px solid #e3eaf3}
+.pagu-modal-section-heading h3{margin:0;color:#53647d;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.pagu-modal-section-icon{width:23px;height:23px;display:grid;place-items:center;flex:none;border-radius:8px;background:#eaf0ff;color:#315efb}
+.pagu-modal-section-icon svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pagu-modal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 16px}
+.pagu-modal-field{display:grid;align-content:start;gap:7px;min-width:0;color:#334155}
+.pagu-modal-field>span,.pagu-modal-label-row>label{margin:0;color:#3e5069;font-size:10px;font-weight:700}
+.pagu-modal-field em,.pagu-modal-label-row em,.pagu-modal-footer em{color:#f43f5e;font-style:normal}
+.pagu-modal-field-wide{grid-column:1/-1}
+.pagu-config-modal .pagu-modal-field input:not([type=hidden]),.pagu-config-modal .pagu-modal-field select,.pagu-config-modal .pagu-modal-field textarea,.pagu-modal-field .searchable-select-input{width:100%;height:42px;padding:0 12px;border:1px solid #dbe3ef;border-radius:11px;background:#fff;color:#334155;font:400 12px Inter,"Segoe UI",sans-serif;outline:0;box-shadow:0 1px 2px #0f172a08}
+.pagu-config-modal .pagu-modal-field input:focus,.pagu-config-modal .pagu-modal-field select:focus,.pagu-config-modal .pagu-modal-field textarea:focus,.pagu-modal-field .searchable-select:focus-within .searchable-select-input{border-color:#3b66f6;box-shadow:0 0 0 3px #3b66f61a}
+.pagu-config-modal .pagu-modal-field .searchable-select:after{top:16px;right:15px;width:7px;height:7px}
+.pagu-modal-field .searchable-select-input{padding-right:35px;font-size:12px}
+.pagu-source-field{gap:7px}
+.pagu-modal-label-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:18px}
+.pagu-modal-label-row>label{font-size:10px;font-weight:700}
+.pagu-source-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;background:#e9eef6;color:#78869b;font-size:9px;font-weight:700;white-space:nowrap}
+.pagu-source-badge:before{width:6px;height:6px;border-radius:50%;background:#a5b1c2;content:""}
+.pagu-source-badge.is-blud{background:#eff4ff;color:#1d4ed8}
+.pagu-source-badge.is-blud:before{background:#315efb}
+.pagu-source-badge.is-non-blud{background:#fff7e8;color:#a76508}
+.pagu-source-badge.is-non-blud:before{background:#f59e0b}
+.pagu-modal-error{grid-column:1/-1;color:#be123c;font-size:9px;font-weight:500}
+.pagu-modal-label-row .pagu-amount-helper{color:#315efb;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
+.pagu-currency-control{height:50px;display:flex;align-items:stretch;overflow:hidden;border:1px solid #dbe3ef;border-radius:11px;background:#fff;box-shadow:0 1px 2px #0f172a08}
+.pagu-currency-control:focus-within{border-color:#3b66f6;box-shadow:0 0 0 3px #3b66f61a}
+.pagu-currency-control>span{display:grid;place-items:center;padding:0 13px;border-right:1px solid #e2e8f0;background:#f8fafc;color:#64748b;font-size:13px;font-weight:700}
+.pagu-config-modal .pagu-currency-control input{width:100%;height:100%;padding:0 14px;border:0;border-radius:0;background:#fff;color:#0f172a;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;outline:0;box-shadow:none}
+.pagu-config-modal .pagu-currency-control input:focus{border:0;box-shadow:none}
+.pagu-config-modal .pagu-currency-control input::-webkit-inner-spin-button,.pagu-config-modal .pagu-currency-control input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.pagu-config-modal .pagu-currency-control input[type=number]{-moz-appearance:textfield}
+.pagu-quick-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:1px}
+.pagu-quick-actions>span{margin-right:3px;color:#91a0b7;font-size:9px}
+.pagu-quick-actions button{min-height:24px;padding:0 9px;border:0;border-radius:8px;background:#f1f5f9;color:#52637c;font-size:9px;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
+.pagu-quick-actions button:hover{background:#eaf0ff;color:#1d4ed8}
+.pagu-quick-actions .pagu-quick-reset{margin-left:auto;background:#fff1f2;color:#e11d48}
+.pagu-quick-actions .pagu-quick-reset:hover{background:#ffe4e6;color:#be123c}
+.pagu-budget-preview{display:grid;gap:9px;margin-top:1px;padding:12px 13px;border:1px solid #d7e3ff;border-radius:11px;background:#f4f7ff}
+.pagu-budget-preview-heading,.pagu-budget-preview-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pagu-budget-preview-heading>span{display:inline-flex;align-items:center;gap:7px;color:#53647d;font-size:10px}
+.pagu-budget-preview-heading svg{width:13px;height:13px;fill:none;stroke:#315efb;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pagu-budget-preview strong{color:#27364e;font-size:10px;font-variant-numeric:tabular-nums}
+.pagu-budget-track{height:6px;overflow:hidden;border-radius:999px;background:#dce7ff}
+.pagu-budget-track span{height:100%;display:block;width:0;border-radius:inherit;background:#315efb;transition:width .2s ease}
+.pagu-budget-preview-footer{color:#8290a6;font-size:9px}
+.pagu-budget-preview-footer strong{color:#05815e}
+.pagu-reason-field{margin-top:4px}
+.pagu-reason-hint{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid #fde68a;border-radius:6px;background:#fffbeb;color:#a76508;font-size:9px;font-weight:700}
+.pagu-reason-hint svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pagu-config-modal .pagu-modal-field textarea{height:auto;min-height:70px;padding:10px 12px;resize:vertical;line-height:1.5}
+.pagu-config-modal .pagu-modal-field textarea::placeholder{color:#91a0b7}
+.pagu-char-count{color:#91a0b7;font-size:9px;text-align:right;font-variant-numeric:tabular-nums}
+.pagu-modal-footer{justify-content:space-between;align-items:center;min-height:64px;padding:12px 24px}
+.pagu-modal-footer>span{color:#91a0b7;font-size:10px}
+.pagu-modal-footer>div{display:flex;justify-content:flex-end;gap:9px}
+.pagu-config-modal .user-modal-footer button{height:40px;padding:0 18px;border-radius:10px;font-size:11px}
+.pagu-config-modal .user-modal-footer .user-save-button{padding:0 22px;background:#1d4ed8}
+.pagu-config-modal .user-modal-footer .user-save-button svg{width:15px;height:15px}
+@media(max-width:600px){.pagu-modal-backdrop{padding:10px}.pagu-config-modal{max-height:95vh;border-radius:14px}.pagu-config-modal>.user-modal-header{min-height:88px;padding:14px}.pagu-config-modal .modal-heading-icon{width:38px;height:38px}.pagu-config-modal .user-modal-header h2{font-size:16px}.pagu-config-modal .user-modal-header p{font-size:10px}.pagu-config-modal .pagu-modal-body{padding:12px}.pagu-modal-section{padding:13px}.pagu-modal-grid{grid-template-columns:1fr;gap:12px}.pagu-modal-field-wide{grid-column:auto}.pagu-modal-footer{justify-content:stretch;padding:10px 12px}.pagu-modal-footer>span{display:none}.pagu-modal-footer>div{width:100%}.pagu-modal-footer>div button{flex:1}}
+@media(prefers-reduced-motion:reduce){.pagu-budget-track span,.pagu-quick-actions button{transition:none}}

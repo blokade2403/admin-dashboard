@@ -235,7 +235,96 @@ document.addEventListener('DOMContentLoaded', () => {
     form.querySelector('[name="tahun_anggaran_id"]')?.addEventListener('change', syncAvailablePaguSubcategories);
     form.querySelector('[name="jenis_sumber_dana"]')?.addEventListener('change', syncAvailablePaguSubcategories);
     syncAvailablePaguSubcategories();
-    form.addEventListener('reset', () => window.setTimeout(syncFormSelects, 0));
+    const paguAmountInput = form.querySelector('[data-pagu-amount]');
+    const paguAmountValue = form.querySelector('[data-pagu-amount-value]');
+    const formatPaguAmount = amount => `Rp ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(amount)}`;
+    const formatPaguInput = amount => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(amount);
+    const parsePaguInput = value => {
+        const cleaned = value.trim().replace(/\s/g, '').replace(/[^\d.,]/g, '');
+        if (!cleaned) return null;
+        const lastSeparator = Math.max(cleaned.lastIndexOf('.'), cleaned.lastIndexOf(','));
+        const fractionDigits = lastSeparator < 0 ? 0 : cleaned.length - lastSeparator - 1;
+        const hasDecimal = fractionDigits > 0 && fractionDigits <= 2;
+        const integer = (hasDecimal ? cleaned.slice(0, lastSeparator) : cleaned).replace(/[.,]/g, '');
+        const fraction = hasDecimal ? `.${cleaned.slice(lastSeparator + 1)}` : '';
+        const amount = Number(`${integer || '0'}${fraction}`);
+        return Number.isFinite(amount) ? amount : null;
+    };
+    const currentPaguAmount = () => Number(paguAmountValue?.value) || 0;
+    const updatePaguAmountHelper = () => {
+        if (!paguAmountInput) return;
+        const amount = currentPaguAmount();
+        form.querySelector('[data-pagu-amount-helper]')?.replaceChildren(formatPaguAmount(amount));
+    };
+    const updatePaguInputDisplay = () => {
+        if (!paguAmountInput || !paguAmountValue) return;
+        paguAmountInput.value = paguAmountValue.value === '' ? '' : formatPaguInput(Number(paguAmountValue.value) || 0);
+    };
+    const updatePaguSourceBadge = () => {
+        form.querySelectorAll('[data-pagu-source-select]').forEach(select => {
+            const badge = select.closest('.pagu-source-field')?.querySelector('[data-pagu-source-badge]');
+            if (!badge) return;
+            const source = select.value;
+            badge.classList.toggle('is-blud', source === 'BLUD');
+            badge.classList.toggle('is-non-blud', source === 'Non BLUD');
+            badge.textContent = source || 'Belum dipilih';
+        });
+    };
+    const updatePaguBudgetPreview = () => {
+        if (form.dataset.pageType !== 'pagu_anggaran') return;
+        const year = form.querySelector('[name="tahun_anggaran_id"]');
+        const source = form.querySelector('[name="jenis_sumber_dana"]')?.value;
+        const option = year?.options[year.selectedIndex];
+        const totalKey = source === 'BLUD' ? 'paguBludTotal' : source === 'Non BLUD' ? 'paguNonBludTotal' : '';
+        const currentTotal = Number(option?.dataset[totalKey] || 0);
+        const proposedAmount = currentPaguAmount();
+        const projectedTotal = currentTotal + proposedAmount;
+        const currentLabel = form.querySelector('[data-pagu-current-total]');
+        const projectedLabel = form.querySelector('[data-pagu-projected-total]');
+        const progress = form.querySelector('[data-pagu-progress]');
+        if (currentLabel) currentLabel.textContent = formatPaguAmount(currentTotal);
+        if (projectedLabel) projectedLabel.textContent = formatPaguAmount(projectedTotal);
+        if (progress) progress.style.width = `${projectedTotal ? Math.min(100, Math.round(currentTotal / projectedTotal * 100)) : 0}%`;
+    };
+    const refreshPaguModal = () => {
+        updatePaguSourceBadge();
+        updatePaguInputDisplay();
+        updatePaguAmountHelper();
+        updatePaguBudgetPreview();
+        const reason = form.querySelector('[data-pagu-char-count]');
+        const count = form.querySelector('[data-pagu-char-count-value]');
+        if (reason && count) count.textContent = String(reason.value.length);
+    };
+    paguAmountInput?.addEventListener('input', () => {
+        const amount = parsePaguInput(paguAmountInput.value);
+        if (paguAmountValue) paguAmountValue.value = amount === null ? '' : String(amount);
+        updatePaguAmountHelper();
+        updatePaguBudgetPreview();
+    });
+    paguAmountInput?.addEventListener('blur', updatePaguInputDisplay);
+    form.querySelectorAll('[data-pagu-source-select], [name="tahun_anggaran_id"]').forEach(select => select.addEventListener('change', () => {
+        updatePaguSourceBadge();
+        updatePaguBudgetPreview();
+    }));
+    form.querySelector('[data-pagu-char-count]')?.addEventListener('input', event => {
+        const count = form.querySelector('[data-pagu-char-count-value]');
+        if (count) count.textContent = String(event.currentTarget.value.length);
+    });
+    form.addEventListener('click', event => {
+        const addButton = event.target.closest('[data-pagu-amount-add]');
+        const resetButton = event.target.closest('[data-pagu-amount-reset]');
+        if (!paguAmountInput || !paguAmountValue || (!addButton && !resetButton)) return;
+        const current = currentPaguAmount();
+        const nextAmount = resetButton ? null : Math.round((current + Number(addButton.dataset.paguAmountAdd)) * 100) / 100;
+        paguAmountValue.value = nextAmount === null ? '' : String(nextAmount);
+        paguAmountInput.value = nextAmount === null ? '' : formatPaguInput(nextAmount);
+        paguAmountInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    refreshPaguModal();
+    form.addEventListener('reset', () => window.setTimeout(() => {
+        syncFormSelects();
+        refreshPaguModal();
+    }, 0));
     const drawer = document.querySelector('#recordDrawer');
     const drawerBody = document.querySelector('#recordDrawerBody');
     const drawerTitle = document.querySelector('#recordDrawerTitle');
@@ -250,6 +339,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     const clearForm = () => {
         form.reset();
+        if (paguAmountInput && paguAmountValue) { paguAmountInput.value = ''; paguAmountValue.value = ''; }
         imagePreviewWrappers.forEach(wrapper => { delete wrapper.dataset.savedUrl; clearImagePreview(wrapper); });
         form.action = form.dataset.storeUrl;
         methodField.value = '';
@@ -270,6 +360,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (form.querySelector('[name="alasan"]')) form.querySelector('[name="alasan"]').required = false;
         syncAvailablePaguSubcategories();
         syncFormSelects();
+        refreshPaguModal();
         if (password) { password.required = form.dataset.pageType === 'users'; password.value = ''; }
         if (passwordConfirmation) { passwordConfirmation.required = form.dataset.pageType === 'users'; passwordConfirmation.value = ''; }
         if (passwordHint) passwordHint.textContent = 'wajib untuk akun baru';
@@ -290,6 +381,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const input = form.elements.namedItem(key);
             if (!input) return;
             if (key === 'is_active') input.value = value ? '1' : '0';
+            else if (form.dataset.pageType === 'workflow_steps' && ['is_required', 'is_pptk_step'].includes(key)) input.value = value === true || value === 1 || value === '1' ? '1' : '0';
             else input.value = value ?? '';
         });
         if (form.dataset.pageType === 'pagu_subkategori') {
@@ -305,6 +397,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         syncAvailablePaguSubcategories();
         syncFormSelects();
+        refreshPaguModal();
         setSavedImagePreviews(record._image_previews || {});
         if (password) { password.required = false; password.value = ''; }
         if (passwordConfirmation) { passwordConfirmation.required = false; passwordConfirmation.value = ''; }
@@ -360,6 +453,17 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     document.querySelector('[data-open-create]')?.addEventListener('click', openCreate);
+    form.addEventListener('click', event => {
+        const button = event.target.closest('[data-step-adjust]');
+        if (!button || form.dataset.pageType !== 'workflow_steps') return;
+        const input = form.querySelector('[name="step_order"]');
+        if (!input) return;
+        const minimum = Number(input.min) || 1;
+        const maximum = Number(input.max) || Number.POSITIVE_INFINITY;
+        const current = Number(input.value) || minimum;
+        input.value = String(Math.min(maximum, Math.max(minimum, current + Number(button.dataset.stepAdjust))));
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     document.querySelectorAll('[data-status-toggle]').forEach(toggle => toggle.addEventListener('change', () => {
         const target = form.querySelector(`[name="${toggle.dataset.statusToggle}"]`);
         if (target) target.value = toggle.checked ? 'aktif' : 'nonaktif';

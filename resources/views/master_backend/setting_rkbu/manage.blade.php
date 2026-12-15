@@ -310,6 +310,20 @@
     $records = collect($records);
     $optionSets = $optionSets ?? [];
     $recordLabel = strtolower($page['title']);
+    $isModernRkbuModal = in_array($config, [
+        'rkbu_sub_kegiatans',
+        'rkbu_aktivitas',
+        'rkbu_sub_kategori_rkbus',
+        'rkbu_rekening_belanjas',
+        'rkbu_jenis_belanjas',
+        'rkbu_jenis_kategori_rkbus',
+        'rkbu_programs',
+        'rkbu_kegiatans',
+        'rkbu_kategori_rekenings',
+        'rkbu_obyek_belanjas',
+        'rkbu_kategori_rkbus',
+        'rkbu_sub_kategori_rekenings',
+    ], true);
 @endphp
 @section('title', $page['title'])
 @section('breadcrumb', 'Administrator / Konfigurasi / Setting RKBU / ' . $page['title'])
@@ -490,14 +504,14 @@
     </main>
 
     <div class="user-modal-backdrop" id="recordModal" hidden>
-        <section class="user-modal user-modal-large" role="dialog" aria-modal="true"
+        <section class="user-modal user-modal-large {{ $isModernRkbuModal ? 'rkbu-create-modal rkbu-create-modal--' . $config : '' }}" role="dialog" aria-modal="true"
             aria-labelledby="recordModalTitle">
             <div class="user-modal-header"><span class="modal-heading-icon"><svg>
                         <use href="#{{ $page['icon'] }}" />
                     </svg></span>
                 <div class="modal-heading-copy"><span class="modal-eyebrow">SI-PENGUIN · SETTING RKBU</span>
                     <h2 id="recordModalTitle">Tambah {{ $page['title'] }}</h2>
-                    <p id="recordModalDescription">Lengkapi informasi master data.</p>
+                    <p id="recordModalDescription">{{ $isModernRkbuModal ? 'Lengkapi informasi ' . strtolower($page['title']) . ' pada master RKBU.' : 'Lengkapi informasi master data.' }}</p>
                 </div><button type="button" class="user-modal-close" data-close-modal aria-label="Tutup modal"><svg>
                         <use href="#icon-close" />
                     </svg></button>
@@ -508,50 +522,122 @@
                 data-add-label="Tambah {{ $page['title'] }}" data-record-label="{{ $recordLabel }}" novalidate>
                 @csrf<input type="hidden" name="_record_id" id="recordId" value="{{ old('_record_id') }}"><input
                     type="hidden" name="_method" id="recordMethod" value="">
-                <div class="user-modal-body setting-input-form-body">
-                    <div class="setting-form-grid">
-                        @foreach ($page['fields'] as $field)
-                            <label
-                                class="admin-field {{ $field['type'] === 'textarea' ? 'field-wide' : '' }}"><span class="admin-field-label">{{ $field['label'] }}
-                                @if ($field['required'] ?? true)
-                                    <em>*</em>
-                                @endif
-                                </span>
-                                @if ($field['type'] === 'select')
-                                    <select name="{{ $field['name'] }}" required>
-                                        <option value="">Pilih {{ strtolower($field['label']) }}</option>
-                                        @foreach ($optionSets[$field['options']] ?? collect() as $option)
-                                            <option value="{{ data_get($option, $field['value']) }}"
-                                                @selected((string) old($field['name']) === (string) data_get($option, $field['value']))>
-                                                {{ $field['code'] ?? null ? data_get($option, $field['code']) . ' · ' : '' }}{{ data_get($option, $field['text']) }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                @elseif($field['type'] === 'choice')
-                                    <select name="{{ $field['name'] }}" @if ($field['required'] ?? true) required @endif>
-                                        <option value="">Pilih {{ strtolower($field['label']) }}</option>
-                                        @foreach ($field['choices'] as $value => $label)
-                                            <option value="{{ $value }}" @selected((string) old($field['name']) === (string) $value)>
-                                                {{ $label }}</option>
-                                        @endforeach
-                                    </select>
-                                @elseif($field['type'] === 'textarea')
-                                    <textarea name="{{ $field['name'] }}" rows="3" required maxlength="5000">{{ old($field['name']) }}</textarea>
-                                @else
-                                    <input type="text" name="{{ $field['name'] }}" required maxlength="255"
-                                        value="{{ old($field['name']) }}" autocomplete="off">
-                                @endif
-                                @error($field['name'])
-                                    <small>{{ $message }}</small>
-                                @enderror
-                            </label>
-                        @endforeach
+                @php($formFields = collect($page['fields'])->keyBy('name'))
+                <div class="user-modal-body setting-input-form-body {{ $isModernRkbuModal ? 'rkbu-modal-body' : '' }}">
+                    <div class="{{ $isModernRkbuModal ? 'rkbu-modal-fields rkbu-modal-fields--' . $config : 'setting-form-grid' }}">
+                        @if ($config === 'rkbu_sub_kegiatans')
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_kegiatan']])
+                            </div>
+                            <div class="rkbu-modal-row rkbu-modal-row--two">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['kode_sub_kegiatan']])
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_sumber_dana']])
+                            </div>
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['nama_sub_kegiatan']])
+                            </div>
+                            <div class="rkbu-modal-row rkbu-modal-row--two">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['tujuan_sub_kegiatan']])
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['indikator_sub_kegiatan']])
+                            </div>
+                        @elseif ($config === 'rkbu_aktivitas')
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_program']])
+                            </div>
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_sub_kegiatan']])
+                            </div>
+                            <div class="rkbu-modal-row rkbu-modal-row--activity">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['kode_aktivitas']])
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['nama_aktivitas']])
+                            </div>
+                        @elseif ($config === 'rkbu_sub_kategori_rkbus')
+                            <div class="rkbu-modal-row rkbu-modal-row--two">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_kategori_rkbu']])
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_sub_kategori_rekening']])
+                            </div>
+                            <div class="rkbu-modal-row rkbu-modal-row--two">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['kode_sub_kategori_rkbu']])
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['status']])
+                            </div>
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['nama_sub_kategori_rkbu']])
+                            </div>
+                        @elseif ($config === 'rkbu_rekening_belanjas')
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_aktivitas']])
+                            </div>
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['kode_rekening_belanja']])
+                            </div>
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['nama_rekening_belanja']])
+                            </div>
+                        @elseif (in_array($config, ['rkbu_jenis_belanjas', 'rkbu_programs', 'rkbu_kategori_rekenings'], true))
+                            <div class="rkbu-modal-row rkbu-modal-row--activity">
+                                @foreach ($page['fields'] as $field)
+                                    @include('master_backend.setting_rkbu.partials.form-field', ['field' => $field])
+                                @endforeach
+                            </div>
+                        @elseif ($config === 'rkbu_jenis_kategori_rkbus')
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_jenis_belanja']])
+                            </div>
+                            <div class="rkbu-modal-row rkbu-modal-row--activity">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['kode_jenis_kategori_rkbu']])
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['nama_jenis_kategori_rkbu']])
+                            </div>
+                        @elseif ($config === 'rkbu_kegiatans')
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_program']])
+                            </div>
+                            <div class="rkbu-modal-row rkbu-modal-row--activity">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['kode_kegiatan']])
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['nama_kegiatan']])
+                            </div>
+                        @elseif ($config === 'rkbu_obyek_belanjas')
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_jenis_kategori_rkbu']])
+                            </div>
+                            <div class="rkbu-modal-row rkbu-modal-row--activity">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['kode_obyek_belanja']])
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['nama_obyek_belanja']])
+                            </div>
+                        @elseif ($config === 'rkbu_kategori_rkbus')
+                            <div class="rkbu-modal-row rkbu-modal-row--two">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_jenis_kategori_rkbu']])
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_obyek_belanja']])
+                            </div>
+                            <div class="rkbu-modal-row rkbu-modal-row--activity">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['kode_kategori_rkbu']])
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['nama_kategori_rkbu']])
+                            </div>
+                        @elseif ($config === 'rkbu_sub_kategori_rekenings')
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['id_kategori_rekening']])
+                            </div>
+                            <div class="rkbu-modal-row rkbu-modal-row--activity">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['kode_sub_kategori_rekening']])
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['nama_sub_kategori_rekening']])
+                            </div>
+                        @else
+                            @foreach ($page['fields'] as $field)
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $field])
+                            @endforeach
+                        @endif
                     </div>
                 </div>
-                <footer class="user-modal-footer"><button type="button" class="user-cancel-button"
+                @if ($isModernRkbuModal)
+                    <footer class="user-modal-footer rkbu-modal-footer"><span><em>*</em> Wajib diisi</span><div><button type="button" class="user-cancel-button"
+                        data-close-modal>Batal</button><button type="submit" class="user-save-button"><svg>
+                            <use href="#icon-check" />
+                        </svg><span id="recordSubmitText">Simpan data</span></button></div></footer>
+                @else
+                    <footer class="user-modal-footer"><button type="button" class="user-cancel-button"
                         data-close-modal>Batal</button><button type="submit" class="user-save-button"><svg>
                             <use href="#icon-check" />
                         </svg><span id="recordSubmitText">Simpan data</span></button></footer>
+                @endif
             </form>
         </section>
     </div>
@@ -594,6 +680,9 @@
         <link rel="stylesheet" href="{{ asset('css/user-admin.css') }}">
     @else
         <style>{!! file_get_contents(resource_path('css/user-admin.css')) !!}</style>
+    @endif
+    @if (is_file(public_path('css/rkbu-create-modal.css')))
+        <link rel="stylesheet" href="{{ asset('css/rkbu-create-modal.css') }}?v={{ filemtime(public_path('css/rkbu-create-modal.css')) }}">
     @endif
 @endpush
 @push('scripts')

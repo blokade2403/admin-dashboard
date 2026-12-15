@@ -1,0 +1,44 @@
+.setting-input-modern-backdrop{padding:18px;background:rgba(15,23,42,.58);backdrop-filter:blur(4px)}
+.setting-input-modern-modal{width:min(620px,100%);height:auto;max-height:min(90vh,820px);min-height:0;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 24px 70px #02061740}
+.setting-input-modern-modal--komponens{width:min(760px,100%)}
+.setting-input-modern-modal>.user-modal-header{align-items:flex-start;min-height:91px;padding:20px 23px;border-bottom:1px solid #edf1f6;background:#fff}
+.setting-input-modern-modal .modal-heading-icon{width:44px;height:44px;display:grid;place-items:center;flex:none;border:1px solid #dbeafe;border-radius:12px;background:#eff6ff;color:#2563eb}
+.setting-input-modern-modal .modal-heading-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.setting-input-modern-modal--komponens .modal-heading-icon{border-color:#dbeafe;background:#eff6ff;color:#2563eb}
+.setting-input-modern-modal--uraian_satus .modal-heading-icon{border-color:#e0e7ff;background:#eef2ff;color:#4f46e5}
+.setting-input-modern-modal--uraian_duas .modal-heading-icon{border-color:#ede9fe;background:#f5f3ff;color:#7c3aed}
+.setting-input-modern-modal--ppns .modal-heading-icon{border-color:#d1fae5;background:#ecfdf5;color:#059669}
+.setting-input-modern-modal .modal-eyebrow{color:#2563eb;font-size:9px;font-weight:800;letter-spacing:.11em}
+.setting-input-modern-modal--uraian_satus .modal-eyebrow{color:#4f46e5}
+.setting-input-modern-modal--uraian_duas .modal-eyebrow{color:#7c3aed}
+.setting-input-modern-modal--ppns .modal-eyebrow{color:#059669}
+.setting-input-modern-modal .user-modal-header h2{margin-top:5px;color:#0f172a;font-size:18px;letter-spacing:-.025em}
+.setting-input-modern-modal .user-modal-header p{margin-top:4px;color:#64748b;font-size:10px}
+.setting-input-modern-modal .user-modal-close{width:32px;height:32px;border:1px solid #e2e8f0;background:#fff}
+.setting-input-modern-modal .user-modal-close:hover{background:#f1f5f9}
+.setting-input-modern-body{display:grid;align-content:start;gap:16px;flex:1;min-height:0;padding:22px 24px;overflow:auto;background:#f8fafc}
+.setting-input-modern-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.setting-input-modern-fields .field-wide{grid-column:1/-1}
+.setting-input-modern-modal .admin-field,.setting-input-modern-field{min-width:0;gap:7px;color:#334155;font-size:11px;font-weight:700}
+.setting-input-modern-modal .admin-field>span{color:#475569;font-size:10px;font-weight:600;line-height:1.4}
+.setting-input-modern-modal .setting-input-field-label{display:flex;align-items:center;gap:3px;width:fit-content;color:#334155!important;font-size:11px!important;font-weight:700!important}
+.setting-input-modern-modal .admin-field em{margin-left:2px;color:#f43f5e;font-style:normal}
+.setting-input-modern-modal .admin-field input,.setting-input-modern-modal .admin-field select,.setting-input-modern-modal .admin-field textarea,.setting-input-modern-modal .admin-field .searchable-select-input{width:100%;height:43px;padding:0 13px;border:1px solid #dbe3ef;border-radius:11px;background:#fff;color:#1e293b;font:500 11px "Plus Jakarta Sans",Inter,"Segoe UI",sans-serif;outline:0;transition:border-color .16s,background .16s,box-shadow .16s}
+.setting-input-modern-modal .admin-field input::placeholder,.setting-input-modern-modal .admin-field textarea::placeholder,.setting-input-modern-modal .admin-field .searchable-select-input{color:#94a3b8}
+.setting-input-modern-modal .admin-field input:focus,.setting-input-modern-modal .admin-field textarea:focus,.setting-input-modern-modal .admin-field .searchable-select:focus-within .searchable-select-input{border-color:#3b82f6;box-shadow:0 0 0 4px #3b82f61a}
+.setting-input-modern-modal .admin-field .searchable-select{width:100%}
+.setting-input-modern-modal .admin-field .searchable-select-input{padding-right:40px;color:#1e293b;cursor:pointer}
+.setting-input-modern-modal .admin-field .searchable-select.has-value .searchable-select-input{color:#1e293b}
+.setting-input-modern-modal .admin-field .searchable-select:after{right:15px;top:16px}
+.setting-input-modern-modal .admin-field textarea{height:auto;min-height:105px;padding:12px 13px;resize:vertical;line-height:1.5}
+.setting-input-modern-modal .admin-field>small{color:#be123c;font-size:9px;font-weight:500}
+.setting-input-modern-modal--komponens .admin-field input[name^="kode_"]{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px}
+.setting-input-modern-modal--komponens .admin-field input[name="harga_barang"]{font-variant-numeric:tabular-nums}
+.setting-input-modern-footer{align-items:center;justify-content:flex-end;gap:9px;padding:14px 24px;border-top:1px solid #edf1f6;background:#fff}
+.setting-input-modern-modal .setting-input-modern-footer button{height:39px;padding:0 15px;border-radius:10px;font-size:10px}
+.setting-input-modern-modal .setting-input-modern-footer .user-cancel-button:hover{background:#f8fafc}
+.setting-input-modern-modal .setting-input-modern-footer .user-save-button{gap:7px;padding:0 18px;border-color:#2563eb;background:#2563eb;box-shadow:0 4px 10px #2563eb30}
+.setting-input-modern-modal .setting-input-modern-footer .user-save-button:hover{background:#1d4ed8}
+.setting-input-modern-modal .setting-input-modern-footer .user-save-button svg{width:15px;height:15px}
+@media(max-width:600px){.setting-input-modern-backdrop{padding:9px}.setting-input-modern-modal,.setting-input-modern-modal--komponens{width:100%;max-height:95vh;border-radius:14px}.setting-input-modern-modal>.user-modal-header{min-height:78px;padding:14px}.setting-input-modern-modal .modal-heading-icon{width:37px;height:37px}.setting-input-modern-modal .user-modal-header h2{font-size:16px}.setting-input-modern-body{padding:16px 14px}.setting-input-modern-fields{grid-template-columns:minmax(0,1fr);gap:14px}.setting-input-modern-fields .field-wide{grid-column:auto}.setting-input-modern-footer{padding:11px 14px}.setting-input-modern-modal .setting-input-modern-footer button{flex:1}}
+@media(prefers-reduced-motion:reduce){.setting-input-modern-modal .admin-field input,.setting-input-modern-modal .admin-field select,.setting-input-modern-modal .admin-field textarea{transition:none}}

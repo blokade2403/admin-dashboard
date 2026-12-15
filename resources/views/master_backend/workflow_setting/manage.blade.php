@@ -219,37 +219,113 @@
     </section>
     @endif
 </main>
-<div class="user-modal-backdrop" id="recordModal" hidden><section class="user-modal user-modal-large" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle"><div class="user-modal-header"><span class="modal-heading-icon"><svg><use href="#{{ $page['icon'] }}"/></svg></span><div class="modal-heading-copy"><span class="modal-eyebrow">SI-PENGUIN · KONFIGURASI</span><h2 id="recordModalTitle">Tambah {{ $page['title'] }}</h2><p id="recordModalDescription">Lengkapi informasi konfigurasi.</p></div><button type="button" class="user-modal-close" data-close-modal aria-label="Tutup modal"><svg><use href="#icon-close"/></svg></button></div>
+<div class="user-modal-backdrop {{ $config === 'workflow_steps' ? 'workflow-step-modal-backdrop' : '' }}" id="recordModal" hidden><section class="user-modal user-modal-large {{ $config === 'workflow_steps' ? 'workflow-step-modal' : '' }}" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle"><div class="user-modal-header"><span class="modal-heading-icon"><svg><use href="#{{ $page['icon'] }}"/></svg></span><div class="modal-heading-copy"><span class="modal-eyebrow">SI-PENGUIN · KONFIGURASI</span><h2 id="recordModalTitle">Tambah {{ $page['title'] }}</h2><p id="recordModalDescription">{{ $config === 'workflow_steps' ? 'Isi data yang diperlukan, lalu simpan perubahan.' : 'Lengkapi informasi konfigurasi.' }}</p></div><button type="button" class="user-modal-close" data-close-modal aria-label="Tutup modal"><svg><use href="#icon-close"/></svg></button></div>
 <form id="recordForm" method="post" action="{{ $storeUrl }}" @if($page['enctype'] ?? false) enctype="multipart/form-data" @endif data-store-url="{{ $storeUrl }}" data-update-url-template="{{ $updateUrlTemplate }}" data-validation-id="{{ $oldRecordId }}" data-has-errors="{{ $errors->any() ? '1' : '0' }}" data-page-type="{{ $config }}" data-add-label="Tambah {{ $page['title'] }}" data-record-label="{{ $recordLabel }}" novalidate>@csrf<input type="hidden" name="_record_id" id="recordId" value="{{ $oldRecordId }}"><input type="hidden" name="_method" id="recordMethod" value="">
-    <div class="user-modal-body setting-input-form-body"><div class="setting-form-grid">
-        @foreach($page['fields'] as $field)
-            <div class="admin-field {{ $field['type'] === 'textarea' || ($field['type'] === 'file' && $config !== 'judul_headers') ? 'field-wide' : '' }}"><span class="admin-field-label">{{ $field['label'] }} @if($field['required'] ?? true)<em>*</em>@endif</span>
-                @if($field['type'] === 'select')
-                    <select name="{{ $field['name'] }}" @if($field['required'] ?? true) required @endif><option value="">Pilih {{ strtolower($field['label']) }}</option>@foreach(($optionSets[$field['options']] ?? collect()) as $option)<option value="{{ data_get($option, $field['value']) }}" @selected((string)old($field['name']) === (string)data_get($option, $field['value']))>{{ ($field['code'] ?? null) ? data_get($option, $field['code']).' · ' : '' }}{{ data_get($option, $field['text']) }}</option>@endforeach</select>
-                @elseif($field['type'] === 'choice')
-                    <select name="{{ $field['name'] }}" @if($field['required'] ?? true) required @endif><option value="">Pilih {{ strtolower($field['label']) }}</option>@foreach($field['choices'] as $value => $label)<option value="{{ $value }}" @selected((string)old($field['name']) === (string)$value)>{{ $label }}</option>@endforeach</select>
-                @elseif($field['type'] === 'textarea')
-                    <textarea name="{{ $field['name'] }}" rows="3" @if($field['required'] ?? true) required @endif maxlength="5000">{{ old($field['name']) }}</textarea>
-                @elseif($field['type'] === 'file')
-                    @if($config === 'judul_headers')
-                        <div class="judul-image-upload" data-image-preview-wrapper data-image-field="{{ $field['name'] }}">
-                            <div class="judul-image-preview"><img data-image-preview alt="Pratinjau {{ $field['label'] }}" hidden><div data-image-empty><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg><strong>Belum ada gambar</strong><small>Pratinjau akan tampil di sini</small></div></div>
-                            <label class="judul-image-picker"><input type="file" name="{{ $field['name'] }}" accept=".jpg,.jpeg,.png,image/jpeg,image/png" data-image-input @if($field['required'] ?? true) required @endif><span class="judul-image-picker-icon" aria-hidden="true">+</span><span><b>Pilih gambar</b><small>JPG atau PNG, maksimal 2 MB</small></span></label>
-                            <span class="judul-image-status" data-image-status>Saat edit, gambar lama dipertahankan jika tidak memilih gambar baru.</span>
-                        </div>
+    @if($config === 'workflow_steps')
+        @php($workflowFields = collect($page['fields'])->keyBy('name'))
+        <div class="user-modal-body setting-input-form-body workflow-step-modal-body">
+            <section class="workflow-modal-section" aria-labelledby="workflowBasicHeading">
+                <header class="workflow-modal-section-heading"><span class="workflow-modal-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M10 13h5M10 17h5"/></svg></span><h3 id="workflowBasicHeading">Informasi Dasar</h3></header>
+                <div class="workflow-modal-grid workflow-modal-grid-basic">
+                    @foreach(['workflow_id', 'step_order'] as $fieldName)
+                        @php($field = $workflowFields[$fieldName])
+                        @include('master_backend.workflow_setting.partials.workflow-step-field', ['field' => $field, 'optionSets' => $optionSets])
+                    @endforeach
+                </div>
+            </section>
+
+            <section class="workflow-modal-section" aria-labelledby="workflowValidatorHeading">
+                <header class="workflow-modal-section-heading"><span class="workflow-modal-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M23 11h-6"/></svg></span><h3 id="workflowValidatorHeading">Konfigurasi Validator</h3><span class="workflow-modal-section-hint">Penentu pihak yang menyetujui</span></header>
+                @php($validatorField = $workflowFields['validator_type'])
+                <fieldset class="workflow-validator-options">
+                    <legend>Jenis Validator <em>*</em></legend>
+                    <div class="workflow-validator-choice-grid">
+                        @foreach(['role' => 'Role', 'position' => 'Jabatan', 'user' => 'User Spesifik', 'hierarchy' => 'Hierarki'] as $value => $label)
+                            <label class="workflow-choice-card">
+                                <input type="radio" name="{{ $validatorField['name'] }}" value="{{ $value }}" required @checked((string)old($validatorField['name'], 'role') === $value)>
+                                <span><svg viewBox="0 0 24 24" aria-hidden="true">@if($value === 'role')<path d="M12 3 19 6v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/>@elseif($value === 'position')<path d="M4 7h16v13H4zM9 7V4h6v3M4 12h16M10 12v2h4v-2"/>@elseif($value === 'user')<circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>@else<path d="M12 3 19 6v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M12 7v5l3 2"/>@endif</svg>{{ $label }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    @error($validatorField['name'])<small class="workflow-modal-error">{{ $message }}</small>@enderror
+                </fieldset>
+                <div class="workflow-modal-grid">
+                    @foreach(['role_id', 'validator_role_id', 'hierarchy_level', 'position_id'] as $fieldName)
+                        @php($field = $workflowFields[$fieldName])
+                        @include('master_backend.workflow_setting.partials.workflow-step-field', ['field' => $field, 'optionSets' => $optionSets])
+                    @endforeach
+                </div>
+            </section>
+
+            <section class="workflow-modal-section" aria-labelledby="workflowApprovalHeading">
+                <header class="workflow-modal-section-heading"><span class="workflow-modal-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h10M4 19h6"/><path d="m16 15 2 2 4-4"/></svg></span><h3 id="workflowApprovalHeading">Aturan Persetujuan</h3></header>
+                @php($approvalField = $workflowFields['approval_type'])
+                <fieldset class="workflow-approval-options">
+                    <legend>Tipe Persetujuan <em>*</em></legend>
+                    <div class="workflow-approval-choice-grid">
+                        @foreach(['sequential' => ['Berurutan', 'Menunggu tahap sebelumnya selesai sebelum diproses.'], 'parallel' => ['Paralel', 'Dapat disetujui bersamaan dengan tahap lain yang sejajar.']] as $value => $choice)
+                            <label class="workflow-approval-card">
+                                <input type="radio" name="{{ $approvalField['name'] }}" value="{{ $value }}" required @checked((string)old($approvalField['name'], 'sequential') === $value)>
+                                <span class="workflow-approval-icon"><svg viewBox="0 0 24 24" aria-hidden="true">@if($value === 'sequential')<path d="M5 4v7h7M5 11l4-4M5 11l4 4M12 18h7"/>@else<circle cx="12" cy="12" r="2"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><path d="m10.5 10.5-4-4M13.5 10.5l4-4M12 14v6"/>@endif</svg></span>
+                                <span class="workflow-approval-copy"><strong>{{ $choice[0] }}</strong><small>{{ $choice[1] }}</small></span>
+                            </label>
+                        @endforeach
+                    </div>
+                    @error($approvalField['name'])<small class="workflow-modal-error">{{ $message }}</small>@enderror
+                </fieldset>
+                <div class="workflow-flag-grid">
+                    @foreach(['is_required' => ['Step Wajib', 'Tidak dapat dilewati', '1'], 'is_pptk_step' => ['Step PPTK', 'Validasi khusus PPTK', '0']] as $fieldName => $setting)
+                        @php($field = $workflowFields[$fieldName])
+                        <fieldset class="workflow-flag-card">
+                            <legend>{{ $setting[0] }} @if($field['required'] ?? true)<em>*</em>@endif</legend>
+                            <small>{{ $setting[1] }}</small>
+                            <div class="workflow-flag-options">
+                                @foreach($field['choices'] as $value => $label)
+                                    <label><input type="radio" name="{{ $field['name'] }}" value="{{ $value }}" @checked((string)old($field['name'], $setting[2]) === (string)$value)><span>{{ $label }}</span></label>
+                                @endforeach
+                            </div>
+                            @error($field['name'])<small class="workflow-modal-error">{{ $message }}</small>@enderror
+                        </fieldset>
+                    @endforeach
+                </div>
+            </section>
+        </div>
+    @else
+        <div class="user-modal-body setting-input-form-body"><div class="setting-form-grid">
+            @foreach($page['fields'] as $field)
+                <div class="admin-field {{ $field['type'] === 'textarea' || ($field['type'] === 'file' && $config !== 'judul_headers') ? 'field-wide' : '' }}"><span class="admin-field-label">{{ $field['label'] }} @if($field['required'] ?? true)<em>*</em>@endif</span>
+                    @if($field['type'] === 'select')
+                        <select name="{{ $field['name'] }}" @if($field['required'] ?? true) required @endif><option value="">Pilih {{ strtolower($field['label']) }}</option>@foreach(($optionSets[$field['options']] ?? collect()) as $option)<option value="{{ data_get($option, $field['value']) }}" @selected((string)old($field['name']) === (string)data_get($option, $field['value']))>{{ ($field['code'] ?? null) ? data_get($option, $field['code']).' · ' : '' }}{{ data_get($option, $field['text']) }}</option>@endforeach</select>
+                    @elseif($field['type'] === 'choice')
+                        <select name="{{ $field['name'] }}" @if($field['required'] ?? true) required @endif><option value="">Pilih {{ strtolower($field['label']) }}</option>@foreach($field['choices'] as $value => $label)<option value="{{ $value }}" @selected((string)old($field['name']) === (string)$value)>{{ $label }}</option>@endforeach</select>
+                    @elseif($field['type'] === 'textarea')
+                        <textarea name="{{ $field['name'] }}" rows="3" @if($field['required'] ?? true) required @endif maxlength="5000">{{ old($field['name']) }}</textarea>
+                    @elseif($field['type'] === 'file')
+                        @if($config === 'judul_headers')
+                            <div class="judul-image-upload" data-image-preview-wrapper data-image-field="{{ $field['name'] }}">
+                                <div class="judul-image-preview"><img data-image-preview alt="Pratinjau {{ $field['label'] }}" hidden><div data-image-empty><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg><strong>Belum ada gambar</strong><small>Pratinjau akan tampil di sini</small></div></div>
+                                <label class="judul-image-picker"><input type="file" name="{{ $field['name'] }}" accept=".jpg,.jpeg,.png,image/jpeg,image/png" data-image-input @if($field['required'] ?? true) required @endif><span class="judul-image-picker-icon" aria-hidden="true">+</span><span><b>Pilih gambar</b><small>JPG atau PNG, maksimal 2 MB</small></span></label>
+                                <span class="judul-image-status" data-image-status>Saat edit, gambar lama dipertahankan jika tidak memilih gambar baru.</span>
+                            </div>
+                        @else
+                            <input type="file" name="{{ $field['name'] }}" accept=".jpg,.jpeg,.png,image/jpeg,image/png" @if($field['required'] ?? true) required @endif><span>Format JPG atau PNG, maksimal 2 MB. Saat edit, biarkan kosong untuk mempertahankan berkas lama.</span>
+                        @endif
                     @else
-                        <input type="file" name="{{ $field['name'] }}" accept=".jpg,.jpeg,.png,image/jpeg,image/png" @if($field['required'] ?? true) required @endif><span>Format JPG atau PNG, maksimal 2 MB. Saat edit, biarkan kosong untuk mempertahankan berkas lama.</span>
+                        <input type="{{ $field['type'] }}" name="{{ $field['name'] }}" @if($field['required'] ?? true) required @endif maxlength="255" @if(isset($field['min'])) min="{{ $field['min'] }}" @endif value="{{ old($field['name']) }}" autocomplete="off">
                     @endif
-                @else
-                    <input type="{{ $field['type'] }}" name="{{ $field['name'] }}" @if($field['required'] ?? true) required @endif maxlength="255" @if(isset($field['min'])) min="{{ $field['min'] }}" @endif value="{{ old($field['name']) }}" autocomplete="off">
-                @endif
-                @error($field['name'])<small>{{ $message }}</small>@enderror
-            </div>
-        @endforeach
-    </div></div><footer class="user-modal-footer"><button type="button" class="user-cancel-button" data-close-modal>Batal</button><button type="submit" class="user-save-button"><svg><use href="#icon-check"/></svg><span id="recordSubmitText">Simpan data</span></button></footer>
+                    @error($field['name'])<small>{{ $message }}</small>@enderror
+                </div>
+            @endforeach
+        </div></div>
+    @endif
+    @if($config === 'workflow_steps')
+        <footer class="user-modal-footer workflow-step-modal-footer"><span><em>*</em> Menandakan kolom wajib diisi</span><div><button type="button" class="user-cancel-button" data-close-modal>Batal</button><button type="submit" class="user-save-button"><svg><use href="#icon-check"/></svg><span id="recordSubmitText">Simpan data</span></button></div></footer>
+    @else
+        <footer class="user-modal-footer"><button type="button" class="user-cancel-button" data-close-modal>Batal</button><button type="submit" class="user-save-button"><svg><use href="#icon-check"/></svg><span id="recordSubmitText">Simpan data</span></button></footer>
+    @endif
 </form></section></div>
 <div class="user-drawer-backdrop" id="recordDrawer" hidden><aside class="user-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="recordDrawerTitle"><header class="user-drawer-header"><div class="user-drawer-title-icon"><svg><use href="#{{ $page['icon'] }}"/></svg></div><div class="user-drawer-heading"><span class="user-table-kicker">RINGKASAN KONFIGURASI</span><h2 id="recordDrawerTitle">Detail {{ $page['title'] }}</h2><p id="recordDrawerSubtitle">Data yang tersimpan</p></div><button type="button" class="user-modal-close" data-close-drawer aria-label="Tutup detail"><svg><use href="#icon-close"/></svg></button></header><div class="user-drawer-body" id="recordDrawerBody"></div><footer class="user-drawer-footer"><button type="button" class="user-cancel-button" data-close-drawer>Tutup</button><button type="button" class="user-save-button" id="drawerEditButton"><svg><use href="#icon-edit"/></svg>Edit data</button></footer></aside></div>
 <div class="ui-confirm-backdrop" id="uiConfirm" hidden><section class="ui-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="uiConfirmTitle" aria-describedby="uiConfirmMessage"><span class="ui-confirm-icon"><svg><use href="#icon-shield"/></svg></span><h2 id="uiConfirmTitle">Konfirmasi tindakan</h2><p id="uiConfirmMessage">Pastikan data yang dimasukkan sudah benar.</p><div class="ui-confirm-actions"><button type="button" class="ui-confirm-cancel" id="uiConfirmCancel">Batal</button><button type="button" class="ui-confirm-accept" id="uiConfirmAccept">Ya, lanjutkan</button></div></section></div>
 @endsection
-@push('styles')<link rel="stylesheet" href="{{ asset('css/user-admin.css') }}">@if($config === 'judul_headers')<link rel="stylesheet" href="{{ asset('css/judul-header-form.css') }}">@endif @if(in_array($config, ['workflow_steps','workflow_step_sub_kategori_rkbu','position_sub_kategori_rkbu'], true))<link rel="stylesheet" href="{{ asset('css/workflow-step-list.css') }}">@endif @endpush
-@push('scripts')<script src="{{ asset('js/user-admin.js') }}" defer></script>@endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('css/user-admin.css') }}">@if($config === 'judul_headers')<link rel="stylesheet" href="{{ asset('css/judul-header-form.css') }}">@endif @if($config === 'workflow_steps')<link rel="stylesheet" href="{{ asset('css/workflow-step-modal.css') }}">@endif @if(in_array($config, ['workflow_steps','workflow_step_sub_kategori_rkbu','position_sub_kategori_rkbu'], true))<link rel="stylesheet" href="{{ asset('css/workflow-step-list.css') }}">@endif @endpush
+@push('scripts')<script src="{{ asset('js/user-admin.js') }}?v={{ filemtime(public_path('js/user-admin.js')) }}" defer></script>@endpush

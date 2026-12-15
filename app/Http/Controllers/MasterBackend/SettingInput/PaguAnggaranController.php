@@ -72,6 +72,11 @@ class PaguAnggaranController extends Controller
             'sisa_rkbu' => (float) $pagus->sum(fn ($pagu) => (float) $pagu->jumlah_pagu - (float) $pagu->rkbu_terpakai),
             'sisa_usulan' => (float) $pagus->sum(fn ($pagu) => (float) $pagu->jumlah_pagu - (float) $pagu->usulan_terpakai),
         ];
+        $paguTotalsByScope = PaguAnggaran::query()
+            ->selectRaw('tahun_anggaran_id, jenis_sumber_dana, SUM(jumlah_pagu) as pagu_total')
+            ->groupBy('tahun_anggaran_id', 'jenis_sumber_dana')
+            ->get()
+            ->mapWithKeys(fn ($pagu) => [$pagu->tahun_anggaran_id . '::' . $pagu->jenis_sumber_dana => (float) $pagu->pagu_total]);
 
         return view('master_backend.setting_input.manage', [
             'config' => 'pagu_anggaran',
@@ -81,6 +86,7 @@ class PaguAnggaranController extends Controller
             'tahunAnggaranId' => $tahunAnggaranId,
             'rekenings' => $this->rekeningOptions(),
             'summary' => $summary,
+            'paguTotalsByScope' => $paguTotalsByScope,
         ]);
     }
 

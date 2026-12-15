@@ -63,6 +63,7 @@
     $updateUrlTemplate = route($page['route'] . '.update', '__ID__');
     $hasDelete = true;
     $hasStatus = in_array($config, ['tahun_anggarans', 'tanggal_perencanaans', 'ppns'], true);
+    $isModernSettingInputModal = in_array($config, ['komponens', 'uraian_satus', 'uraian_duas', 'ppns'], true);
     $activeCount = $hasStatus
         ? $records->filter(fn($record) => ($record->status ?? null) === 'aktif')->count()
         : $records->count();
@@ -530,13 +531,13 @@
         </section>
     </div>
 
-    <div class="user-modal-backdrop" id="recordModal" hidden>
-        <section class="user-modal user-modal-large" role="dialog" aria-modal="true"
+    <div class="user-modal-backdrop {{ in_array($config, ['pagu_anggaran', 'pagu_subkategori'], true) ? 'pagu-modal-backdrop' : '' }} {{ $isModernSettingInputModal ? 'setting-input-modern-backdrop' : '' }}" id="recordModal" hidden>
+        <section class="user-modal user-modal-large {{ in_array($config, ['pagu_anggaran', 'pagu_subkategori'], true) ? 'pagu-config-modal' : '' }} {{ $isModernSettingInputModal ? 'setting-input-modern-modal setting-input-modern-modal--' . $config : '' }}" role="dialog" aria-modal="true"
             aria-labelledby="recordModalTitle">
             <div class="user-modal-header"><span class="modal-heading-icon"><svg>
                         <use href="#{{ $page['icon'] }}" />
                     </svg></span>
-                <div class="modal-heading-copy"><span class="modal-eyebrow">SI-PENGUIN · SETTING USER</span>
+                <div class="modal-heading-copy"><span class="modal-eyebrow">SI-PENGUIN · {{ $isModernSettingInputModal ? 'SETTING INPUT' : 'SETTING USER' }}</span>
                     <h2 id="recordModalTitle">{{ $page['add'] }}</h2>
                     <p id="recordModalDescription">Lengkapi informasi master data.</p>
                 </div><button type="button" class="user-modal-close" data-close-modal aria-label="Tutup modal"><svg>
@@ -547,11 +548,109 @@
                 data-update-url-template="{{ $updateUrlTemplate }}" data-validation-id="{{ old('_record_id') }}"
                 data-has-errors="{{ $errors->any() ? '1' : '0' }}" data-page-type="{{ $config }}"
                 data-add-label="{{ $page['add'] }}" data-record-label="{{ strtolower($page['title']) }}"
-                data-edit-requires-reason="{{ $config === 'pagu_subkategori' ? '1' : '0' }}" novalidate>@csrf<input
+                data-edit-requires-reason="{{ $config === 'pagu_subkategori' ? '1' : '0' }}"
+                class="{{ in_array($config, ['pagu_anggaran', 'pagu_subkategori'], true) ? 'pagu-modal-form' : '' }}" novalidate>@csrf<input
                     type="hidden" name="_record_id" id="recordId" value="{{ old('_record_id') }}"><input
                     type="hidden" name="_method" id="recordMethod" value="">
-                <div class="user-modal-body setting-input-form-body">
-                    @if ($config === 'tahun_anggarans')
+                <div class="user-modal-body setting-input-form-body {{ in_array($config, ['pagu_anggaran', 'pagu_subkategori'], true) ? 'pagu-modal-body' : '' }} {{ $isModernSettingInputModal ? 'setting-input-modern-body' : '' }}">
+                    @if ($config === 'pagu_anggaran')
+                        <section class="pagu-modal-section" aria-labelledby="paguAccountSection">
+                            <header class="pagu-modal-section-heading"><span class="pagu-modal-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h4"/></svg></span><h3 id="paguAccountSection">Detail Rekening &amp; Sumber Dana</h3></header>
+                            <div class="pagu-modal-grid">
+                                <label class="pagu-modal-field"><span>Tahun Anggaran <em>*</em></span>
+                                    <select id="paguYearSelect" name="tahun_anggaran_id" data-create-default="{{ $tahunAnggaranId ?? '' }}" aria-label="Tahun Anggaran" required>
+                                        <option value="">Pilih tahun anggaran</option>
+                                        @foreach ($tahunAnggarans as $year)
+                                            <option value="{{ $year->id }}" data-pagu-blud-total="{{ $paguTotalsByScope->get($year->id . '::BLUD', 0) }}" data-pagu-non-blud-total="{{ $paguTotalsByScope->get($year->id . '::Non BLUD', 0) }}" @selected(old('tahun_anggaran_id', $tahunAnggaranId) === $year->id)>{{ $year->nama_tahun_anggaran }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('tahun_anggaran_id')<small class="pagu-modal-error">{{ $message }}</small>@enderror
+                                </label>
+                                <div class="pagu-modal-field pagu-source-field">
+                                    <div class="pagu-modal-label-row"><label for="paguSourceSelect">Sumber Dana <em>*</em></label><span class="pagu-source-badge" data-pagu-source-badge>Belum dipilih</span></div>
+                                    <select id="paguSourceSelect" name="jenis_sumber_dana" data-pagu-source-select aria-label="Sumber Dana" required>
+                                        <option value="">Pilih sumber dana</option>
+                                        <option value="BLUD" @selected(old('jenis_sumber_dana') === 'BLUD')>BLUD</option>
+                                        <option value="Non BLUD" @selected(old('jenis_sumber_dana') === 'Non BLUD')>Non BLUD</option>
+                                    </select>
+                                    @error('jenis_sumber_dana')<small class="pagu-modal-error">{{ $message }}</small>@enderror
+                                </div>
+                                <label class="pagu-modal-field pagu-modal-field-wide"><span>Rekening Belanja <em>*</em></span>
+                                    <select id="paguAccountSelect" name="id_kode_rekening_belanja" aria-label="Rekening Belanja" required>
+                                        <option value="">Pilih kode &amp; uraian rekening belanja...</option>
+                                        @foreach ($rekenings as $rekening)
+                                            <option value="{{ $rekening->id_kode_rekening_belanja }}" @selected(old('id_kode_rekening_belanja') === $rekening->id_kode_rekening_belanja)>{{ $rekening->kode_rekening_belanja }} · {{ $rekening->nama_rekening_belanja }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('id_kode_rekening_belanja')<small class="pagu-modal-error">{{ $message }}</small>@enderror
+                                </label>
+                            </div>
+                        </section>
+                        <section class="pagu-modal-section" aria-labelledby="paguAmountSection">
+                            <header class="pagu-modal-section-heading"><span class="pagu-modal-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg></span><h3 id="paguAmountSection">Alokasi Nominal Pagu</h3></header>
+                            <div class="pagu-modal-field">
+                                <div class="pagu-modal-label-row"><label for="paguAmountInput">Jumlah Pagu <em>*</em></label><span class="pagu-amount-helper" data-pagu-amount-helper>Rp 0</span></div>
+                                <div class="pagu-currency-control"><span>Rp</span><input id="paguAmountInput" data-pagu-amount type="text" inputmode="decimal" required placeholder="0"></div>
+                                <input type="hidden" name="jumlah_pagu" data-pagu-amount-value value="{{ old('jumlah_pagu') }}">
+                                @error('jumlah_pagu')<small class="pagu-modal-error">{{ $message }}</small>@enderror
+                                <div class="pagu-quick-actions"><span>Tambah cepat:</span><button type="button" data-pagu-amount-add="25000000">+25 Jt</button><button type="button" data-pagu-amount-add="100000000">+100 Jt</button><button type="button" data-pagu-amount-add="500000000">+500 Jt</button><button type="button" class="pagu-quick-reset" data-pagu-amount-reset>Reset</button></div>
+                            </div>
+                            <div class="pagu-budget-preview" data-pagu-budget-preview>
+                                <div class="pagu-budget-preview-heading"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 6"/></svg>Pagu terdaftar saat ini</span><strong data-pagu-current-total>Rp 0</strong></div>
+                                <div class="pagu-budget-track"><span data-pagu-progress></span></div>
+                                <div class="pagu-budget-preview-footer"><span>Total setelah penambahan ini:</span><strong data-pagu-projected-total>Rp 0</strong></div>
+                            </div>
+                        </section>
+                    @elseif ($config === 'pagu_subkategori')
+                        <section class="pagu-modal-section" aria-labelledby="paguSubcategorySection">
+                            <header class="pagu-modal-section-heading"><span class="pagu-modal-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h4"/></svg></span><h3 id="paguSubcategorySection">Klasifikasi Anggaran</h3></header>
+                            <div class="pagu-modal-grid">
+                                <label class="pagu-modal-field"><span>Tahun Anggaran <em>*</em></span>
+                                    <select id="paguYearSelect" name="tahun_anggaran_id" data-create-default="{{ $yearId ?? '' }}" aria-label="Tahun Anggaran" required>
+                                        <option value="">Pilih tahun anggaran</option>
+                                        @foreach ($years as $year)
+                                            <option value="{{ $year->id }}" @selected(old('tahun_anggaran_id', $yearId) === $year->id)>{{ $year->nama_tahun_anggaran }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('tahun_anggaran_id')<small class="pagu-modal-error">{{ $message }}</small>@enderror
+                                </label>
+                                <div class="pagu-modal-field pagu-source-field">
+                                    <div class="pagu-modal-label-row"><label for="paguSourceSelect">Sumber Dana <em>*</em></label><span class="pagu-source-badge" data-pagu-source-badge>Belum dipilih</span></div>
+                                    <select id="paguSourceSelect" name="jenis_sumber_dana" data-pagu-source-select aria-label="Sumber Dana" required>
+                                        <option value="">Pilih sumber dana</option>
+                                        <option value="BLUD" @selected(old('jenis_sumber_dana', request('jenis_sumber_dana')) === 'BLUD')>BLUD</option>
+                                        <option value="Non BLUD" @selected(old('jenis_sumber_dana', request('jenis_sumber_dana')) === 'Non BLUD')>Non BLUD</option>
+                                    </select>
+                                    @error('jenis_sumber_dana')<small class="pagu-modal-error">{{ $message }}</small>@enderror
+                                </div>
+                                <label class="pagu-modal-field pagu-modal-field-wide"><span>Sub Kategori RKBU <em>*</em></span>
+                                    <select id="paguSubcategorySelect" name="sub_kategori_rkbu_id" aria-label="Sub Kategori RKBU" required>
+                                        <option value="">Pilih kode &amp; nama sub kategori RKBU...</option>
+                                        @foreach ($subkategoris as $sub)
+                                            <option value="{{ $sub->id_sub_kategori_rkbu }}" data-used-scopes="{{ $usedSubcategoryScopes->get($sub->id_sub_kategori_rkbu, '') }}" @selected(old('sub_kategori_rkbu_id') === $sub->id_sub_kategori_rkbu)>{{ $sub->kode_sub_kategori_rkbu }} · {{ $sub->nama_sub_kategori_rkbu }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('sub_kategori_rkbu_id')<small class="pagu-modal-error">{{ $message }}</small>@enderror
+                                </label>
+                            </div>
+                        </section>
+                        <section class="pagu-modal-section" aria-labelledby="paguAmountReasonSection">
+                            <header class="pagu-modal-section-heading"><span class="pagu-modal-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 10h4M7 14h2M16 10v4"/></svg></span><h3 id="paguAmountReasonSection">Nominal &amp; Keterangan</h3></header>
+                            <div class="pagu-modal-field">
+                                <div class="pagu-modal-label-row"><label for="paguAmountInput">Jumlah Pagu <em>*</em></label><span class="pagu-amount-helper" data-pagu-amount-helper>Rp 0</span></div>
+                                <div class="pagu-currency-control"><span>Rp</span><input id="paguAmountInput" data-pagu-amount type="text" inputmode="decimal" required placeholder="0"></div>
+                                <input type="hidden" name="jumlah_pagu" data-pagu-amount-value value="{{ old('jumlah_pagu') }}">
+                                @error('jumlah_pagu')<small class="pagu-modal-error">{{ $message }}</small>@enderror
+                                <div class="pagu-quick-actions"><span>Cepat:</span><button type="button" data-pagu-amount-add="10000000">+10 Jt</button><button type="button" data-pagu-amount-add="50000000">+50 Jt</button><button type="button" data-pagu-amount-add="100000000">+100 Jt</button><button type="button" class="pagu-quick-reset" data-pagu-amount-reset>Reset</button></div>
+                            </div>
+                            <div class="pagu-modal-field pagu-reason-field">
+                                <div class="pagu-modal-label-row"><label for="paguReasonInput">Alasan Perubahan</label><span class="pagu-reason-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Wajib saat edit</span></div>
+                                <textarea id="paguReasonInput" name="alasan" rows="3" maxlength="2000" data-pagu-char-count placeholder="Jelaskan alasan perubahan atau penetapan pagu...">{{ old('alasan') }}</textarea>
+                                <div class="pagu-char-count"><span data-pagu-char-count-value>0</span> / 2000</div>
+                                @error('alasan')<small class="pagu-modal-error">{{ $message }}</small>@enderror
+                            </div>
+                        </section>
+                    @elseif ($config === 'tahun_anggarans')
                         <div class="setting-form-grid"><label class="admin-field">Nama Tahun Anggaran <em>*</em><input
                                     name="nama_tahun_anggaran" required maxlength="255"
                                     value="{{ old('nama_tahun_anggaran') }}" placeholder="Contoh: 2027">
@@ -631,101 +730,8 @@
                                 @enderror
                             </label>
                         </div>
-                    @elseif($config === 'pagu_anggaran')
-                        <div class="setting-form-grid"><label class="admin-field">Tahun Anggaran <em>*</em><select
-                                    name="tahun_anggaran_id" data-create-default="{{ $tahunAnggaranId ?? '' }}"
-                                    required>
-                                    <option value="">Pilih tahun anggaran</option>
-                                    @foreach ($tahunAnggarans as $year)
-                                        <option value="{{ $year->id }}" @selected(old('tahun_anggaran_id', $tahunAnggaranId) === $year->id)>
-                                            {{ $year->nama_tahun_anggaran }}</option>
-                                    @endforeach
-                                </select>
-                                @error('tahun_anggaran_id')
-                                    <small>{{ $message }}</small>
-                                @enderror
-                            </label>
-                            <label class="admin-field">Rekening Belanja <em>*</em><select name="id_kode_rekening_belanja"
-                                    required>
-                                    <option value="">Pilih rekening</option>
-                                    @foreach ($rekenings as $rekening)
-                                        <option value="{{ $rekening->id_kode_rekening_belanja }}"
-                                            @selected(old('id_kode_rekening_belanja') === $rekening->id_kode_rekening_belanja)>{{ $rekening->kode_rekening_belanja }} ·
-                                            {{ $rekening->nama_rekening_belanja }}</option>
-                                    @endforeach
-                                </select>
-                                @error('id_kode_rekening_belanja')
-                                    <small>{{ $message }}</small>
-                                @enderror
-                            </label>
-                            <label class="admin-field">Sumber Dana <em>*</em><select name="jenis_sumber_dana" required>
-                                    <option value="">Pilih sumber dana</option>
-                                    <option value="BLUD" @selected(old('jenis_sumber_dana') === 'BLUD')>BLUD</option>
-                                    <option value="Non BLUD" @selected(old('jenis_sumber_dana') === 'Non BLUD')>Non BLUD</option>
-                                </select>
-                                @error('jenis_sumber_dana')
-                                    <small>{{ $message }}</small>
-                                @enderror
-                            </label>
-                            <label class="admin-field">Jumlah Pagu <em>*</em><input name="jumlah_pagu" type="number"
-                                    min="0" step="0.01" required value="{{ old('jumlah_pagu') }}"
-                                    placeholder="0.00">
-                                @error('jumlah_pagu')
-                                    <small>{{ $message }}</small>
-                                @enderror
-                            </label>
-                        </div>
-                    @elseif($config === 'pagu_subkategori')
-                        <div class="setting-form-grid"><label class="admin-field">Tahun Anggaran <em>*</em><select
-                                    name="tahun_anggaran_id" data-create-default="{{ $yearId ?? '' }}" required>
-                                    <option value="">Pilih tahun anggaran</option>
-                                    @foreach ($years as $year)
-                                        <option value="{{ $year->id }}" @selected(old('tahun_anggaran_id', $yearId) === $year->id)>
-                                            {{ $year->nama_tahun_anggaran }}</option>
-                                    @endforeach
-                                </select>
-                                @error('tahun_anggaran_id')
-                                    <small>{{ $message }}</small>
-                                @enderror
-                            </label>
-                            <label class="admin-field">Sumber Dana <em>*</em><select name="jenis_sumber_dana" required>
-                                    <option value="">Pilih sumber dana</option>
-                                    <option value="BLUD" @selected(old('jenis_sumber_dana', request('jenis_sumber_dana')) === 'BLUD')>BLUD</option>
-                                    <option value="Non BLUD" @selected(old('jenis_sumber_dana', request('jenis_sumber_dana')) === 'Non BLUD')>Non BLUD</option>
-                                </select>
-                                @error('jenis_sumber_dana')
-                                    <small>{{ $message }}</small>
-                                @enderror
-                            </label>
-                            <label class="admin-field">Sub Kategori RKBU <em>*</em><select name="sub_kategori_rkbu_id"
-                                    required>
-                                    <option value="">Pilih sub kategori</option>
-                                    @foreach ($subkategoris as $sub)
-                                        <option value="{{ $sub->id_sub_kategori_rkbu }}" data-used-scopes="{{ $usedSubcategoryScopes->get($sub->id_sub_kategori_rkbu, '') }}" @selected(old('sub_kategori_rkbu_id') === $sub->id_sub_kategori_rkbu)>
-                                            {{ $sub->kode_sub_kategori_rkbu }} · {{ $sub->nama_sub_kategori_rkbu }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('sub_kategori_rkbu_id')
-                                    <small>{{ $message }}</small>
-                                @enderror
-                            </label>
-                            <label class="admin-field">Jumlah Pagu <em>*</em><input name="jumlah_pagu" type="number"
-                                    min="0" step="0.01" required value="{{ old('jumlah_pagu') }}"
-                                    placeholder="0.00">
-                                @error('jumlah_pagu')
-                                    <small>{{ $message }}</small>
-                                @enderror
-                            </label>
-                            <label class="admin-field field-wide">Alasan Perubahan <span>wajib saat edit</span>
-                                <textarea name="alasan" rows="3" maxlength="2000" placeholder="Jelaskan alasan perubahan pagu">{{ old('alasan') }}</textarea>
-                                @error('alasan')
-                                    <small>{{ $message }}</small>
-                                @enderror
-                            </label>
-                        </div>
                     @elseif($config === 'komponens')
-                        <div class="setting-form-grid"><label class="admin-field">Jenis Kategori RKBU <em>*</em><select
+                        <div class="setting-form-grid setting-input-modern-fields"><label class="admin-field field-wide"><span class="setting-input-field-label">Jenis Kategori RKBU <em>*</em></span><select
                                     name="id_jenis_kategori_rkbu" required>
                                     <option value="">Pilih kategori</option>
                                     @foreach ($jenis_kategori_rkbu as $kategori)
@@ -738,59 +744,59 @@
                                     <small>{{ $message }}</small>
                                 @enderror
                             </label>
-                            <label class="admin-field">Kode Barang <em>*</em><input name="kode_barang" required
-                                    maxlength="255" value="{{ old('kode_barang') }}">
+                            <label class="admin-field"><span class="setting-input-field-label">Kode Barang <em>*</em></span><input name="kode_barang" required
+                                    maxlength="255" value="{{ old('kode_barang') }}" placeholder="Contoh: 1.1.01.01">
                                 @error('kode_barang')
                                     <small>{{ $message }}</small>
                                 @enderror
                             </label>
-                            <label class="admin-field">Kode Komponen <em>*</em><input name="kode_komponen" required
-                                    maxlength="255" value="{{ old('kode_komponen') }}">
+                            <label class="admin-field"><span class="setting-input-field-label">Kode Komponen <em>*</em></span><input name="kode_komponen" required
+                                    maxlength="255" value="{{ old('kode_komponen') }}" placeholder="Contoh: KMP-001">
                                 @error('kode_komponen')
                                     <small>{{ $message }}</small>
                                 @enderror
                             </label>
-                            <label class="admin-field">Nama Barang <em>*</em><input name="nama_barang" required
-                                    maxlength="255" value="{{ old('nama_barang') }}">
+                            <label class="admin-field field-wide"><span class="setting-input-field-label">Nama Barang <em>*</em></span><input name="nama_barang" required
+                                    maxlength="255" value="{{ old('nama_barang') }}" placeholder="Masukkan nama barang...">
                                 @error('nama_barang')
                                     <small>{{ $message }}</small>
                                 @enderror
                             </label>
-                            <label class="admin-field">Satuan <em>*</em><input name="satuan" required maxlength="255"
-                                    value="{{ old('satuan') }}">
+                            <label class="admin-field"><span class="setting-input-field-label">Satuan <em>*</em></span><input name="satuan" required maxlength="255"
+                                    value="{{ old('satuan') }}" placeholder="Contoh: Unit">
                                 @error('satuan')
                                     <small>{{ $message }}</small>
                                 @enderror
                             </label>
-                            <label class="admin-field">Harga Barang <em>*</em><input name="harga_barang" type="number"
-                                    min="0" step="1" required value="{{ old('harga_barang') }}">
+                            <label class="admin-field"><span class="setting-input-field-label">Harga Barang <em>*</em></span><input name="harga_barang" type="number"
+                                    min="0" step="1" required value="{{ old('harga_barang') }}" placeholder="0">
                                 @error('harga_barang')
                                     <small>{{ $message }}</small>
                                 @enderror
                             </label>
-                            <label class="admin-field field-wide">Spesifikasi <em>*</em>
-                                <textarea name="spek" rows="4" required>{{ old('spek') }}</textarea>
+                            <label class="admin-field field-wide"><span class="setting-input-field-label">Spesifikasi <em>*</em></span>
+                                <textarea name="spek" rows="4" required placeholder="Tuliskan spesifikasi atau detail komponen...">{{ old('spek') }}</textarea>
                                 @error('spek')
                                     <small>{{ $message }}</small>
                                 @enderror
                             </label>
                         </div>
                     @elseif($config === 'uraian_satus')
-                        <label class="admin-field">Nama Uraian 1 <em>*</em><input name="nama_uraian_1" required
+                        <label class="admin-field setting-input-modern-field"><span class="setting-input-field-label">Nama Uraian 1 <em>*</em></span><input name="nama_uraian_1" required
                                 maxlength="255" value="{{ old('nama_uraian_1') }}" placeholder="Masukkan nama uraian">
                             @error('nama_uraian_1')
                                 <small>{{ $message }}</small>
                             @enderror
                         </label>
                     @elseif($config === 'uraian_duas')
-                        <label class="admin-field">Nama Uraian 2 <em>*</em><input name="nama_uraian_2" required
+                        <label class="admin-field setting-input-modern-field"><span class="setting-input-field-label">Nama Uraian 2 <em>*</em></span><input name="nama_uraian_2" required
                                 maxlength="255" value="{{ old('nama_uraian_2') }}" placeholder="Masukkan nama uraian">
                             @error('nama_uraian_2')
                                 <small>{{ $message }}</small>
                             @enderror
                         </label>
                     @else
-                        <div class="setting-form-grid"><label class="admin-field">Persentase PPN <em>*</em><span>Masukkan
+                        <div class="setting-form-grid setting-input-modern-fields"><label class="admin-field"><span class="setting-input-field-label">Persentase PPN <em>*</em></span><span>Masukkan
                                     angka persen, tanpa tanda %</span><input name="ppn" type="number" min="0"
                                     max="100" step="0.01" required value="{{ old('ppn') }}"
                                     placeholder="Contoh: 11">
@@ -798,7 +804,7 @@
                                     <small>{{ $message }}</small>
                                 @enderror
                             </label>
-                            <label class="admin-field">Status <em>*</em><select name="status" required>
+                            <label class="admin-field"><span class="setting-input-field-label">Status <em>*</em></span><select name="status" required>
                                     <option value="aktif" @selected(old('status', 'aktif') === 'aktif')>Aktif</option>
                                     <option value="tidak aktif" @selected(old('status') === 'tidak aktif')>Tidak Aktif</option>
                                 </select>
@@ -809,10 +815,14 @@
                         </div>
                     @endif
                 </div>
-                <footer class="user-modal-footer"><button type="button" class="user-cancel-button"
-                        data-close-modal>Batal</button><button type="submit" class="user-save-button"><svg>
-                            <use href="#icon-check" />
-                        </svg><span id="recordSubmitText">Simpan Data</span></button></footer>
+                @if (in_array($config, ['pagu_anggaran', 'pagu_subkategori'], true))
+                    <footer class="user-modal-footer pagu-modal-footer"><span><em>*</em> Kolom wajib diisi</span><div><button type="button" class="user-cancel-button" data-close-modal>Batal</button><button type="submit" class="user-save-button"><svg><use href="#icon-check" /></svg><span id="recordSubmitText">Simpan data</span></button></div></footer>
+                @else
+                    <footer class="user-modal-footer {{ $isModernSettingInputModal ? 'setting-input-modern-footer' : '' }}"><button type="button" class="user-cancel-button"
+                            data-close-modal>Batal</button><button type="submit" class="user-save-button"><svg>
+                                <use href="#icon-check" />
+                            </svg><span id="recordSubmitText">Simpan Data</span></button></footer>
+                @endif
             </form>
         </section>
     </div>
@@ -856,10 +866,16 @@
     @else
         <style>{!! file_get_contents(resource_path('css/user-admin.css')) !!}</style>
     @endif
+    @if (in_array($config, ['pagu_anggaran', 'pagu_subkategori'], true))
+        <link rel="stylesheet" href="{{ asset('css/pagu-form-modal.css') }}">
+    @endif
+    @if ($isModernSettingInputModal && is_file(public_path('css/setting-input-modern-modal.css')))
+        <link rel="stylesheet" href="{{ asset('css/setting-input-modern-modal.css') }}?v={{ filemtime(public_path('css/setting-input-modern-modal.css')) }}">
+    @endif
 @endpush
 @push('scripts')
     @if (is_file(public_path('js/user-admin.js')))
-        <script src="{{ asset('js/user-admin.js') }}" defer></script>
+        <script src="{{ asset('js/user-admin.js') }}?v={{ filemtime(public_path('js/user-admin.js')) }}" defer></script>
     @else
         <script>{!! file_get_contents(resource_path('js/user-admin.js')) !!}</script>
     @endif
