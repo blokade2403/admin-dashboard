@@ -94,14 +94,14 @@ Route::middleware('auth')->group(function () {
     Route::view('/modul', 'portal.index')->name('module-portal');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::prefix('rkbu/change-requests')->name('rkbu.change-requests.')->controller(RkbuChangeRequestController::class)->group(function () {
-        Route::get('/', 'index')->middleware('checkRole:Operator,Perencana,Super Admin')->name('index');
-        Route::get('/create', 'create')->middleware('checkRole:Operator')->name('create');
-        Route::post('/', 'store')->middleware('checkRole:Operator')->name('store');
-        Route::get('/package/create', [RkbuTransferPackageController::class, 'create'])->middleware('checkRole:Operator')->name('package.create');
-        Route::post('/package', [RkbuTransferPackageController::class, 'store'])->middleware('checkRole:Operator')->name('package.store');
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/package/create', [RkbuTransferPackageController::class, 'create'])->name('package.create');
+        Route::post('/package', [RkbuTransferPackageController::class, 'store'])->name('package.store');
         Route::get('/{id}/report', [RkbuTransferPackageController::class, 'report'])->whereUuid('id')->name('package.report');
-        Route::post('/{id}/decision', 'decide')->middleware('checkRole:Perencana,Super Admin')->whereUuid('id')->name('decision');
-        Route::get('/{id}/letter', 'download')->middleware('checkRole:Operator,Perencana,Super Admin')->whereUuid('id')->name('letter');
+        Route::post('/{id}/decision', 'decide')->whereUuid('id')->name('decision');
+        Route::get('/{id}/letter', 'download')->whereUuid('id')->name('letter');
     });
     Route::prefix('perencanaan/tugas')->name('perencanaan.tugas.')->middleware('checkRole:Perencana,Super Admin')->controller(TugasPerencanaanController::class)->group(function () {
         Route::get('/', 'index')->name('index');
@@ -238,6 +238,9 @@ Route::middleware('auth')->group(function () {
                 '/approval',
                 [WorkflowApprovalController::class, 'index']
             )->name('index');
+
+            Route::get('/transfer-approval', [WorkflowApprovalController::class, 'transferApprovalIndex'])->name('transfer-approval');
+            Route::get('/transfer-approval/history', [RkbuChangeRequestController::class, 'transferHistory'])->name('transfer-approval.history');
 
             Route::get(
                 '/approval/data',

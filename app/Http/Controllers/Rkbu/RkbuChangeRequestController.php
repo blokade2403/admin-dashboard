@@ -17,6 +17,7 @@ use App\Models\Rkbu\RkbuDetailPegawai;
 use App\Models\Rkbu\RkbuDetailPersediaan;
 use App\Services\Workflow\PaguAnggaranService;
 use App\Services\Workflow\RkbuTransferPackageService;
+use App\Services\Workflow\UsulanBelanjaBalanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -37,16 +38,19 @@ class RkbuChangeRequestController extends Controller
     {
         $user = $request->user();
         $canReview = $this->canReview($user);
-        abort_unless($canReview || $user->hasRole('Operator'), 403);
+        $canConfirmTransfer = app(RkbuTransferPackageService::class)->canConfirm($user);
+        $canSubmitTransferPackage = $this->isTransferRequester($user);
+        $canViewAll = $canReview || $canConfirmTransfer;
+        abort_unless($canViewAll || $canSubmitTransferPackage, 403);
 
         $baseQuery = RkbuChangeRequest::query()
             ->with(['requester', 'confirmer', 'rkbu', 'subKategori', 'lines.rkbu', 'lines.subKategori', 'lines.createdRkbu'])
             ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
-            ->when(! $canReview, fn ($query) => $query->where('requested_by', $user->id));
+            ->when(! $canViewAll, fn ($query) => $query->where('requested_by', $user->id));
 
         $counts = RkbuChangeRequest::query()
             ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
-            ->when(! $canReview, fn ($query) => $query->where('requested_by', $user->id))
+            ->when(! $canViewAll, fn ($query) => $query->where('requested_by', $user->id))
             ->selectRaw('status, COUNT(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
@@ -87,7 +91,48 @@ class RkbuChangeRequestController extends Controller
             if ($detail) $changeRequest->execution_url = route('rkbu.' . $changeRequest->module . '.edit', [$detail->id, 'change_request_id' => $changeRequest->id]);
         });
 
-        return view('rkbu.change-requests.index', ['requests' => $requests, 'canReview' => $canReview, 'modules' => self::MODULES, 'counts' => $counts, 'filters' => $request->only('q', 'status')]);
+        return view('rkbu.change-requests.index', ['requests' => $requests, 'canReview' => $canViewAll, 'canReviewRegular' => $canReview, 'canConfirmTransfer' => $canConfirmTransfer, 'canSubmitTransferPackage' => $canSubmitTransferPackage, 'modules' => self::MODULES, 'counts' => $counts, 'filters' => $request->only('q', 'status')]);
+    }
+
+    public function transferHistory(Request $request)
+    {
+        $user = $request->user();
+        $canReview = $this->canReview($user);
+        $canConfirmTransfer = app(RkbuTransferPackageService::class)->canConfirm($user);
+        $canViewAll = $canReview || $canConfirmTransfer;
+        $assignmentIds = $user->assignments()->where('is_active', true)->pluck('id');
+        abort_unless($canViewAll || $user->hasRole('Operator') || $assignmentIds->isNotEmpty(), 403);
+
+        $query = RkbuChangeRequest::query()
+            ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
+            ->where('jenis_permintaan', 'paket_pergeseran')
+            ->with(['tahunAnggaran', 'requester', 'confirmer', 'lines.rkbu', 'lines.createdRkbu', 'lines.subKategori', 'workflowInstance.approvals.validatorUser', 'workflowInstance.approvals.position', 'workflowInstance.approvals.workflowStep']);
+        if (! $canViewAll) {
+            $query->where(function ($scope) use ($user) {
+                $scope->where('requested_by', $user->id)
+                    ->orWhereHas('workflowInstance.approvals', fn ($approvals) => $approvals
+                        ->where(fn ($assigned) => $assigned->where('validator_user_id', $user->id)
+                            ->orWhereIn('position_assignment_id', $assignmentIds)));
+            });
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status'));
+        }
+        if ($request->filled('q')) {
+            $query->where(function ($search) use ($request) {
+                $term = '%' . addcslashes(trim((string) $request->input('q')), '%_\\') . '%';
+                $search->where('id', 'like', $term)->orWhere('nama_barang', 'like', $term)
+                    ->orWhereHas('requester', fn ($requester) => $requester->where('nama', 'like', $term));
+            });
+        }
+        $packages = $query->latest()->paginate(20)->withQueryString();
+
+        return view('workflow.transfer-approval.history', [
+            'packages' => $packages,
+            'statusCounts' => RkbuChangeRequest::query()->where('tahun_anggaran_id', session('tahun_anggaran_id'))
+                ->where('jenis_permintaan', 'paket_pergeseran')->when(! $canViewAll, fn ($scope) => $scope->where('requested_by', $user->id))
+                ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
+        ]);
     }
 
     public function create(Request $request)
@@ -99,12 +144,49 @@ class RkbuChangeRequestController extends Controller
         abort_unless(app(PaguAnggaranService::class)->phaseOrder($yearId) >= 2, 403, 'Permintaan perubahan hanya tersedia pada fase Perubahan dan sesudahnya.');
 
         $records = collect();
+        $isKspRequester = $this->isTransferRequester($request->user());
+        $requesterUnitId = $isKspRequester ? $this->transferRequesterUnitId($request->user()) : null;
+        $approvedRkbuIds = $isKspRequester ? $this->approvedRkbuIdsForRequester() : collect();
         foreach (self::MODULES as $moduleKey => $moduleConfig) {
             $records = $records->merge($moduleConfig['model']::query()
                 ->with('rkbu.subKategoriRkbu')
-                ->whereHas('rkbu', fn ($query) => $query->where('tahun_anggaran_id', $yearId)->where('created_by', $request->user()->id))
-                ->orderByDesc('created_at')->get()->each(fn ($record) => $record->request_module = $moduleKey));
+                ->whereHas('rkbu', function ($query) use ($yearId, $request, $isKspRequester, $requesterUnitId, $approvedRkbuIds) {
+                    $query->where('tahun_anggaran_id', $yearId);
+                    if ($isKspRequester) {
+                        $query->where(function ($scope) use ($requesterUnitId, $approvedRkbuIds) {
+                            $scope->where('unit_id', $requesterUnitId)->orWhereIn('id', $approvedRkbuIds);
+                        })->where(function ($approved) {
+                            $approved->where('status', 'approved')
+                                ->orWhereHas('workflowInstances', fn ($workflow) => $workflow->where('status', 'approved'));
+                        });
+                    } else {
+                        $query->where('created_by', $request->user()->id);
+                    }
+                })
+                ->orderByDesc('created_at')->get()->each(function ($record) use ($moduleKey) {
+                    $record->request_module = $moduleKey;
+                    $record->request_quantity = $moduleKey === 'pegawai'
+                        ? (float) ($record->bulan ?? $record->jumlah_volume ?? 0)
+                        : ($moduleKey === 'persediaan'
+                            ? (float) ($record->rencana_pengadaan_tahun_x1 ?? $record->jumlah_volume ?? 0)
+                            : (float) ($record->volume_1 ?? 1));
+                    $record->request_volume_1 = (float) ($record->volume_1 ?? 1);
+                    $record->request_volume_2 = (float) ($record->volume_2 ?: 1);
+                    $record->request_unit_1 = (string) ($record->satuan_1 ?? '');
+                    $record->request_unit_2 = (string) ($record->satuan_2 ?? '');
+                    $record->request_price = (float) ($record->harga_satuan ?? 0);
+                    $record->request_ppn = (float) ($record->ppn ?? 0);
+                    $record->request_shift_reduction = (float) ($record->pergeseran_pengurangan ?? 0);
+                    $record->request_salary = (float) ($record->gaji_pokok ?? 0);
+                    $record->request_salary_coefficient = (float) ($record->koefisien_gaji ?? 0);
+                    $record->request_remuneration = (float) ($record->remunerasi ?? 0);
+                    $record->request_remuneration_coefficient = (float) ($record->koefisien_remunerasi ?? 0);
+                    $record->request_bpjs_rate = (float) ($record->bpjs_kesehatan ?? 0)
+                        + (float) ($record->bpjs_tk ?? 0)
+                        + (float) ($record->bpjs_jht ?? 0);
+                }));
         }
+        app(UsulanBelanjaBalanceService::class)->applyToCollection($records);
         $subcategories = SubKategoriRkbu::query()->with('kategori.jenis_kategori_rkbu')->where('status', 'aktif')->orderBy('kode_sub_kategori_rkbu')->get();
         $subcategories->each(function ($subcategory) {
             $type = mb_strtolower((string) $subcategory->kategori?->jenis_kategori_rkbu?->nama_jenis_kategori_rkbu);
@@ -124,6 +206,7 @@ class RkbuChangeRequestController extends Controller
             'module' => $module,
             'requestType' => in_array($request->query('type'), ['penambahan', 'pergeseran'], true) ? $request->query('type') : 'penambahan',
             'records' => $records,
+            'isKspRequester' => $isKspRequester,
             'subcategories' => $subcategories,
             'phaseOrder' => app(PaguAnggaranService::class)->phaseOrder($yearId),
             'phaseName' => TahunAnggaran::with('fase')->find($yearId)?->fase?->nama_fase ?? session('fase_tahun_anggaran', 'Fase aktif'),
@@ -150,7 +233,8 @@ class RkbuChangeRequestController extends Controller
             $rules += [
                 'nama_barang' => ['required', 'string', 'max:255'],
                 'spesifikasi' => ['nullable', 'string', 'max:5000'],
-                'nilai_anggaran_diminta' => ['required', 'numeric', 'min:0', 'max:9999999999999999'],
+                'volume_setelah_pengurangan' => ['required', 'numeric', 'min:0', 'max:999999999'],
+                'nilai_anggaran_diminta' => ['nullable', 'numeric', 'min:0', 'max:9999999999999999'],
             ];
         } else {
             foreach ($this->requestDetailFields((string) $request->input('module')) as $field) {
@@ -207,12 +291,58 @@ class RkbuChangeRequestController extends Controller
         $sourceAccountId = null;
         $sourceFundingSource = null;
         if (! empty($data['rkbu_id'])) {
-            $rkbu = Rkbu::query()->with(['subKategoriRkbu.sub_kategori_rekening', 'subKegiatan', 'jenisBelanja', 'sumberDana'])
-                ->where('tahun_anggaran_id', $yearId)->where('created_by', $request->user()->id)->findOrFail($data['rkbu_id']);
+            $rkbuQuery = Rkbu::query()->with(['subKategoriRkbu.sub_kategori_rekening', 'subKegiatan', 'jenisBelanja', 'sumberDana'])
+                ->where('tahun_anggaran_id', $yearId);
+            if ($this->isTransferRequester($request->user())) {
+                $requesterUnitId = $this->transferRequesterUnitId($request->user());
+                $approvedRkbuIds = $this->approvedRkbuIdsForRequester();
+                $rkbuQuery->where(function ($scope) use ($requesterUnitId, $approvedRkbuIds) {
+                    $scope->where('unit_id', $requesterUnitId)->orWhereIn('id', $approvedRkbuIds);
+                });
+            } else {
+                $rkbuQuery->where('created_by', $request->user()->id);
+            }
+            $rkbu = $rkbuQuery->findOrFail($data['rkbu_id']);
+            if ($this->isTransferRequester($request->user())) {
+                abort_unless($this->isApprovedRkbu($rkbu), 422, 'RKBU asal harus sudah disetujui pada workflow.');
+            }
             $detailExists = self::MODULES[$data['module']]['model']::query()->where('rkbu_id', $rkbu->id)->exists();
             abort_unless($detailExists, 422, 'RKBU asal tidak sesuai dengan modul yang dipilih.');
             $paguService = app(PaguAnggaranService::class);
             $sourceTotal = $paguService->detailTotal($rkbu);
+            $sourceDetail = self::MODULES[$data['module']]['model']::query()->where('rkbu_id', $rkbu->id)->firstOrFail();
+            $balanceService = app(UsulanBelanjaBalanceService::class);
+            $balanceService->applyToDetail($sourceDetail);
+            $quantityBefore = match ($data['module']) {
+                'pegawai' => (float) ($sourceDetail->bulan ?? $sourceDetail->jumlah_volume ?? 0),
+                'persediaan' => (float) ($sourceDetail->rencana_pengadaan_tahun_x1 ?? $sourceDetail->jumlah_volume ?? 0),
+                default => (float) ($sourceDetail->volume_1 ?? 1),
+            };
+            $quantityAfter = (float) $data['volume_setelah_pengurangan'];
+            if ($quantityAfter > $quantityBefore) {
+                throw ValidationException::withMessages(['volume_setelah_pengurangan' => 'Volume setelah pengurangan tidak boleh melebihi volume sebelum.']);
+            }
+            if (in_array($data['module'], ['pegawai', 'persediaan'], true) && $quantityAfter !== floor($quantityAfter)) {
+                throw ValidationException::withMessages(['volume_setelah_pengurangan' => 'Volume pegawai dan persediaan harus berupa bilangan bulat.']);
+            }
+            try {
+                $amountReduced = app(RkbuTransferPackageService::class)->calculateReductionAmount(
+                    $data['module'],
+                    $sourceDetail,
+                    $quantityBefore - $quantityAfter,
+                );
+            } catch (ValidationException $exception) {
+                throw ValidationException::withMessages([
+                    'volume_setelah_pengurangan' => $exception->errors()['source_lines'][0] ?? 'Volume pengurangan tidak valid.',
+                ]);
+            }
+            $data['nilai_anggaran_diminta'] = round($sourceTotal - $amountReduced, 2);
+            $detailPayload = [
+                'volume_sebelum' => $quantityBefore,
+                'volume_setelah_pengurangan' => $quantityAfter,
+                'jumlah_volume_dikurangi' => $quantityBefore - $quantityAfter,
+                'formula_snapshot' => app(RkbuTransferPackageService::class)->formulaSnapshot($data['module'], $sourceDetail),
+            ];
             $sourceAccountId = $paguService->resolveAccountId($rkbu);
             $sourceFundingSource = $rkbu->sumberDana?->nama_sumber_dana;
             $targetAccountId = $paguService->accountIdForSubcategory(
@@ -276,7 +406,7 @@ class RkbuChangeRequestController extends Controller
                 'jenis_sumber_dana' => $data['jenis_sumber_dana'],
                 'nama_barang' => $data['nama_barang'],
                 'spesifikasi' => $data['spesifikasi'] ?? null,
-                'detail_payload' => $data['jenis_permintaan'] === 'penambahan' ? $detailPayload : null,
+                'detail_payload' => $detailPayload ?: null,
                 'nilai_anggaran_diminta' => $data['nilai_anggaran_diminta'],
                 'nilai_anggaran_sebelum' => $sourceTotal,
                 'rekening_belanja_asal_id' => $sourceAccountId,
@@ -297,7 +427,11 @@ class RkbuChangeRequestController extends Controller
 
     public function decide(Request $request, string $id, PaguAnggaranService $paguService)
     {
-        abort_unless($this->canReview($request->user()), 403);
+        $requestRecord = RkbuChangeRequest::query()->where('tahun_anggaran_id', session('tahun_anggaran_id'))->findOrFail($id);
+        $allowed = $requestRecord->jenis_permintaan === 'paket_pergeseran'
+            ? app(RkbuTransferPackageService::class)->canConfirm($request->user())
+            : $this->canReview($request->user());
+        abort_unless($allowed, 403);
         $data = $request->validate([
             'decision' => ['required', 'in:confirmed,rejected'],
             'catatan_konfirmasi' => ['required_if:decision,rejected', 'nullable', 'string', 'max:5000'],
@@ -307,6 +441,9 @@ class RkbuChangeRequestController extends Controller
             $changeRequest = RkbuChangeRequest::query()
                 ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
                 ->where('status', 'pending')->lockForUpdate()->findOrFail($id);
+            if ($changeRequest->jenis_permintaan === 'paket_pergeseran') {
+                abort_unless(app(RkbuTransferPackageService::class)->canConfirm($request->user()), 403, 'Akses konfirmasi tidak lagi sesuai dengan Workflow Step aktif.');
+            }
             $year = $changeRequest->tahunAnggaran()->with('fase')->first();
             $phaseOrder = (int) ($year?->fase?->urutan ?? 1);
             abort_unless($phaseOrder >= 2, 403, 'Permintaan tidak dapat dikonfirmasi pada fase Perencanaan.');
@@ -346,7 +483,8 @@ class RkbuChangeRequestController extends Controller
     public function download(Request $request, string $id)
     {
         $changeRequest = RkbuChangeRequest::findOrFail($id);
-        $canSeeAll = $this->canReview($request->user());
+        $canSeeAll = $this->canReview($request->user())
+            || ($changeRequest->jenis_permintaan === 'paket_pergeseran' && app(RkbuTransferPackageService::class)->canConfirm($request->user()));
         abort_unless($canSeeAll || (string) $changeRequest->requested_by === (string) $request->user()->id, 403);
         abort_unless(Storage::disk('public')->exists($changeRequest->surat_usulan_path), 404);
 
@@ -444,13 +582,50 @@ class RkbuChangeRequestController extends Controller
 
     private function authorizeRequester(Request $request): void
     {
-        abort_unless($request->user()->hasRole('Operator'), 403);
-        abort_unless($request->user()->status_edit === 'aktif', 403, 'Status edit Operator tidak aktif.');
+        $user = $request->user();
+        $isActiveOperator = $user->hasRole('Operator') && $user->status_edit === 'aktif';
+        abort_unless($isActiveOperator || $this->isTransferRequester($user), 403, 'Pengajuan perubahan RKBU hanya dapat dibuat oleh KSP / Ka.Ins atau Operator aktif yang berwenang.');
     }
 
     private function canReview($user): bool
     {
         return $user && ($user->hasRole('Perencana') || $user->hasRole('Super Admin'));
+    }
+
+    private function isTransferRequester($user): bool
+    {
+        if (! $user) return false;
+        $assignment = app(\App\Services\Workflow\PositionAssignmentService::class)->getUserAssignment($user);
+        $level = trim((string) $assignment?->position?->level_jabatan);
+        return $assignment && preg_match('/(^|[^A-Z])KSP([^A-Z]|$)|KA\.?\s*INS/i', $level) === 1;
+    }
+
+    private function transferRequesterUnitId($user): ?string
+    {
+        $assignment = app(\App\Services\Workflow\PositionAssignmentService::class)->getUserAssignment($user);
+        $unitId = $assignment?->position?->unit_id ?? $user?->unit_id;
+        return $unitId ? (string) $unitId : null;
+    }
+
+    private function approvedRkbuIdsForRequester()
+    {
+        $assignments = app(\App\Services\Workflow\PositionAssignmentService::class)->getCurrentAssignments();
+        if ($assignments->isEmpty()) return collect();
+
+        return app(\App\DataTables\Workflow\WorkflowApprovalDataTable::class)
+            ->approvalsForCurrentPosition($assignments)
+            ->where('approvals.status', 'approved')
+            ->whereHas('workflowInstance', fn ($workflow) => $workflow->where('status', 'approved')->whereNull('rkbu_change_request_id'))
+            ->with('workflowInstance')
+            ->get()
+            ->pluck('workflowInstance.dokumen_id')
+            ->filter()->unique()->values();
+    }
+
+    private function isApprovedRkbu(Rkbu $rkbu): bool
+    {
+        return $rkbu->status === 'approved'
+            || $rkbu->workflowInstances()->where('status', 'approved')->exists();
     }
 
     private function subcategoriesForModule(string $module)

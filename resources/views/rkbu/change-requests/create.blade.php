@@ -3,7 +3,7 @@
 @section('breadcrumb', 'Perencanaan / Permintaan Perubahan RKBU')
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261213-1">
-    <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests-form.css') }}?v=20261212-7">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests-form.css') }}?v=20261216-1">
 @endpush
 @section('content')
 @php
@@ -108,14 +108,40 @@
                                     <option value="{{ $record->rkbu_id }}"
                                             data-module="{{ $record->request_module }}"
                                             data-total="{{ (float) $record->total_anggaran }}"
+                                            data-available="{{ (float) $record->sisa_anggaran_rkbu }}"
+                                            data-available-volume="{{ (float) $record->sisa_vol_rkbu }}"
+                                            data-quantity="{{ $record->request_quantity }}"
+                                            data-volume1="{{ $record->request_volume_1 }}"
+                                            data-volume2="{{ $record->request_volume_2 }}"
+                                            data-unit1="{{ $record->request_unit_1 }}"
+                                            data-unit2="{{ $record->request_unit_2 }}"
+                                            data-price="{{ $record->request_price }}"
+                                            data-ppn="{{ $record->request_ppn }}"
+                                            data-salary="{{ $record->request_salary }}"
+                                            data-salary-coefficient="{{ $record->request_salary_coefficient }}"
+                                            data-remuneration="{{ $record->request_remuneration }}"
+                                            data-remuneration-coefficient="{{ $record->request_remuneration_coefficient }}"
+                                            data-bpjs-rate="{{ $record->request_bpjs_rate }}"
                                             data-name="{{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}"
                                             @selected(old('rkbu_id') === $record->rkbu_id)>
                                         {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }} · {{ $record->rkbu?->nomor_rkbu }} · Rp {{ number_format((float) $record->total_anggaran, 0, ',', '.') }}
                                     </option>
                                 @endforeach
                             </select>
-                            <small>Daftar hanya menampilkan RKBU milik Anda pada tahun anggaran aktif yang sesuai dengan modul terpilih.</small>
+                            <small>@if($isKspRequester ?? false)Daftar menampilkan RKBU approved pada unit atau riwayat approval aktif KSP / Ka.Ins untuk tahun anggaran dan modul yang dipilih.@else Daftar hanya menampilkan RKBU milik Anda pada tahun anggaran aktif yang sesuai dengan modul terpilih.@endif</small>
                         </label>
+                        <div class="cr-origin-detail-panel" id="sourceFormulaPanel" hidden aria-live="polite">
+                            <div class="cr-origin-formula-row"><span data-origin-formula>Pilih RKBU asal untuk melihat rincian formula.</span><strong data-origin-total></strong></div>
+                            <div class="cr-origin-balance-row"><span data-origin-balance></span></div>
+                            <div class="cr-origin-component-grid">
+                                <label class="cr-origin-editable-volume"><span data-origin-quantity-label>Vol. Setelah Pengurangan</span><input type="number" data-origin-quantity min="0" step="0.01" value="{{ old('volume_setelah_pengurangan') }}" data-origin-source-id="{{ old('rkbu_id') }}" aria-label="Volume setelah pengurangan"></label>
+                                <div><span>Satuan Vol.</span><strong data-origin-unit1>—</strong></div>
+                                <div><span>Koefisien</span><strong data-origin-coefficient>—</strong></div>
+                                <div><span>Satuan Koef.</span><strong data-origin-unit2>—</strong></div>
+                                <div><span>Harga Satuan (Rp)</span><strong data-origin-price>—</strong></div>
+                                <div><span>PPN</span><strong data-origin-ppn>—</strong></div>
+                            </div>
+                        </div>
                         <label class="rb-field cr-target-field">
                             <span>Subkategori Tujuan <b>*</b></span>
                             <select name="sub_kategori_rkbu_id" required data-searchable id="targetSubcategory">
@@ -362,8 +388,8 @@
                         </div>
                         <label class="rb-field cr-shift-amount" id="shiftAmountField">
                             <span>Total Anggaran Setelah Pengurangan <b>*</b></span>
-                            <input name="nilai_anggaran_diminta" id="shiftAmount" type="number" step="0.01" min="0" placeholder="0" value="{{ old('nilai_anggaran_diminta') }}">
-                            <small id="shiftDeltaNote">Masukkan sisa anggaran RKBU asal setelah pengurangan.</small>
+                            <input name="nilai_anggaran_diminta" id="shiftAmount" type="number" step="0.01" min="0" placeholder="0" value="{{ old('nilai_anggaran_diminta') }}" readonly>
+                            <small id="shiftDeltaNote">Nilai dihitung otomatis dari volume setelah pengurangan.</small>
                         </label>
                     </div>
 
@@ -410,6 +436,7 @@
     const typeButtons = document.querySelectorAll('.cr-mode-switch [data-change-type]');
     const recordField = document.getElementById('sourceRecordField');
     const recordSelect = document.getElementById('sourceRecord');
+    const sourceFormulaPanel = document.getElementById('sourceFormulaPanel');
     const shiftDetails = document.getElementById('shiftDetails');
     const targetSubcategory = document.getElementById('targetSubcategory');
     const additionAmount = document.getElementById('additionAmount');
@@ -546,6 +573,92 @@
         const selectedRecordOption = recordSelect.options[recordSelect.selectedIndex];
         const originBudget = Number(selectedRecordOption?.dataset.total || 0);
         const hasOrigin = shifting && Boolean(recordSelect.value);
+        if (sourceFormulaPanel) {
+            sourceFormulaPanel.hidden = !hasOrigin;
+            if (hasOrigin) {
+                const option = selectedRecordOption;
+                const originModule = option.dataset.module;
+                const quantity = Number(option.dataset.quantity || 0);
+                const volume1 = Number(option.dataset.volume1 || 0);
+                const volume2 = Number(option.dataset.volume2 || 1);
+                const availableVolume = Number(option.dataset.availableVolume || 0);
+                const availableBudget = Number(option.dataset.available || 0);
+                const unit1 = option.dataset.unit1 || 'Unit';
+                const unit2 = option.dataset.unit2 || '';
+                const maxVolume = originModule === 'pegawai' || originModule === 'persediaan'
+                    ? availableVolume
+                    : Math.min(volume1, availableVolume / Math.max(volume2, 1));
+                const afterVolumeInput = sourceFormulaPanel.querySelector('[data-origin-quantity]');
+                if (afterVolumeInput.dataset.originSourceId !== option.value || afterVolumeInput.value === '') {
+                    afterVolumeInput.value = afterVolumeInput.dataset.originSourceId === option.value && afterVolumeInput.value !== ''
+                        ? afterVolumeInput.value
+                        : String(originModule === 'pegawai' || originModule === 'persediaan' ? quantity : volume1);
+                    afterVolumeInput.dataset.originSourceId = option.value;
+                }
+                const currentVolume = originModule === 'pegawai' || originModule === 'persediaan' ? quantity : volume1;
+                const remainingMinimum = Math.max(0, currentVolume - maxVolume);
+                const afterVolume = Number(afterVolumeInput.value || currentVolume);
+                const validAfterVolume = Number.isFinite(afterVolume)
+                    && afterVolume >= remainingMinimum - 0.00001
+                    && afterVolume < currentVolume - 0.00001
+                    && afterVolume <= currentVolume
+                    && (!['pegawai', 'persediaan'].includes(originModule) || Number.isInteger(afterVolume));
+                afterVolumeInput.min = remainingMinimum.toFixed(2);
+                afterVolumeInput.max = currentVolume.toFixed(2);
+                afterVolumeInput.step = ['pegawai', 'persediaan'].includes(originModule) ? '1' : '0.01';
+                afterVolumeInput.setCustomValidity(validAfterVolume ? '' : `Isi volume setelah pengurangan antara ${remainingMinimum} dan kurang dari ${currentVolume}.`);
+                let formula = '';
+                if (originModule === 'pegawai') {
+                    formula = `Formula: ${quantity} bulan · Gaji ${money.format(Number(option.dataset.salary || 0))} × koef. ${Number(option.dataset.salaryCoefficient || 0)} + remunerasi ${money.format(Number(option.dataset.remuneration || 0))} × koef. ${Number(option.dataset.remunerationCoefficient || 0)} + BPJS ${Number(option.dataset.bpjsRate || 0)}%`;
+                } else if (originModule === 'persediaan') {
+                    formula = `Formula: Rencana ${quantity} ${unit1} × ${money.format(Number(option.dataset.price || 0))}${Number(option.dataset.ppn || 0) > 0 ? ` + PPN ${Number(option.dataset.ppn)}%` : ''}`;
+                } else {
+                    formula = `Formula: Vol ${volume1} ${unit1} × ${volume2} ${unit2} × ${money.format(Number(option.dataset.price || 0))}${Number(option.dataset.ppn || 0) > 0 ? ` + PPN ${Number(option.dataset.ppn)}%` : ''}`;
+                }
+                sourceFormulaPanel.querySelector('[data-origin-formula]').textContent = formula;
+                sourceFormulaPanel.querySelector('[data-origin-total]').textContent = `Total Anggaran: ${money.format(originBudget)}`;
+                sourceFormulaPanel.querySelector('[data-origin-balance]').textContent = `Sisa dapat dikurangi: ${money.format(availableBudget)} (maks. ${Number(maxVolume.toFixed(2))} ${originModule === 'pegawai' ? 'bulan' : unit1})`;
+                sourceFormulaPanel.querySelector('[data-origin-quantity-label]').textContent = originModule === 'pegawai' ? 'Bulan Setelah Pengurangan' : (originModule === 'persediaan' ? 'Rencana Setelah Pengurangan' : 'Vol. Setelah Pengurangan');
+                sourceFormulaPanel.querySelector('[data-origin-unit1]').textContent = unit1;
+                sourceFormulaPanel.querySelector('[data-origin-coefficient]').textContent = originModule === 'barjas' || originModule.startsWith('modal_') ? String(volume2) : '—';
+                sourceFormulaPanel.querySelector('[data-origin-unit2]').textContent = unit2 || '—';
+                sourceFormulaPanel.querySelector('[data-origin-price]').textContent = Number(option.dataset.price || 0).toLocaleString('id-ID');
+                sourceFormulaPanel.querySelector('[data-origin-ppn]').textContent = Number(option.dataset.ppn || 0) > 0 ? `${Number(option.dataset.ppn)}% PPN` : 'Tidak dikenakan';
+
+                let calculatedAfter = 0;
+                const shiftReduction = Number(option.dataset.shiftReduction || 0);
+                const price = Number(option.dataset.price || 0);
+                const ppnRate = Number(option.dataset.ppn || 0);
+                if (originModule === 'pegawai') {
+                    const salary = price || Number(option.dataset.salary || 0);
+                    const salaryCoefficient = Number(option.dataset.salaryCoefficient || 0);
+                    const remuneration = Number(option.dataset.remuneration || 0);
+                    const remunerationCoefficient = Number(option.dataset.remunerationCoefficient || 0);
+                    const bpjsRate = Number(option.dataset.bpjsRate || 0);
+                    calculatedAfter = afterVolume * (salary * salaryCoefficient * (1 + bpjsRate / 100) + remuneration * remunerationCoefficient) - shiftReduction;
+                } else if (originModule === 'persediaan') {
+                    calculatedAfter = afterVolume * price * (1 + ppnRate / 100) - shiftReduction;
+                } else {
+                    calculatedAfter = afterVolume * volume2 * price * (1 + ppnRate / 100) - shiftReduction;
+                }
+                calculatedAfter = Math.max(0, Math.round(calculatedAfter * 100) / 100);
+                const reductionAmount = Math.round((originBudget - calculatedAfter) * 100) / 100;
+                const reductionVolume = currentVolume - afterVolume;
+                const volumeMultiplier = originModule === 'pegawai' || originModule === 'persediaan' ? 1 : volume2;
+                const withinBalance = reductionAmount > 0
+                    && reductionAmount <= availableBudget + 0.005
+                    && reductionVolume * volumeMultiplier <= availableVolume + 0.00001;
+                shiftAmountInput.value = validAfterVolume && withinBalance ? calculatedAfter.toFixed(2) : '';
+                if (!withinBalance && validAfterVolume) {
+                    afterVolumeInput.setCustomValidity('Pengurangan melebihi sisa volume atau sisa anggaran yang tersedia.');
+                }
+                if (shiftDeltaNote) {
+                    shiftDeltaNote.textContent = validAfterVolume && withinBalance
+                        ? `Pengurangan ${money.format(reductionAmount)} · Volume tersisa ${Number(afterVolume.toFixed(2))} ${originModule === 'pegawai' ? 'bulan' : unit1}.`
+                        : 'Atur volume agar pengurangan tidak melebihi sisa volume dan anggaran.';
+                }
+            }
+        }
         if (shiftOriginCard) shiftOriginCard.hidden = !hasOrigin;
         if (hasOrigin && shiftOriginAmount) {
             shiftOriginAmount.textContent = money.format(originBudget);

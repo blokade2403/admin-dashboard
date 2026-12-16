@@ -104,8 +104,7 @@ class WorkflowApprovalController extends Controller
         $this->abortAdministrator();
         $module = $request->query('module', 'all');
         abort_unless(in_array($module, ['all', 'barjas', 'pegawai', 'persediaan', 'modal', 'modal-kantor', 'modal-alkes'], true), 404);
-        $approvalType = $request->query('approval_type', 'all');
-        abort_unless(in_array($approvalType, ['all', 'paket_pergeseran'], true), 404);
+        $approvalType = $request->routeIs('workflowapproval.transfer-approval') ? 'paket_pergeseran' : 'all';
         $subKegiatans = SubKegiatan::query()->with('sumber_danas')->orderBy('kode_sub_kegiatan')->get();
 
         return view(
@@ -130,6 +129,12 @@ class WorkflowApprovalController extends Controller
                     ->get(),
             ]
         );
+    }
+
+    public function transferApprovalIndex(Request $request, PaguAnggaranService $paguService)
+    {
+        $request->query->set('approval_type', 'paket_pergeseran');
+        return $this->index($request, $paguService);
     }
 
     private function abortAdministrator(): void
@@ -1302,6 +1307,19 @@ class WorkflowApprovalController extends Controller
         ]);
     }
 
+    private function closePendingPackageApprovals(Approval $decidedApproval): void
+    {
+        $pendingApprovals = Approval::query()->where('workflow_instance_id', $decidedApproval->workflow_instance_id)
+            ->where('id', '!=', $decidedApproval->id)
+            ->where('status', 'pending')
+            ->get();
+        foreach ($pendingApprovals as $pending) {
+            $pending->update(['status' => 'closed', 'is_current' => false, 'closed_at' => now()]);
+            $this->logApprovalAction($pending, null, 'closed', 'Ditutup karena paket dihentikan pada tahap lain.');
+        }
+        $decidedApproval->update(['is_current' => false, 'closed_at' => now()]);
+    }
+
     public function approve(Request $request, $id)
     {
         $this->abortAdministrator();
@@ -1329,6 +1347,11 @@ class WorkflowApprovalController extends Controller
                 $assignment = $this->assignmentForApproval($approval, $assignments);
                 abort_unless($assignment, 403, 'Approval tidak terkait dengan assignment aktif Anda.');
             }
+            if ($approval->workflowInstance?->changeRequest?->jenis_permintaan === 'paket_pergeseran') {
+                $approval->workflowInstance()->lockForUpdate()->firstOrFail();
+                $approval->refresh()->load(['workflowInstance.changeRequest', 'workflowStep']);
+                abort_unless($approval->workflowInstance?->changeRequest?->status === 'confirmed', 409, 'Paket sudah dihentikan atau menunggu konfirmasi ulang.');
+            }
             if ($approval->status != 'pending') {
                 throw new Exception('Approval sudah diproses.');
             }
@@ -1354,6 +1377,39 @@ class WorkflowApprovalController extends Controller
                 )
                 ->orderBy('step_order')
                 ->first();
+
+            $changeRequest = $approval->workflowInstance?->changeRequest;
+            if ($changeRequest?->jenis_permintaan === 'paket_pergeseran'
+                && (int) $approval->workflowStep?->step_order === 2) {
+                $approval->update([
+                    'status' => 'approved',
+                    'catatan' => $request->note,
+                    'approved_at' => now(),
+                    'closed_at' => now(),
+                    'is_current' => false,
+                ]);
+                $this->logApprovalAction($approval, $assignment, 'approved', $request->note);
+                $otherPending = Approval::query()->where('workflow_instance_id', $approval->workflow_instance_id)
+                    ->where('workflow_step_id', $approval->workflow_step_id)->where('status', 'pending')
+                    ->where('is_current', true)->exists();
+                if ($otherPending) {
+                    DB::commit();
+                    return response()->json(['success' => true, 'message' => 'Persetujuan Kabag/Kabid dicatat. Paket menunggu pejabat terdampak lainnya.']);
+                }
+                $director = Approval::query()->where('workflow_instance_id', $approval->workflow_instance_id)
+                    ->where('workflow_step_id', $nextStep?->id)->where('status', 'queued')->lockForUpdate()->first();
+                if (! $nextStep || ! $director) {
+                    throw new Exception('Snapshot assignment Direktur tidak tersedia pada paket ini.');
+                }
+                $director->update(['status' => 'pending', 'is_current' => true, 'received_at' => now()]);
+                $approval->workflowInstance->update([
+                    'status' => 'proses',
+                    'current_step_id' => $nextStep->id,
+                    'current_position_id' => $director->position_id,
+                ]);
+                DB::commit();
+                return response()->json(['success' => true, 'message' => 'Semua Kabag/Kabid menyetujui. Paket diteruskan kepada Direktur.']);
+            }
 
             $nextAssignment = null;
             if ($nextStep) {
@@ -1387,7 +1443,6 @@ class WorkflowApprovalController extends Controller
                 }
             }
 
-            $changeRequest = $approval->workflowInstance?->changeRequest;
             if (! $nextStep && $changeRequest?->jenis_permintaan === 'paket_pergeseran') {
                 if ($changeRequest->status !== 'confirmed') {
                     throw new Exception('Paket pergeseran tidak lagi menunggu approval.');
@@ -1517,6 +1572,11 @@ class WorkflowApprovalController extends Controller
                 $assignment = $this->assignmentForApproval($approval, $assignments);
                 abort_unless($assignment, 403, 'Approval tidak terkait dengan assignment aktif Anda.');
             }
+            if ($approval->workflowInstance?->changeRequest?->jenis_permintaan === 'paket_pergeseran') {
+                $approval->workflowInstance()->lockForUpdate()->firstOrFail();
+                $approval->refresh()->load(['workflowInstance.changeRequest']);
+                abort_unless($approval->status === 'pending', 409, 'Paket sudah dihentikan atau approval sudah diproses.');
+            }
 
             $approval->update([
                 'status' => 'rejected',
@@ -1529,6 +1589,7 @@ class WorkflowApprovalController extends Controller
                     'status' => 'rejected',
                     'catatan_konfirmasi' => $request->note,
                 ]);
+                $this->closePendingPackageApprovals($approval);
             }
 
             $approval->workflowInstance->update([
@@ -1588,6 +1649,11 @@ class WorkflowApprovalController extends Controller
                 $assignment = $this->assignmentForApproval($approval, $assignments);
                 abort_unless($assignment, 403, 'Approval tidak terkait dengan assignment aktif Anda.');
             }
+            if ($approval->workflowInstance?->changeRequest?->jenis_permintaan === 'paket_pergeseran') {
+                $approval->workflowInstance()->lockForUpdate()->firstOrFail();
+                $approval->refresh()->load(['workflowInstance.changeRequest']);
+                abort_unless($approval->status === 'pending', 409, 'Paket sudah dihentikan atau approval sudah diproses.');
+            }
 
             $approval->update([
                 'status' => 'revision',
@@ -1597,9 +1663,10 @@ class WorkflowApprovalController extends Controller
             $this->logApprovalAction($approval, $assignment, 'revision', $request->note);
             if ($approval->workflowInstance?->changeRequest?->jenis_permintaan === 'paket_pergeseran') {
                 $approval->workflowInstance->changeRequest->update([
-                    'status' => 'rejected',
+                    'status' => 'revision',
                     'catatan_konfirmasi' => $request->note,
                 ]);
+                $this->closePendingPackageApprovals($approval);
             }
 
             $approval->workflowInstance->update([

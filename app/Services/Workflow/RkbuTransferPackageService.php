@@ -6,6 +6,9 @@ use App\Models\MasterBackend\SettingInput\SumberDana;
 use App\Models\MasterBackend\SettingInput\PaguSubkategoriRkbu;
 use App\Models\MasterBackend\SettingInput\PaguSubkategoriRkbuHistory;
 use App\Models\MasterBackend\SettingInput\TahunAnggaran;
+use App\Models\MasterBackend\SettingUser\Position;
+use App\Models\MasterBackend\SettingUser\PositionAssignment;
+use App\Models\MasterBackend\UserProfil\User;
 use App\Models\MasterBackend\SettingRkbu\SubKategoriRkbu;
 use App\Models\Rkbu\Rkbu;
 use App\Models\Rkbu\RkbuChangeRequest;
@@ -17,6 +20,7 @@ use App\Models\Rkbu\RkbuDetailPegawai;
 use App\Models\Rkbu\RkbuDetailPersediaan;
 use App\Models\WorkFlow\Approval;
 use App\Models\WorkFlow\WorkflowInstance;
+use App\Models\WorkFlow\Workflow;
 use App\Models\WorkFlow\WorkflowStep;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -268,45 +272,43 @@ class RkbuTransferPackageService
 
     public function startApprovalWorkflow(RkbuChangeRequest $changeRequest): void
     {
-        $sourceLine = $changeRequest->lines()->where('line_type', 'source')->first();
-        $source = $sourceLine?->rkbu;
-        if (! $source) {
-            throw ValidationException::withMessages([
-                'source_lines' => 'RKBU sumber paket tidak ditemukan untuk memulai approval.',
-            ]);
+        $workflow = Workflow::query()->where('modul', 'PERGESERAN RKBU')->first();
+        $steps = $workflow?->steps()->get() ?? collect();
+        $plannerStep = $steps->firstWhere('step_order', 1);
+        $headStep = $steps->firstWhere('step_order', 2);
+        $directorStep = $steps->firstWhere('step_order', 3);
+        if (! $workflow || ! $plannerStep || ! $headStep || ! $directorStep
+            || mb_strtolower((string) $headStep->approval_type) !== 'parallel'
+            || mb_strtolower((string) $directorStep->approval_type) !== 'sequential') {
+            throw ValidationException::withMessages(['workflow' => 'Konfigurasi wajib workflow Pergeseran RKBU harus memiliki step Perencana, validasi Kabag/Kabid paralel, dan persetujuan Direktur berurutan.']);
         }
+        $this->assertSupportedValidator($plannerStep);
+        $this->assertSupportedValidator($headStep);
+        $this->assertSupportedValidator($directorStep);
 
         $requester = $changeRequest->requester;
-        $assignmentService = app(PositionAssignmentService::class);
-        $submitterAssignment = $requester ? $assignmentService->getUserAssignment($requester) : null;
-        $parentPosition = $submitterAssignment?->position
-            ? $assignmentService->getParentPosition($submitterAssignment->position)
-            : null;
-        $validatorAssignment = $parentPosition
-            ? $assignmentService->getAssignmentByPosition($parentPosition->id)
-            : null;
-        if (! $submitterAssignment || ! $parentPosition || ! $validatorAssignment) {
-            throw ValidationException::withMessages([
-                'workflow' => 'Assignment Operator atau pejabat Kabag/Kabid berikutnya belum aktif.',
-            ]);
+        $submitterAssignment = $requester ? $this->activeAssignments()->where('user_id', $requester->id)->first() : null;
+        if (! $submitterAssignment) {
+            throw ValidationException::withMessages(['workflow' => 'Pengaju tidak memiliki assignment aktif. Perbarui assignment sebelum mengonfirmasi paket.']);
+        }
+        $headAssignments = $this->resolveAffectedHeadAssignments($changeRequest, $headStep);
+        if ($headAssignments->isEmpty()) {
+            throw ValidationException::withMessages(['workflow' => 'Tidak ditemukan assignment Kabag/Kabid aktif pada unit yang terdampak. Lengkapi struktur unit sebelum mengonfirmasi paket.']);
+        }
+        $directorAssignment = $this->resolveCommonDirector($headAssignments, $directorStep);
+        if (! $directorAssignment) {
+            throw ValidationException::withMessages(['workflow' => 'Unit terdampak tidak memiliki satu Direktur bersama yang aktif sesuai konfigurasi workflow. Perbaiki struktur jabatan atau konfigurasi step Direktur.']);
         }
 
-        $workflow = app(WorkflowService::class)->getWorkflow('RKBU');
-        $step = app(WorkflowService::class)->getFirstStep($workflow);
-        $hasFollowingStep = WorkflowStep::query()
-            ->where('workflow_id', $workflow->id)
-            ->where('step_order', '>', $step->step_order)
-            ->exists();
-        if (! $hasFollowingStep) {
-            throw ValidationException::withMessages([
-                'workflow' => 'Workflow RKBU harus memiliki tahap lanjutan untuk approval Kabag/Kabid dan Direktur.',
-            ]);
+        $source = $changeRequest->lines()->where('line_type', 'source')->with('rkbu')->first()?->rkbu;
+        $source ??= Rkbu::query()->find($changeRequest->rkbu_id);
+        if (! $source) {
+            throw ValidationException::withMessages(['source_lines' => 'RKBU sumber paket tidak ditemukan untuk memulai approval.']);
         }
-
         $instance = WorkflowInstance::query()->create([
             'workflow_id' => $workflow->id,
-            'current_step_id' => $step->id,
-            'current_position_id' => $validatorAssignment->position_id,
+            'current_step_id' => $headStep->id,
+            'current_position_id' => $headAssignments->first()->position_id,
             'dokumen_id' => $source->id,
             'dokumen_type' => 'rkbu',
             'rkbu_change_request_id' => $changeRequest->id,
@@ -316,18 +318,167 @@ class RkbuTransferPackageService
             'submitted_at' => now(),
             'status' => 'proses',
         ]);
-
-        Approval::query()->create([
-            'workflow_instance_id' => $instance->id,
-            'workflow_step_id' => $step->id,
-            'validator_user_id' => $validatorAssignment->user_id,
-            'position_id' => $validatorAssignment->position_id,
-            'position_assignment_id' => $validatorAssignment->id,
+        foreach ($headAssignments as $headAssignment) {
+            Approval::query()->create([
+                'workflow_instance_id' => $instance->id,
+                'workflow_step_id' => $headStep->id,
+                'validator_user_id' => $headAssignment['assignment']->user_id,
+                'position_id' => $headAssignment['assignment']->position_id,
+                'position_assignment_id' => $headAssignment['assignment']->id,
+                'context_snapshot' => ['step' => 'Validasi dampak unit', 'units' => array_values($headAssignment['units']), 'impacts' => array_values($headAssignment['impacts'])],
+                'received_at' => now(),
+                'sequence' => $headStep->step_order,
+                'is_current' => true,
+                'status' => 'pending',
+            ]);
+        }
+        // Keep the configured final assignment in the workflow snapshot so the
+        // last unit head can activate exactly this director after all approvals.
+        $instance->approvals()->create([
+            'workflow_step_id' => $directorStep->id,
+            'validator_user_id' => $directorAssignment->user_id,
+            'position_id' => $directorAssignment->position_id,
+            'position_assignment_id' => $directorAssignment->id,
+            'context_snapshot' => ['step' => 'Persetujuan final Direktur', 'unit_head_assignments' => $headAssignments->map(fn ($item) => [
+                'assignment_id' => $item['assignment']->id,
+                'position_id' => $item['assignment']->position_id,
+                'pejabat' => $item['assignment']->user?->nama,
+                'jabatan' => $item['assignment']->position?->nama_jabatan,
+                'units' => array_values($item['units']),
+            ])->values()->all()],
             'received_at' => now(),
-            'sequence' => $step->step_order,
-            'is_current' => true,
-            'status' => 'pending',
+            'sequence' => $directorStep->step_order,
+            'is_current' => false,
+            'status' => 'queued',
         ]);
+    }
+
+    public function canConfirm(User $user): bool
+    {
+        if ($user->hasRole('Super Admin')) return true;
+        $step = Workflow::query()->where('modul', 'PERGESERAN RKBU')->first()?->steps()->where('step_order', 1)->first();
+        if (! $step) return false;
+        return $this->matchesConfiguredValidator($step, $user);
+    }
+
+    private function assertSupportedValidator(WorkflowStep $step): void
+    {
+        $type = $step->validator_type ?: ($step->position_id ? 'position' : 'hierarchy');
+        if (! in_array($type, ['hierarchy', 'position', 'role', 'user'], true)) {
+            throw ValidationException::withMessages(['workflow' => 'Tipe validator workflow Pergeseran RKBU belum didukung.']);
+        }
+        if (($type === 'position' && ! $step->position_id)
+            || ($type === 'role' && ! $step->role_id)
+            || ($type === 'user' && ! $step->validator_role_id)
+            || ($type === 'hierarchy' && (int) $step->hierarchy_level < 1)) {
+            throw ValidationException::withMessages(['workflow' => 'Konfigurasi validator pada Workflow Step belum lengkap.']);
+        }
+    }
+
+    private function matchesConfiguredValidator(WorkflowStep $step, User $user): bool
+    {
+        $type = $step->validator_type ?: ($step->position_id ? 'position' : 'hierarchy');
+        $assignments = $this->activeAssignments()->where('user_id', $user->id)->get();
+        return match ($type) {
+            'position' => $assignments->contains(fn ($assignment) => (string) $assignment->position_id === (string) $step->position_id),
+            'role' => $step->role_id && $user->roles()->whereKey($step->role_id)->exists(),
+            'user' => $step->validator_role_id && $user->validatorRoles()->whereKey($step->validator_role_id)->exists(),
+            'hierarchy' => $assignments->contains(function ($assignment) use ($step) {
+                $position = $assignment->position;
+                for ($level = 0; $position && $level < (int) $step->hierarchy_level; $level++) $position = $position->parent;
+                return $position && $this->activeAssignments()->where('position_id', $position->id)->exists();
+            }),
+            default => false,
+        };
+    }
+
+    private function resolveAffectedHeadAssignments(RkbuChangeRequest $changeRequest, WorkflowStep $step)
+    {
+        $lineRows = $changeRequest->lines()->with(['rkbu.creator', 'createdRkbu.creator'])->get();
+        $assignments = collect();
+        foreach ($lineRows as $line) {
+            $isNewDestination = $line->line_type === 'destination' && $line->destination_type === 'new';
+            $rkbu = $line->rkbu ?? $line->createdRkbu;
+            if (! $isNewDestination && ! $rkbu && $line->line_type === 'destination') $rkbu = $lineRows->firstWhere('line_type', 'source')?->rkbu;
+            $owner = $rkbu?->creator;
+            $payload = $line->detail_payload ?? [];
+            $unitId = (string) ($isNewDestination ? ($payload['target_unit_id'] ?? '') : ($rkbu?->unit_id ?? ''));
+            $ownerUserId = $isNewDestination ? $changeRequest->requested_by : $owner?->id;
+            $ownerAssignment = $ownerUserId && $unitId !== ''
+                ? $this->activeAssignments()->where('user_id', $ownerUserId)->whereHas('position', fn ($query) => $query->where('unit_id', $unitId))->first()
+                : null;
+            $position = $ownerAssignment?->position;
+            $validatorType = $step->validator_type ?: ($step->position_id ? 'position' : 'hierarchy');
+            if ($validatorType !== 'position') {
+                $depth = max(1, (int) $step->hierarchy_level);
+                for ($level = 0; $position && $level < $depth; $level++) $position = $position->parent;
+            } else {
+                $position = Position::query()->find($step->position_id);
+            }
+            $candidate = $position ? $this->configuredAssignmentsAtPosition($step, $position)->first() : null;
+            if (! $candidate) {
+                $unitLabel = $isNewDestination
+                    ? ($ownerAssignment?->position?->unit?->nama_unit ?? 'unit pengaju')
+                    : ($rkbu?->unit?->nama_unit ?? 'unit RKBU');
+                throw ValidationException::withMessages([
+                    'workflow' => "Assignment Kabag/Kabid aktif untuk {$unitLabel} tidak ditemukan sesuai konfigurasi step workflow. Lengkapi struktur jabatan sebelum melanjutkan paket.",
+                ]);
+            }
+            if ($candidate) {
+                $entry = $assignments->get($candidate->id, ['assignment' => $candidate, 'units' => [], 'impacts' => []]);
+                $unitName = $isNewDestination ? $ownerAssignment?->position?->unit?->nama_unit : $rkbu?->unit?->nama_unit;
+                if ($unitId !== '') $entry['units'][$unitId] = ['id' => $unitId, 'nama' => $unitName];
+                $entry['impacts'][$line->id] = [
+                    'side' => $line->line_type,
+                    'unit_id' => $unitId,
+                    'unit' => $unitName,
+                    'rkbu_id' => $rkbu?->id,
+                    'detail_id' => $payload['source_detail_id'] ?? $payload['target_detail_id'] ?? null,
+                    'amount' => (float) $line->amount,
+                ];
+                $assignments->put($candidate->id, $entry);
+            }
+        }
+        return $assignments->values();
+    }
+
+    private function configuredAssignmentsAtPosition(WorkflowStep $step, Position $position)
+    {
+        $query = $this->activeAssignments()->where('position_id', $position->id);
+        $type = $step->validator_type ?: ($step->position_id ? 'position' : 'hierarchy');
+        if ($type === 'position') $query->where('position_id', $step->position_id);
+        if ($type === 'role') $query->whereHas('user.roles', fn ($roles) => $roles->whereKey($step->role_id));
+        if ($type === 'user') $query->whereHas('user.validatorRoles', fn ($roles) => $roles->whereKey($step->validator_role_id));
+        return $query->get();
+    }
+
+    private function resolveCommonDirector($heads, WorkflowStep $step): ?PositionAssignment
+    {
+        $commonPositionIds = null;
+        foreach ($heads as $head) {
+            $position = $head['assignment']->position;
+            $chain = collect();
+            $depth = max(1, (int) $step->hierarchy_level);
+            for ($level = 0; $position && $level < $depth; $level++) $position = $position->parent;
+            if ($position) $chain->push($position->id);
+            $commonPositionIds = $commonPositionIds === null ? $chain : $commonPositionIds->intersect($chain);
+        }
+        if (! $commonPositionIds || $commonPositionIds->isEmpty()) return null;
+        foreach ($commonPositionIds as $positionId) {
+            $position = Position::query()->find($positionId);
+            if (! $position) continue;
+            $candidate = $this->configuredAssignmentsAtPosition($step, $position)->first();
+            if ($candidate) return $candidate;
+        }
+        return null;
+    }
+
+    private function activeAssignments()
+    {
+        return PositionAssignment::query()->with(['user', 'position.parent'])
+            ->where('is_active', true)->whereDate('tanggal_mulai', '<=', today())
+            ->where(fn ($query) => $query->whereNull('tanggal_selesai')->orWhereDate('tanggal_selesai', '>=', today()))
+            ->whereHas('user', fn ($query) => $query->where('status_user', 'aktif'));
     }
 
     public function assertSourceMatchesRequest(RkbuChangeRequest $changeRequest, RkbuChangeRequestLine $line): Rkbu
@@ -393,7 +544,7 @@ class RkbuTransferPackageService
             if (! $target
                 || ! $detail
                 || (string) $target->tahun_anggaran_id !== (string) $changeRequest->tahun_anggaran_id
-                || (string) $target->unit_id !== (string) $source->unit_id
+                || (string) $target->unit_id !== (string) ($payload['target_unit_id'] ?? $source->unit_id)
                 || (string) $paguService->resolveAccountId($target) !== (string) $changeRequest->rekening_belanja_asal_id
                 || mb_strtolower((string) $target->sumberDana?->nama_sumber_dana) !== mb_strtolower((string) $changeRequest->jenis_sumber_dana)
                 || abs((float) $detail->total_anggaran - (float) $line->amount_before) > 0.005
@@ -486,7 +637,7 @@ class RkbuTransferPackageService
                 $targetAccountId = app(PaguAnggaranService::class)->resolveAccountId($target);
                 if (abs((float) $targetDetail->total_anggaran - (float) $line->amount_before) > 0.005
                     || (string) $targetAccountId !== (string) $changeRequest->rekening_belanja_asal_id
-                    || (string) $target->unit_id !== (string) $sourceContext->unit_id
+                    || (isset($line->detail_payload['target_unit_id']) && (string) $target->unit_id !== (string) $line->detail_payload['target_unit_id'])
                     || mb_strtolower((string) $target->sumberDana?->nama_sumber_dana) !== mb_strtolower((string) $changeRequest->jenis_sumber_dana)) {
                     throw ValidationException::withMessages([
                         'destination_lines' => 'RKBU tujuan berubah setelah paket diajukan. Muat ulang data dan ajukan paket baru.',
@@ -521,11 +672,16 @@ class RkbuTransferPackageService
                     throw ValidationException::withMessages(['destination_lines' => 'Kategori subkategori tujuan belum lengkap.']);
                 }
 
+                $requesterAssignment = $this->activeAssignments()->where('user_id', $changeRequest->requested_by)->first();
+                $destinationUnitId = (string) (($line->detail_payload['target_unit_id'] ?? null) ?: $requesterAssignment?->position?->unit_id ?: $sourceContext->unit_id);
+                if (! $destinationUnitId) {
+                    throw ValidationException::withMessages(['destination_lines' => 'Unit tujuan baru tidak tersedia pada snapshot paket.']);
+                }
                 $target = Rkbu::query()->create([
                     'id' => (string) Str::uuid(),
                     'nomor_rkbu' => $this->generateNomorRkbu(),
                     'tahun_anggaran_id' => $changeRequest->tahun_anggaran_id,
-                    'unit_id' => $sourceContext->unit_id,
+                    'unit_id' => $destinationUnitId,
                     'sub_kegiatan_id' => $sourceContext->sub_kegiatan_id,
                     'sumber_dana_id' => $fundingSource->id_sumber_dana,
                     'jenis_belanja_id' => $categoryType->id_jenis_belanja,

@@ -185,7 +185,7 @@
                     <td>{{ $lineNumber++ }}</td>
                     <td>{{ $line->rkbu?->nomor_rkbu ?? '—' }}</td>
                     <td>{{ $line->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} —
-                        {{ $line->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }}<br>{{ $line->item_name }}</td>
+                        {{ $line->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }}<br>{{ $line->item_name }}<br><small>Unit: {{ $line->rkbu?->unit?->nama_unit ?? 'Unit tidak diketahui' }}</small></td>
                     <td class="number">{{ number_format($sourceAmount, 2, ',', '.') }}</td>
                     <td class="number">—</td>
                     <td class="number">{{ number_format((float) $line->amount, 2, ',', '.') }}</td>
@@ -202,7 +202,7 @@
                     <td>{{ $lineNumber++ }}</td>
                     <td>{{ $target?->nomor_rkbu ?? 'RKBU baru' }}</td>
                     <td>{{ $line->subKategori?->kode_sub_kategori_rkbu }} —
-                        {{ $line->subKategori?->nama_sub_kategori_rkbu }}<br>{{ $itemName }}</td>
+                        {{ $line->subKategori?->nama_sub_kategori_rkbu }}<br>{{ $itemName }}<br><small>Unit: {{ $target?->unit?->nama_unit ?? 'Unit tujuan pengaju' }}</small></td>
                     <td class="number">{{ number_format((float) ($line->amount_before ?? 0), 2, ',', '.') }}</td>
                     <td class="number">{{ number_format((float) $line->amount, 2, ',', '.') }}</td>
                     <td class="number">—</td>

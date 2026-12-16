@@ -5,6 +5,10 @@
     $canAccessRkbu = $user->hasRole('Operator') || $user->hasRole('Administrator') || $user->hasRole('Super Admin');
     $canManageUsulan = $isAdmin || $user->hasRole('Perencana') || $user->hasRole('Bendahara') || $user->hasRole('Validator');
     $canValidateRkbu = $user->hasRole('Super Admin') || $user->hasRole('Administrator') || $user->validatorRoles()->exists() || $user->hasRole('Validator');
+    $canConfirmTransferPackage = app(\App\Services\Workflow\RkbuTransferPackageService::class)->canConfirm($user);
+    $transferRequesterAssignment = app(\App\Services\Workflow\PositionAssignmentService::class)->getUserAssignment($user);
+    $transferRequesterLevel = trim((string) $transferRequesterAssignment?->position?->level_jabatan);
+    $canSubmitTransferPackage = $transferRequesterAssignment && preg_match('/(^|[^A-Z])KSP([^A-Z]|$)|KA\.?\s*INS/i', $transferRequesterLevel) === 1;
     $canValidateSpending = $user->hasRole('Super Admin') || $user->hasRole('Validator') || $user->hasRole('Bendahara');
     $canAccessSpj = $isAdmin || $user->hasRole('Admin Pengadaan') || $user->hasRole('PPK') || $user->hasRole('PPBJ') || $user->hasRole('Pengurus Barang');
 @endphp
@@ -91,7 +95,8 @@
         @if(Route::has('persediaan.inventory.index'))<section class="nav-group"><h2>Persediaan</h2><a class="nav-link @if(request()->routeIs('persediaan.inventory.*')) is-active @endif" href="{{ route('persediaan.inventory.index') }}"><svg><use href="#icon-package"/></svg><span>Manajemen Persediaan</span></a></section>@endif
 
         <section class="nav-group"><h2>Proses</h2>
-            @if(($user->hasRole('Operator') || $user->hasRole('Perencana') || $user->hasRole('Super Admin')) && Route::has('rkbu.change-requests.index'))<a class="nav-link @if(request()->routeIs('rkbu.change-requests.*')) is-active @endif" href="{{ route('rkbu.change-requests.index') }}"><svg><use href="#icon-file-chart"/></svg><span>Permintaan Perubahan RKBU</span></a>@endif
+            @if(($canSubmitTransferPackage || $user->hasRole('Perencana') || $user->hasRole('Super Admin') || $canConfirmTransferPackage) && Route::has('rkbu.change-requests.index'))<a class="nav-link @if(request()->routeIs('rkbu.change-requests.*')) is-active @endif" href="{{ route('rkbu.change-requests.index') }}"><svg><use href="#icon-file-chart"/></svg><span>Permintaan Perubahan RKBU</span></a>@endif
+            @if($canSubmitTransferPackage && Route::has('rkbu.change-requests.package.create'))<a class="nav-link @if(request()->routeIs('rkbu.change-requests.package.*')) is-active @endif" href="{{ route('rkbu.change-requests.package.create') }}"><svg><use href="#icon-refresh"/></svg><span>Ajukan Paket Pergeseran</span></a>@endif
             @if($canAccessRkbu)
                 @php($rkbuRoutes = ['rkbu.pegawai.*','rkbu.barjas.*','rkbu.persediaan.*','rkbu.modal_alkes.*','rkbu.modal_kantor.*'])
                 <div class="nav-disclosure @if(request()->routeIs(...$rkbuRoutes)) is-open @endif">
@@ -120,8 +125,8 @@
         </section>
 
         <section class="nav-group"><h2>Validasi</h2>
-            @if($canValidateRkbu)<a class="nav-link @if(request()->routeIs('workflowapproval.*') && request('approval_type') !== 'paket_pergeseran') is-active @endif" href="{{ route('workflowapproval.index') }}"><svg><use href="#icon-clipboard-check"/></svg><span>Approval RKBU</span>@if(request()->routeIs('workflowapproval.index') && request('approval_type') !== 'paket_pergeseran')<span class="nav-link-tag">Aktif</span>@endif</a>@endif
-            @if(($hasActiveWorkflowAssignment ?? false) && Route::has('workflowapproval.index'))<a class="nav-link @if(request()->routeIs('workflowapproval.index') && request('approval_type') === 'paket_pergeseran') is-active @endif" href="{{ route('workflowapproval.index', ['approval_type' => 'paket_pergeseran']) }}"><svg><use href="#icon-clipboard-check"/></svg><span>Approval Usulan Pergeseran</span>@if(request()->routeIs('workflowapproval.index') && request('approval_type') === 'paket_pergeseran')<span class="nav-link-tag">Aktif</span>@endif @if(($rkbuTransferApprovalCount ?? 0) > 0)<span class="nav-link-tag">{{ $rkbuTransferApprovalCount }}</span>@endif</a>@endif
+            @if($canValidateRkbu)<a class="nav-link @if(request()->routeIs('workflowapproval.index')) is-active @endif" href="{{ route('workflowapproval.index') }}"><svg><use href="#icon-clipboard-check"/></svg><span>Approval RKBU</span>@if(request()->routeIs('workflowapproval.index'))<span class="nav-link-tag">Aktif</span>@endif</a>@endif
+            @if(($hasActiveWorkflowAssignment ?? false) && Route::has('workflowapproval.transfer-approval'))<a class="nav-link @if(request()->routeIs('workflowapproval.transfer-approval')) is-active @endif" href="{{ route('workflowapproval.transfer-approval') }}"><svg><use href="#icon-clipboard-check"/></svg><span>Approval Paket Pergeseran</span>@if(($rkbuTransferApprovalCount ?? 0) > 0)<span class="nav-link-tag">{{ $rkbuTransferApprovalCount }}</span>@endif</a>@endif
             @if($canValidateSpending && Route::has('usulan-belanja.validasi.index'))<a class="nav-link @if(request()->routeIs('usulan-belanja.validasi.*')) is-active @endif" href="{{ route('usulan-belanja.validasi.index') }}"><svg><use href="#icon-badge-check"/></svg><span>Approval Belanja</span></a>@endif
         </section>
 

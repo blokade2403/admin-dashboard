@@ -1512,3 +1512,103 @@
         grid-template-columns: 1fr;
     }
 }
+.cr-origin-detail-panel {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    color: #475569;
+    font-size: 13px;
+}
+
+.cr-origin-detail-panel[hidden] {
+    display: none;
+}
+
+.cr-origin-formula-row,
+.cr-origin-balance-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.cr-origin-formula-row {
+    padding-bottom: 9px;
+    border-bottom: 1px solid #f1f5f9;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+}
+
+.cr-origin-formula-row strong {
+    color: #0f172a;
+    font-family: inherit;
+    white-space: nowrap;
+}
+
+.cr-origin-balance-row {
+    color: #e11d48;
+    font-weight: 700;
+}
+
+.cr-origin-component-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.cr-origin-component-grid > div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.cr-origin-component-grid span {
+    color: #64748b;
+    font-size: 11px;
+}
+
+.cr-origin-component-grid input {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 9px;
+    border: 1px solid #93c5fd;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.cr-origin-component-grid input:focus {
+    outline: 3px solid rgba(37, 99, 235, 0.14);
+    border-color: #2563eb;
+}
+
+.cr-origin-component-grid strong {
+    padding: 7px 9px;
+    overflow: hidden;
+    border: 1px solid #dbe4ef;
+    border-radius: 9px;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+    .cr-origin-component-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

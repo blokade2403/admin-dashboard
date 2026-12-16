@@ -29,7 +29,8 @@ class Approval extends Model
         'closed_at',
         'catatan',
         'sequence',
-        'is_current'
+        'is_current',
+        'context_snapshot',
     ];
 
     protected $casts = [
@@ -38,7 +39,8 @@ class Approval extends Model
 
         'approved_at' => 'datetime',
 
-        'closed_at' => 'datetime'
+        'closed_at' => 'datetime',
+        'context_snapshot' => 'array',
 
     ];
 

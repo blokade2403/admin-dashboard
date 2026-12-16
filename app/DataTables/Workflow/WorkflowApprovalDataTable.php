@@ -86,8 +86,10 @@ class WorkflowApprovalDataTable
         ]);
 
         if ($approvalType === 'paket_pergeseran') {
-            $data->whereHas('workflowInstance.changeRequest', fn (Builder $query) => $query
-                ->where('jenis_permintaan', 'paket_pergeseran'));
+            $data->whereHas('workflowInstance.changeRequest', fn (Builder $query) => $query->where('jenis_permintaan', 'paket_pergeseran'));
+            $data->where('status', 'pending')->where('is_current', true);
+        } else {
+            $data->whereDoesntHave('workflowInstance.changeRequest', fn (Builder $query) => $query->where('jenis_permintaan', 'paket_pergeseran'));
         }
 
         if (! empty($filters['approval_status'])) {
@@ -170,6 +172,9 @@ class WorkflowApprovalDataTable
             : $this->approvalsForCurrentPosition($assignments);
         if ($approvalType === 'paket_pergeseran') {
             $approvals->whereHas('workflowInstance.changeRequest', fn (Builder $query) => $query
+                ->where('jenis_permintaan', 'paket_pergeseran'));
+        } else {
+            $approvals->whereDoesntHave('workflowInstance.changeRequest', fn (Builder $query) => $query
                 ->where('jenis_permintaan', 'paket_pergeseran'));
         }
 
@@ -291,6 +296,18 @@ class WorkflowApprovalDataTable
                 . '<div>Pengurangan bersih: Rp ' . number_format(max(0, $totalReduction - $totalAddition), 0, ',', '.') . '</div>'
                 . '<div>Alasan: ' . e($changeRequest->alasan) . '</div>'
                 . '<a href="' . e(route('rkbu.change-requests.package.report', $changeRequest->id)) . '" target="_blank" rel="noopener">Buka laporan paket</a></div>';
+            $context = $row->context_snapshot ?? [];
+            if (! empty($context['impacts'])) {
+                $componentHtml .= '<div class="alert alert-light-primary mt-2"><strong>Fokus validasi unit Anda</strong><ul class="mb-0 mt-2">';
+                foreach ($context['impacts'] as $impact) {
+                    $side = ($impact['side'] ?? '') === 'source' ? 'Pengurangan sumber' : 'Penambahan tujuan';
+                    $componentHtml .= '<li>' . e($side . ' · ' . ($impact['unit'] ?? 'Unit'))
+                        . ' · Rp ' . number_format((float) ($impact['amount'] ?? 0), 0, ',', '.') . '</li>';
+                }
+                $componentHtml .= '</ul></div>';
+            } elseif (! empty($context['unit_head_assignments'])) {
+                $componentHtml .= '<div class="alert alert-light-primary mt-2"><strong>Semua Kabag/Kabid telah menyetujui.</strong> Paket menunggu persetujuan final Direktur.</div>';
+            }
         }
 
         if ($detail && $detail->getTable() === 'rkbu_detail_pegawais') {

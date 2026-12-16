@@ -13,9 +13,9 @@
             <h1>Permintaan Perubahan RKBU</h1>
             <p>TA {{ session('tahun_anggaran', 'Aktif') }} <i>·</i> Surat usulan wajib untuk penambahan atau pergeseran anggaran.</p>
         </div>
-        @if(!$canReview)
+        @if($canSubmitTransferPackage ?? false)
             <div class="cr-heading-actions">
-                <a class="cr-button cr-button-primary" href="{{ route('rkbu.change-requests.create') }}"><span aria-hidden="true">＋</span> Ajukan Permintaan</a>
+                <a class="cr-button cr-button-primary" href="{{ route('rkbu.change-requests.create') }}"><span aria-hidden="true">＋</span> Ajukan Penambahan / Pengurangan</a>
                 <a class="cr-button cr-button-secondary" href="{{ route('rkbu.change-requests.package.create') }}">＋ Ajukan Paket Pergeseran</a>
             </div>
         @endif
@@ -51,7 +51,7 @@
                             <td><span class="cr-status-pill status-{{ $item->status }}">{{ match($item->status) {'pending' => 'Menunggu', 'confirmed' => $item->jenis_permintaan === 'paket_pergeseran' ? 'Menunggu Approval' : 'Disetujui', 'processed' => 'Diproses', 'rejected' => 'Ditolak', default => ucfirst($item->status)} }}</span></td>
                             <td>{{ $item->catatan_konfirmasi ?: '—' }}@if($item->confirmer)<small>{{ $item->confirmer->nama }} · {{ $item->confirmed_at?->format('d/m/Y H:i') }}</small>@endif</td>
                             <td class="cr-follow-up">
-                                @if($canReview && $item->status === 'pending')
+                                @if($item->status === 'pending' && (($item->jenis_permintaan === 'paket_pergeseran' && ($canConfirmTransfer ?? false)) || ($item->jenis_permintaan !== 'paket_pergeseran' && ($canReviewRegular ?? false))))
                                     <div class="cr-review-actions"><form method="post" action="{{ route('rkbu.change-requests.decision', $item->id) }}">@csrf<input type="hidden" name="decision" value="confirmed"><button type="submit" class="cr-approve">Konfirmasi</button></form><form method="post" action="{{ route('rkbu.change-requests.decision', $item->id) }}">@csrf<input type="hidden" name="decision" value="rejected"><input name="catatan_konfirmasi" placeholder="Alasan penolakan" required><button type="submit" class="cr-reject">Tolak</button></form></div>
                                 @elseif(!$canReview && $item->status === 'confirmed' && $item->jenis_permintaan === 'paket_pergeseran')
                                     <small class="cr-muted">Menunggu approval Kabag/Kabid dan Direktur</small>
@@ -63,7 +63,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="{{ $canReview ? 8 : 7 }}"><div class="cr-empty"><div class="cr-empty-icon">▱</div><h2>Belum ada permintaan perubahan RKBU</h2><p>Anda belum mengajukan usulan penambahan atau pergeseran RKBU untuk Tahun Anggaran {{ session('tahun_anggaran', 'aktif') }}. Klik tombol di bawah untuk membuat pengajuan baru.</p>@if(!$canReview)<a class="cr-button cr-button-primary" href="{{ route('rkbu.change-requests.create') }}">＋ Ajukan Permintaan Baru</a>@endif</div></td></tr>
+                        <tr><td colspan="{{ $canReview ? 8 : 7 }}"><div class="cr-empty"><div class="cr-empty-icon">▱</div><h2>Belum ada permintaan perubahan RKBU</h2><p>Belum ada permintaan yang tercatat untuk Tahun Anggaran {{ session('tahun_anggaran', 'aktif') }}.</p>@if($canSubmitTransferPackage ?? false)<a class="cr-button cr-button-primary" href="{{ route('rkbu.change-requests.create') }}">＋ Ajukan Penambahan / Pengurangan</a><a class="cr-button cr-button-secondary" href="{{ route('rkbu.change-requests.package.create') }}">＋ Ajukan Paket Pergeseran</a>@endif</div></td></tr>
                     @endforelse
                 </tbody>
             </table>
