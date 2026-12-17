@@ -1451,7 +1451,7 @@ class WorkflowApprovalController extends Controller
                 $paguService = app(PaguAnggaranService::class);
                 $paguService->assertChangeRequestWithinPagu($changeRequest);
                 app(\App\Services\Workflow\RkbuTransferPackageService::class)
-                    ->apply($changeRequest, (string) $request->user()->id);
+                    ->apply($changeRequest);
                 $changeRequest->update([
                     'status' => 'processed',
                     'processed_by' => $request->user()->id,

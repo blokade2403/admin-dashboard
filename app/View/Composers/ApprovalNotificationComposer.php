@@ -20,6 +20,7 @@ class ApprovalNotificationComposer
                 'hasActiveWorkflowAssignment' => false,
                 'rkbuApprovalCount' => 0,
                 'rkbuTransferApprovalCount' => 0,
+                'rkbuTransferConfirmationCount' => 0,
                 'usulanBelanjaApprovalCount' => 0,
                 'pengadaanApprovalCount' => 0,
                 'spjAvailableCount' => 0,
@@ -46,9 +47,21 @@ class ApprovalNotificationComposer
 
         $rkbuCount = 0;
         $rkbuTransferCount = 0;
+        $rkbuTransferConfirmationCount = 0;
+        if (Schema::hasTable('rkbu_change_requests') && Schema::hasTable('workflows') && Schema::hasTable('workflow_steps')) {
+            $canConfirmTransfer = app(\App\Services\Workflow\RkbuTransferPackageService::class)->canConfirm($user);
+            if ($canConfirmTransfer) {
+                $rkbuTransferConfirmationCount = DB::table('rkbu_change_requests')
+                    ->where('jenis_permintaan', 'paket_pergeseran')
+                    ->where('status', 'pending')
+                    ->when($yearId, fn ($query) => $query->where('tahun_anggaran_id', $yearId))
+                    ->count();
+            }
+        }
         if ($pending && Schema::hasTable('rkbus')) {
             $rkbuQuery = (clone $pending)->whereIn(DB::raw('LOWER(workflow.modul)'), ['rkbu', 'validasi_rkbu'])
                 ->join('rkbus as rkbu', 'rkbu.id', '=', 'instance.dokumen_id')
+                ->when(Schema::hasColumn('workflow_instances', 'rkbu_change_request_id'), fn ($query) => $query->whereNull('instance.rkbu_change_request_id'))
                 ->when($yearId, fn ($query) => $query->where('rkbu.tahun_anggaran_id', $yearId))
                 ->where(function ($query) use ($user, $assignmentIds, $positionIds) {
                     $query->where('approval.validator_user_id', $user->id);
@@ -77,11 +90,26 @@ class ApprovalNotificationComposer
                         });
                 });
             $rkbuCount = $rkbuQuery->distinct()->count('approval.workflow_instance_id');
-            if (Schema::hasColumn('workflow_instances', 'rkbu_change_request_id')) {
-                $rkbuTransferCount = (clone $rkbuQuery)
+
+            if (Schema::hasColumn('workflow_instances', 'rkbu_change_request_id')
+                && Schema::hasTable('rkbu_change_requests')) {
+                $transferQuery = (clone $pending)
+                    ->whereRaw('LOWER(workflow.modul) = ?', ['pergeseran rkbu'])
                     ->whereNotNull('instance.rkbu_change_request_id')
-                    ->distinct()
-                    ->count('approval.workflow_instance_id');
+                    ->join('rkbu_change_requests as change_request', 'change_request.id', '=', 'instance.rkbu_change_request_id')
+                    ->where('change_request.jenis_permintaan', 'paket_pergeseran')
+                    ->where('change_request.status', 'confirmed')
+                    ->when($yearId, fn ($query) => $query->where('change_request.tahun_anggaran_id', $yearId))
+                    ->where(function ($query) use ($user, $assignmentIds, $positionIds) {
+                        $query->where('approval.validator_user_id', $user->id);
+                        if ($assignmentIds->isNotEmpty()) {
+                            $query->orWhereIn('approval.position_assignment_id', $assignmentIds);
+                        }
+                        if ($positionIds->isNotEmpty()) {
+                            $query->orWhereIn('approval.position_id', $positionIds);
+                        }
+                    });
+                $rkbuTransferCount = $transferQuery->distinct()->count('approval.workflow_instance_id');
             }
         }
         if ($rkbuCount > 0) {
@@ -141,10 +169,11 @@ class ApprovalNotificationComposer
 
         $view->with([
             'approvalNotifications' => $notifications,
-            'approvalNotificationTotal' => array_sum(array_column($notifications, 'count')),
+            'approvalNotificationTotal' => array_sum(array_column($notifications, 'count')) + $rkbuTransferCount + $rkbuTransferConfirmationCount,
             'hasActiveWorkflowAssignment' => $userAssignments->isNotEmpty(),
             'rkbuApprovalCount' => $rkbuCount,
             'rkbuTransferApprovalCount' => $rkbuTransferCount,
+            'rkbuTransferConfirmationCount' => $rkbuTransferConfirmationCount,
             'usulanBelanjaApprovalCount' => $usulanCount,
             'pengadaanApprovalCount' => $pengadaanCount,
             'spjAvailableCount' => $spjAvailableCount,

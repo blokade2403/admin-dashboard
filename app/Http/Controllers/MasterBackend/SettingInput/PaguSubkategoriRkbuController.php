@@ -91,10 +91,13 @@ class PaguSubkategoriRkbuController extends Controller
             $sourceSummary['nilai_rkbu_approved'] = (float) $rows
                 ->where('source', $source)
                 ->sum('validated');
+            $sourceSummary['selisih_setelah_approved'] = $sourceSummary['pagu_subkategori']
+                - $sourceSummary['nilai_rkbu_approved'];
 
             return $sourceSummary;
         });
         $summary['nilai_rkbu_approved'] = (float) $summaryBySource->sum('nilai_rkbu_approved');
+        $summary['selisih_setelah_approved'] = (float) $summaryBySource->sum('selisih_setelah_approved');
         $summary['pagu_draft'] = (float) $rows->sum('draft');
         $records = $rows->filter(fn ($row) => $row->pagu !== null)->map(function ($row) {
             $record = $row->pagu;

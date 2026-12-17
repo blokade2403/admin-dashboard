@@ -171,7 +171,7 @@
                     <table class="user-table pagu-source-summary-table">
                         <thead><tr>
                             <th>Sumber Dana</th><th class="text-right">Pagu Anggaran</th>
-                            <th class="text-right">Pagu Subkategori Terinput</th><th class="text-right">Nilai RKBU Approved</th><th class="text-right">Selisih</th>
+                            <th class="text-right">Pagu Subkategori Terinput</th><th class="text-right">Nilai RKBU Approved</th><th class="text-right">Sisa Pagu Setelah Approved</th>
                             <th class="text-right">Jumlah Subkategori Terisi</th>
                         </tr></thead>
                         <tbody>
@@ -184,7 +184,7 @@
                                     <td class="text-right">Rp {{ number_format($sourceSummary['pagu_anggaran'], 0, ',', '.') }}</td>
                                     <td class="text-right">Rp {{ number_format($sourceSummary['pagu_subkategori'], 0, ',', '.') }}</td>
                                     <td class="text-right">Rp {{ number_format($sourceSummary['nilai_rkbu_approved'], 0, ',', '.') }}</td>
-                                    <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format($sourceSummary['selisih'], 0, ',', '.') }}</strong></td>
+                                    <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format($sourceSummary['selisih_setelah_approved'], 0, ',', '.') }}</strong></td>
                                     <td class="text-right">{{ number_format($sourceSummary['jumlah_input'], 0, ',', '.') }}</td>
                                 </tr>
                             @endforeach
@@ -193,7 +193,7 @@
                                 <td class="text-right">Rp {{ number_format($summary['pagu_anggaran'], 0, ',', '.') }}</td>
                                 <td class="text-right">Rp {{ number_format($summary['pagu_subkategori'], 0, ',', '.') }}</td>
                                 <td class="text-right">Rp {{ number_format($summary['nilai_rkbu_approved'], 0, ',', '.') }}</td>
-                                <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format($summary['selisih'], 0, ',', '.') }}</strong></td>
+                                <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format($summary['selisih_setelah_approved'], 0, ',', '.') }}</strong></td>
                                 <td class="text-right">{{ number_format($summary['jumlah_input'], 0, ',', '.') }}</td>
                             </tr>
                         </tbody>

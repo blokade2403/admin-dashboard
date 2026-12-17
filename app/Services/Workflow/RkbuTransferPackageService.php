@@ -3,9 +3,6 @@
 namespace App\Services\Workflow;
 
 use App\Models\MasterBackend\SettingInput\SumberDana;
-use App\Models\MasterBackend\SettingInput\PaguSubkategoriRkbu;
-use App\Models\MasterBackend\SettingInput\PaguSubkategoriRkbuHistory;
-use App\Models\MasterBackend\SettingInput\TahunAnggaran;
 use App\Models\MasterBackend\SettingUser\Position;
 use App\Models\MasterBackend\SettingUser\PositionAssignment;
 use App\Models\MasterBackend\UserProfil\User;
@@ -573,18 +570,14 @@ class RkbuTransferPackageService
         }
     }
 
-    public function apply(RkbuChangeRequest $changeRequest, string $userId): void
+    public function apply(RkbuChangeRequest $changeRequest): void
     {
         $sources = $changeRequest->lines()->where('line_type', 'source')->get();
         $destinations = $changeRequest->lines()->where('line_type', 'destination')->get();
         $sourceContext = null;
-        $subcategoryAdjustments = [];
 
         foreach ($sources as $line) {
             $source = $this->assertSourceMatchesRequest($changeRequest, $line);
-            $subcategoryId = (string) $source->sub_kategori_rkbu_id;
-            $subcategoryAdjustments[$subcategoryId] = ($subcategoryAdjustments[$subcategoryId] ?? 0)
-                - (float) $line->amount;
             $payload = $line->detail_payload ?? [];
             $detailQuery = $this->detailModel($line->module)::query()->where('rkbu_id', $source->id);
             if (! empty($payload['source_detail_id'])) {
@@ -619,9 +612,6 @@ class RkbuTransferPackageService
 
         foreach ($destinations as $line) {
             $this->assertDestinationUnchanged($changeRequest, $line);
-            $subcategoryId = (string) ($line->sub_kategori_rkbu_id ?: $line->rkbu?->sub_kategori_rkbu_id);
-            $subcategoryAdjustments[$subcategoryId] = ($subcategoryAdjustments[$subcategoryId] ?? 0)
-                + (float) $line->amount;
             if ($line->destination_type === 'existing') {
                 $target = Rkbu::query()
                     ->with(['sumberDana', 'subKategoriRkbu.sub_kategori_rekening', 'subKegiatan', 'jenisBelanja'])
@@ -697,54 +687,6 @@ class RkbuTransferPackageService
                 $this->createDestinationDetail($line, $target);
             }
             $line->update(['created_rkbu_id' => $target->id]);
-        }
-
-        $this->updateSubcategoryAllocations($changeRequest, $subcategoryAdjustments, $userId);
-    }
-
-    private function updateSubcategoryAllocations(RkbuChangeRequest $changeRequest, array $adjustments, string $userId): void
-    {
-        $phase = TahunAnggaran::query()->with('fase')->find($changeRequest->tahun_anggaran_id)?->fase?->nama_fase;
-        foreach ($adjustments as $subcategoryId => $adjustment) {
-            if ($subcategoryId === '' || abs($adjustment) < 0.005) {
-                continue;
-            }
-
-            $pagu = PaguSubkategoriRkbu::query()
-                ->where('tahun_anggaran_id', $changeRequest->tahun_anggaran_id)
-                ->where('sub_kategori_rkbu_id', $subcategoryId)
-                ->where('jenis_sumber_dana', $changeRequest->jenis_sumber_dana)
-                ->lockForUpdate()
-                ->first();
-            if (! $pagu && $adjustment < 0) {
-                continue;
-            }
-
-            $before = (float) ($pagu?->jumlah_pagu ?? 0);
-            $after = max(0, round($before + $adjustment, 2));
-            if ($pagu) {
-                $pagu->update(['jumlah_pagu' => $after]);
-            } else {
-                $pagu = PaguSubkategoriRkbu::query()->create([
-                    'tahun_anggaran_id' => $changeRequest->tahun_anggaran_id,
-                    'sub_kategori_rkbu_id' => $subcategoryId,
-                    'jenis_sumber_dana' => $changeRequest->jenis_sumber_dana,
-                    'jumlah_pagu' => $after,
-                ]);
-            }
-
-            PaguSubkategoriRkbuHistory::query()->create([
-                'pagu_subkategori_rkbu_id' => $pagu->id,
-                'tahun_anggaran_id' => $changeRequest->tahun_anggaran_id,
-                'sub_kategori_rkbu_id' => $subcategoryId,
-                'jenis_sumber_dana' => $changeRequest->jenis_sumber_dana,
-                'aksi' => 'pergeseran',
-                'pagu_sebelum' => $before,
-                'pagu_sesudah' => $after,
-                'fase' => $phase,
-                'alasan' => $changeRequest->alasan,
-                'diubah_oleh' => $userId,
-            ]);
         }
     }
 

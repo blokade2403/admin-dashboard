@@ -68,7 +68,7 @@
             <div class="topbar-left"><button class="topbar-menu" type="button" data-sidebar-toggle aria-label="Buka navigasi"><svg><use href="#icon-panel-left"/></svg></button><nav class="crumb" aria-label="Breadcrumb"><span>Si-Penguin</span><svg><use href="#icon-chevron-right"/></svg><strong>@yield('breadcrumb', 'Dashboard')</strong></nav></div>
             <div class="topbar-right">
                 <span class="period-chip"><svg><use href="#icon-calendar"/></svg>{{ session('tahun_anggaran', 'Tahun aktif') }}@if(session('fase_tahun_anggaran')) | {{ session('fase_tahun_anggaran') }}@endif</span>
-                @php($headerApprovalTotal = (int) ($rkbuApprovalCount ?? 0) + (int) ($usulanBelanjaApprovalCount ?? 0))
+                @php($headerApprovalTotal = (int) ($rkbuApprovalCount ?? 0) + (int) ($rkbuTransferApprovalCount ?? 0) + (int) ($rkbuTransferConfirmationCount ?? 0) + (int) ($usulanBelanjaApprovalCount ?? 0))
                 <details class="header-notifications">
                     <summary aria-label="Notifikasi approval" title="Notifikasi approval">
                         <svg><use href="#icon-bell"/></svg>
@@ -81,6 +81,20 @@
                                 <span class="header-notification-icon"><svg><use href="#icon-bell"/></svg></span>
                                 <span class="header-notification-copy"><strong>Approval RKBU</strong><small>Menunggu validasi</small></span>
                                 <b>{{ $rkbuApprovalCount > 99 ? '99+' : $rkbuApprovalCount }}</b>
+                            </a>
+                        @endif
+                        @if(($rkbuTransferConfirmationCount ?? 0) > 0 && Route::has('rkbu.change-requests.index'))
+                            <a class="header-notification-item" href="{{ route('rkbu.change-requests.index') }}">
+                                <span class="header-notification-icon is-cart"><svg><use href="#icon-bell"/></svg></span>
+                                <span class="header-notification-copy"><strong>Konfirmasi Paket Pergeseran</strong><small>Paket menunggu konfirmasi Anda</small></span>
+                                <b>{{ $rkbuTransferConfirmationCount > 99 ? '99+' : $rkbuTransferConfirmationCount }}</b>
+                            </a>
+                        @endif
+                        @if(($rkbuTransferApprovalCount ?? 0) > 0 && Route::has('workflowapproval.transfer-approval'))
+                            <a class="header-notification-item" href="{{ route('workflowapproval.transfer-approval') }}">
+                                <span class="header-notification-icon"><svg><use href="#icon-bell"/></svg></span>
+                                <span class="header-notification-copy"><strong>Approval Paket Pergeseran</strong><small>Paket menunggu persetujuan Anda</small></span>
+                                <b>{{ $rkbuTransferApprovalCount > 99 ? '99+' : $rkbuTransferApprovalCount }}</b>
                             </a>
                         @endif
                         @if(($usulanBelanjaApprovalCount ?? 0) > 0 && Route::has('usulan-belanja.validasi.index'))
