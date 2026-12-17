@@ -156,9 +156,9 @@ class WorkflowApprovalController extends Controller
         $this->abortAdministrator();
 
         $isSuperAdmin = $this->isSuperAdmin();
-        $assignments = $isSuperAdmin
-            ? null
-            : app(PositionAssignmentService::class)->getCurrentAssignments();
+        // Keep active assignments available for action visibility even when the
+        // account also has the Administrator role (for example, a Director).
+        $assignments = app(PositionAssignmentService::class)->getCurrentAssignments();
 
         return app(WorkflowApprovalDataTable::class)->render($request, $isSuperAdmin, $assignments);
     }
@@ -1326,12 +1326,12 @@ class WorkflowApprovalController extends Controller
 
         DB::beginTransaction();
         try {
-            $isSuperAdmin = $this->isSuperAdmin();
-            $assignments = $isSuperAdmin ? collect() : $this->currentValidatorAssignments();
-            $assignment = $isSuperAdmin
+            $canApproveAny = auth()->user()->hasRole('Super Admin');
+            $assignments = $canApproveAny ? collect() : $this->currentValidatorAssignments();
+            $assignment = $canApproveAny
                 ? app(PositionAssignmentService::class)->getCurrentAssignment()
                 : null;
-            $approvalQuery = $isSuperAdmin
+            $approvalQuery = $canApproveAny
                 ? app(WorkflowApprovalDataTable::class)->approvalsForCurrentYear()
                 : app(WorkflowApprovalDataTable::class)->approvalsForCurrentPosition($assignments);
             $approval = $approvalQuery->with([
@@ -1343,7 +1343,7 @@ class WorkflowApprovalController extends Controller
                 'workflowInstance.currentPosition',
             ])
                 ->findOrFail($id);
-            if (! $isSuperAdmin) {
+            if (! $canApproveAny) {
                 $assignment = $this->assignmentForApproval($approval, $assignments);
                 abort_unless($assignment, 403, 'Approval tidak terkait dengan assignment aktif Anda.');
             }
@@ -1557,18 +1557,18 @@ class WorkflowApprovalController extends Controller
         DB::beginTransaction();
 
         try {
-            $isSuperAdmin = $this->isSuperAdmin();
-            $assignments = $isSuperAdmin ? collect() : $this->currentValidatorAssignments();
-            $assignment = $isSuperAdmin
+            $canApproveAny = auth()->user()->hasRole('Super Admin');
+            $assignments = $canApproveAny ? collect() : $this->currentValidatorAssignments();
+            $assignment = $canApproveAny
                 ? app(PositionAssignmentService::class)->getCurrentAssignment()
                 : null;
-            $approvalQuery = $isSuperAdmin
+            $approvalQuery = $canApproveAny
                 ? app(WorkflowApprovalDataTable::class)->approvalsForCurrentYear()
                 : app(WorkflowApprovalDataTable::class)->approvalsForCurrentPosition($assignments);
             $approval = $approvalQuery->with(['workflowInstance', 'workflowInstance.changeRequest'])
                 ->where('status', 'pending')
                 ->findOrFail($id);
-            if (! $isSuperAdmin) {
+            if (! $canApproveAny) {
                 $assignment = $this->assignmentForApproval($approval, $assignments);
                 abort_unless($assignment, 403, 'Approval tidak terkait dengan assignment aktif Anda.');
             }
@@ -1630,12 +1630,12 @@ class WorkflowApprovalController extends Controller
                 'note' => 'required',
             ]);
 
-            $isSuperAdmin = $this->isSuperAdmin();
-            $assignments = $isSuperAdmin ? collect() : $this->currentValidatorAssignments();
-            $assignment = $isSuperAdmin
+            $canApproveAny = auth()->user()->hasRole('Super Admin');
+            $assignments = $canApproveAny ? collect() : $this->currentValidatorAssignments();
+            $assignment = $canApproveAny
                 ? app(PositionAssignmentService::class)->getCurrentAssignment()
                 : null;
-            $approvalQuery = $isSuperAdmin
+            $approvalQuery = $canApproveAny
                 ? app(WorkflowApprovalDataTable::class)->approvalsForCurrentYear()
                 : app(WorkflowApprovalDataTable::class)->approvalsForCurrentPosition($assignments);
             $approval = $approvalQuery->with([
@@ -1645,7 +1645,7 @@ class WorkflowApprovalController extends Controller
             ])
                 ->where('status', 'pending')
                 ->findOrFail($id);
-            if (! $isSuperAdmin) {
+            if (! $canApproveAny) {
                 $assignment = $this->assignmentForApproval($approval, $assignments);
                 abort_unless($assignment, 403, 'Approval tidak terkait dengan assignment aktif Anda.');
             }

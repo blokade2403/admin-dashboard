@@ -172,7 +172,7 @@ class WorkflowApprovalDataTable
             'draw' => (int) $request->input('draw', 0),
             'recordsTotal' => $recordsTotal,
             'recordsFiltered' => $recordsFiltered,
-            'data' => $rows->values()->map(fn ($row, $index) => $this->formatApprovalRow($row, $start + $index + 1, $module, $isSuperAdmin))->all(),
+            'data' => $rows->values()->map(fn ($row, $index) => $this->formatApprovalRow($row, $start + $index + 1, $module, $isSuperAdmin, $assignments))->all(),
             'filterOptions' => $this->availableFilterOptions($module, $isSuperAdmin, $assignments, $approvalType),
         ]);
     }
@@ -234,7 +234,7 @@ class WorkflowApprovalDataTable
         ];
     }
 
-    private function formatApprovalRow($row, int $index, string $module, bool $isSuperAdmin): array
+    private function formatApprovalRow($row, int $index, string $module, bool $isSuperAdmin, ?Collection $assignments): array
     {
         $rkbu = $row->workflowInstance?->rkbu;
         $changeRequest = $row->workflowInstance?->changeRequest;
@@ -346,13 +346,18 @@ class WorkflowApprovalDataTable
             : '';
         $remainingAmount = 'Rp ' . number_format((float) ($detail?->sisa_anggaran_rkbu ?? 0), 0, ',', '.');
         $actions = '<div class="d-flex justify-content-end flex-shrink-0"><button type="button" class="btn btn-icon btn-bg-light btn-active-color-info btn-sm me-1 btn-detail" data-id="' . e($row->id) . '" data-url="' . e(route('workflowapproval.show', $row->id)) . '" title="Detail">Detail</button>';
-        if ($row->status === 'pending' && ! $isSuperAdmin) {
+        $hasActiveAssignment = $assignments?->contains(fn ($assignment) =>
+            ($row->position_assignment_id && $assignment->id === $row->position_assignment_id)
+            || ($row->position_id && $assignment->position_id === $row->position_id)
+        ) ?? false;
+        $canAct = $row->status === 'pending' && (! $isSuperAdmin || $hasActiveAssignment);
+        if ($canAct) {
             $actions .= '<button type="button" class="btn btn-icon btn-bg-light btn-active-color-success btn-sm me-1 btn-approve" data-id="' . e($row->id) . '" data-url="' . e(route('workflowapproval.approve', $row->id)) . '" title="Approve">?</button>'
                 . '<button type="button" class="btn btn-icon btn-bg-light btn-active-color-warning btn-sm me-1 btn-revision" data-id="' . e($row->id) . '" data-url="' . e(route('workflowapproval.revision', $row->id)) . '" title="Revision">?</button>'
                 . '<button type="button" class="btn btn-icon btn-bg-light btn-active-color-danger btn-sm btn-reject" data-id="' . e($row->id) . '" data-url="' . e(route('workflowapproval.reject', $row->id)) . '" title="Reject">?</button>';
         }
         $actions .= '</div>';
-        $checkbox = '<div class="form-check form-check-sm form-check-custom form-check-solid"><input class="form-check-input approval-row-checkbox" type="checkbox" value="' . e($row->id) . '" ' . ($row->status === 'pending' ? '' : 'disabled') . '></div>';
+        $checkbox = '<div class="form-check form-check-sm form-check-custom form-check-solid"><input class="form-check-input approval-row-checkbox" type="checkbox" value="' . e($row->id) . '" ' . ($canAct ? '' : 'disabled') . '></div>';
 
         $analysisUrls = [];
         $rowModule = $this->moduleKey($rkbu, $details);
