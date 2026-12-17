@@ -209,9 +209,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const requestor = contentDoc.querySelector('.fw-bolder')?.textContent.trim() || 'Pengusul';
         const validationBlock = [...contentDoc.querySelectorAll('.mb-3')].find(el => el.textContent.includes('Status Validasi'));
         const workflowSteps = validationBlock ? [...validationBlock.querySelectorAll('.badge')].map(el => el.textContent.trim()).filter(Boolean) : [];
+        const transferDetails = contentDoc.querySelector('.transfer-package-details');
         const idText = contentDoc.body.textContent.match(/ID\s*:\s*([0-9a-f-]{8,})/i)?.[1] || '';
         const amountDoc = parseMarkup(row.total);
-        const totalAmount = amountDoc.body.textContent.replace(/[^\d.,-]/g, '').trim();
+        const transferAmounts = [...amountDoc.querySelectorAll('[data-transfer-amount]')].map(node => node.textContent.trim());
+        const totalAmount = transferAmounts.length ? '' : amountDoc.body.textContent.replace(/[^\d.,-]/g, '').trim();
         const checkCell = document.createElement('td'); checkCell.className = 'check-col';
         const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.className = 'approval-row-checkbox'; checkbox.value = String(row.id || ''); checkbox.setAttribute('aria-label', `Pilih ${itemName}`);
         state.rowMeta.set(checkbox.value, { status: String(row.status || ''), rkbuId: String(row.rkbu_id || '') });
@@ -238,7 +240,12 @@ document.addEventListener('DOMContentLoaded', () => {
         requesterInfo.append(requesterName, unit, submitted, reference); requesterCell.append(avatar, requesterInfo);
         const volumeCell = document.createElement('td'); volumeCell.className = 'volume-cell'; const volume = document.createElement('strong'); volume.textContent = parseMarkup(row.satuan).body.textContent.trim() || '?';
         const price = document.createElement('small'); price.textContent = parseMarkup(row.harga_barang).body.textContent.trim() || '?'; volumeCell.append(volume, price);
-        const totalCell = document.createElement('td'); totalCell.className = 'align-right total-cell'; const total = document.createElement('strong'); total.textContent = totalAmount ? `Rp ${numberFormat.format(Number(totalAmount.replace(/\./g, '').replace(',', '.')) || 0)}` : '?';
+        const totalCell = document.createElement('td'); totalCell.className = 'align-right total-cell';
+        if (transferAmounts.length) {
+            transferAmounts.forEach(amount => { const line = document.createElement('div'); line.className = 'transfer-total-line'; line.textContent = amount; totalCell.append(line); });
+        } else {
+            const total = document.createElement('strong'); total.textContent = totalAmount ? `Rp ${numberFormat.format(Number(totalAmount.replace(/\./g, '').replace(',', '.')) || 0)}` : '?'; totalCell.append(total);
+        }
         const balance = document.createElement('span'); balance.className = 'balance-box';
         const remainingVolume = String(row.sisa_volume || '').trim();
         const remainingAmount = String(row.sisa_anggaran || '').trim();
@@ -246,7 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (remainingVolume) { const volumeLine = document.createElement('span'); volumeLine.textContent = `Sisa volume ${remainingVolume}`; balance.append(volumeLine); }
             if (remainingAmount) { const amountLine = document.createElement('span'); amountLine.textContent = `Sisa anggaran ${remainingAmount}`; balance.append(amountLine); }
         } else balance.textContent = row.status === 'pending' ? 'Menunggu validasi' : (statusLabels[row.status] || '');
-        totalCell.append(total, balance);
+        totalCell.append(balance);
         const actions = document.createElement('td'); actions.className = 'approval-actions'; const urls = getActionUrls(row); state.rowUrls ||= new Map(); state.rowUrls.set(String(row.id), urls);
         actions.append(createIconButton('icon-eye', 'Lihat detail', 'table-action action-detail', () => openDetail(String(row.id), urls), !urls.detail));
         const editUrl = sameOriginUrl(row.edit_url);
@@ -260,6 +267,38 @@ document.addEventListener('DOMContentLoaded', () => {
         if (row.status === 'pending' && app.dataset.isSuperAdmin !== '1') {
             if (urls.approve) actions.append(createIconButton('icon-check', 'Setujui usulan', 'table-action action-approve', () => openAction('approve', String(row.id), urls)));
             if (urls.reject) actions.append(createIconButton('icon-x', 'Tolak usulan', 'table-action action-reject', () => openAction('reject', String(row.id), urls)));
+        }
+        if (app.dataset.approvalType === 'paket_pergeseran' && transferDetails) {
+            tr.className = 'transfer-approval-row';
+            const cell = document.createElement('td'); cell.colSpan = 7; cell.className = 'transfer-approval-cell';
+            const card = document.createElement('article'); card.className = 'transfer-approval-card';
+            const header = document.createElement('div'); header.className = 'transfer-card-header';
+            const identity = document.createElement('div'); identity.className = 'transfer-card-identity';
+            identity.append(checkCell.firstElementChild);
+            const index = document.createElement('span'); index.className = 'transfer-card-index'; index.textContent = `#${state.start + rowIndex + 1}`; identity.append(index);
+            const heading = document.createElement('div'); heading.className = 'transfer-card-title';
+            heading.append(chips);
+            const titleLine = document.createElement('div'); titleLine.className = 'transfer-card-title-line'; titleLine.append(title);
+            if (description.textContent) { const separator = document.createElement('span'); separator.textContent = '·'; separator.className = 'transfer-title-separator'; titleLine.append(separator, description); }
+            heading.append(titleLine);
+            if (category.textContent) heading.append(category);
+            const currentStatus = document.createElement('span'); currentStatus.className = 'transfer-current-status'; currentStatus.textContent = statusLabels[row.status] || 'Menunggu Persetujuan';
+            identity.append(heading, currentStatus);
+            const actionButtons = [...actions.querySelectorAll('button')];
+            actionButtons.forEach(button => {
+                const label = button.title === 'Setujui usulan' ? 'Setujui' : button.title === 'Tolak usulan' ? 'Tolak' : 'Detail approval';
+                button.className = `transfer-action ${button.classList.contains('action-approve') ? 'is-approve' : button.classList.contains('action-reject') ? 'is-reject' : 'is-detail'}`;
+                button.append(document.createTextNode(label));
+            });
+            actions.className = 'transfer-card-actions';
+            header.append(identity, actions);
+
+            const workflow = document.createElement('div'); workflow.className = 'transfer-workflow';
+            const workflowLabel = document.createElement('span'); workflowLabel.className = 'transfer-workflow-label'; workflowLabel.textContent = 'Alur Persetujuan';
+            steps.className = 'transfer-workflow-steps';
+            workflow.append(workflowLabel, steps);
+            card.append(header, workflow, transferDetails.cloneNode(true));
+            cell.append(card); tr.append(cell); return tr;
         }
         tr.append(checkCell, numberCell, itemCell, requesterCell, volumeCell, totalCell, actions); return tr;
     };

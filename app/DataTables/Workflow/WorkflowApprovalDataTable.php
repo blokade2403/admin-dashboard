@@ -3,6 +3,7 @@
 namespace App\DataTables\Workflow;
 
 use App\Models\MasterBackend\SettingUser\PositionAssignment;
+use App\Models\MasterBackend\SettingUser\Unit;
 use App\Models\Rkbu\Rkbu;
 use App\Models\Rkbu\RkbuDetailPersediaan;
 use App\Models\WorkFlow\Approval;
@@ -77,6 +78,17 @@ class WorkflowApprovalDataTable
             'workflowInstance.rkbu.subKategoriRkbu',
             'workflowInstance.rkbu.tahunAnggaran',
             'workflowInstance.rkbu.rekeningBelanja',
+            'workflowInstance.changeRequest.lines.rkbu.unit',
+            'workflowInstance.changeRequest.lines.rkbu.subKategoriRkbu',
+            'workflowInstance.changeRequest.lines.rkbu.detailBarjas',
+            'workflowInstance.changeRequest.lines.rkbu.detailPegawai',
+            'workflowInstance.changeRequest.lines.rkbu.detailPersediaan',
+            'workflowInstance.changeRequest.lines.rkbu.detailModal',
+            'workflowInstance.changeRequest.lines.rkbu.detailModalAlkes',
+            'workflowInstance.changeRequest.lines.createdRkbu.unit',
+            'workflowInstance.changeRequest.lines.createdRkbu.subKategoriRkbu',
+            'workflowInstance.changeRequest.lines.subKategori',
+            'workflowInstance.changeRequest.requester',
             'workflowInstance.approvals.position',
             'workflowInstance.approvals.validatorUser',
             'workflowInstance.approvals.workflowStep.validatorRole',
@@ -248,7 +260,7 @@ class WorkflowApprovalDataTable
                     ?? $approval->workflowStep?->validatorRole?->nama_validator
                     ?? 'Validator';
 
-                return '<span class="badge badge-light-' . $statusDisplay[1] . ' me-2 mb-1">' . e($validator . ': ' . $statusDisplay[0]) . '</span>';
+                return '<span class="badge approval-meta-badge badge-light-' . $statusDisplay[1] . ' me-2 mb-1">' . e($validator . ': ' . $statusDisplay[0]) . '</span>';
             })->implode('');
 
         $pegawaiInfo = '';
@@ -268,11 +280,11 @@ class WorkflowApprovalDataTable
             : '';
         $componentHtml = '<div class="d-flex flex-column">'
             . '<div class="d-flex flex-wrap gap-2 mb-3 align-items-center">'
-            . '<span class="badge badge-light-primary">Nomor RKBU: ' . e($rkbu?->nomor_rkbu ?? '-') . '</span>'
-            . '<span class="badge badge-light-info">' . e($this->moduleLabel($rkbu, $details)) . '</span>'
-            . ($detail instanceof RkbuDetailPersediaan && $detail->rating ? '<span class="badge badge-light-success">Prioritas ' . e($detail->rating) . '</span>' : '')
-            . '<span class="badge badge-light-warning">Sumber Dana: ' . e($rkbu?->sumberDana?->nama_sumber_dana ?? '-') . '</span>'
-            . (! $rkbu?->sub_kegiatan_id ? '<span class="badge badge-light-danger badge-untagged">Belum tagging sub kegiatan</span>' : '')
+            . '<span class="badge approval-meta-badge badge-light-primary">Nomor RKBU: ' . e($rkbu?->nomor_rkbu ?? '-') . '</span>'
+            . '<span class="badge approval-meta-badge badge-light-info">' . e($this->moduleLabel($rkbu, $details)) . '</span>'
+            . ($detail instanceof RkbuDetailPersediaan && $detail->rating ? '<span class="badge approval-meta-badge badge-light-success">Prioritas ' . e($detail->rating) . '</span>' : '')
+            . '<span class="badge approval-meta-badge badge-light-warning">Sumber Dana: ' . e($rkbu?->sumberDana?->nama_sumber_dana ?? '-') . '</span>'
+            . (! $rkbu?->sub_kegiatan_id ? '<span class="badge approval-meta-badge badge-light-danger badge-untagged">Belum tagging sub kegiatan</span>' : '')
             . '</div><div class="mb-3"><span class="text-gray-700 fw-bold fs-7 me-2">Status Validasi:</span>'
             . ($validationStatuses !== '' ? $validationStatuses : '<span class="text-muted fs-7">Belum ada data approval.</span>')
             . '</div><div class="mb-0">Subkategori: ' . e($subcategoryLabel) . '</div>'
@@ -288,14 +300,7 @@ class WorkflowApprovalDataTable
             . '<div>Sisa Anggaran : <span class="text-primary">Rp. ' . number_format((float) ($detail?->sisa_anggaran_rkbu ?? 0), 0, ',', '.') . '</span></div>'
             . '</div></div></div></div>';
         if ($changeRequest?->jenis_permintaan === 'paket_pergeseran') {
-            $totalReduction = (float) $changeRequest->lines->where('line_type', 'source')->sum('amount');
-            $totalAddition = (float) $changeRequest->lines->where('line_type', 'destination')->sum('amount');
-            $componentHtml .= '<div class="alert alert-info mt-3"><strong>Approval paket pergeseran</strong>'
-                . '<div>Pengurangan: Rp ' . number_format($totalReduction, 0, ',', '.') . '</div>'
-                . '<div>Penambahan: Rp ' . number_format($totalAddition, 0, ',', '.') . '</div>'
-                . '<div>Pengurangan bersih: Rp ' . number_format(max(0, $totalReduction - $totalAddition), 0, ',', '.') . '</div>'
-                . '<div>Alasan: ' . e($changeRequest->alasan) . '</div>'
-                . '<a href="' . e(route('rkbu.change-requests.package.report', $changeRequest->id)) . '" target="_blank" rel="noopener">Buka laporan paket</a></div>';
+            $componentHtml .= $this->transferPackageDetailsHtml($changeRequest);
             $context = $row->context_snapshot ?? [];
             if (! empty($context['impacts'])) {
                 $componentHtml .= '<div class="alert alert-light-primary mt-2"><strong>Fokus validasi unit Anda</strong><ul class="mb-0 mt-2">';
@@ -327,10 +332,9 @@ class WorkflowApprovalDataTable
         }
         $totalHtml = '<div class="text-end text-dark fw-bold fs-6">Rp. ' . number_format((float) $details->sum('total_anggaran'), 0, ',', '.') . '</div>';
         if ($changeRequest?->jenis_permintaan === 'paket_pergeseran') {
-            $totalHtml = '<div class="text-end text-dark fw-bold fs-6">Pengurangan Rp '
-                . number_format((float) $changeRequest->lines->where('line_type', 'source')->sum('amount'), 0, ',', '.')
-                . '<br>Penambahan Rp '
-                . number_format((float) $changeRequest->lines->where('line_type', 'destination')->sum('amount'), 0, ',', '.')
+            $totalHtml = '<div class="text-end fs-7 transfer-total-summary">'
+                . '<div class="d-flex justify-content-between gap-3 text-nowrap"><span class="text-muted">Pengurangan</span><strong class="text-dark" data-transfer-amount>Rp ' . number_format((float) $changeRequest->lines->where('line_type', 'source')->sum('amount'), 0, ',', '.') . '</strong></div>'
+                . '<div class="d-flex justify-content-between gap-3 text-nowrap mt-2"><span class="text-muted">Penambahan</span><strong class="text-dark" data-transfer-amount>Rp ' . number_format((float) $changeRequest->lines->where('line_type', 'destination')->sum('amount'), 0, ',', '.') . '</strong></div>'
                 . '</div>';
         }
         $remainingVolume = $detail
@@ -390,6 +394,80 @@ class WorkflowApprovalDataTable
             'edit_url' => $editUrl,
             ...$analysisUrls,
         ];
+    }
+
+    private function transferPackageDetailsHtml($changeRequest): string
+    {
+        $sources = $changeRequest->lines->where('line_type', 'source');
+        $destinations = $changeRequest->lines->where('line_type', 'destination');
+        $totalReduction = (float) $sources->sum('amount');
+        $totalAddition = (float) $destinations->sum('amount');
+        $netReduction = max(0, $totalReduction - $totalAddition);
+        $html = '<section class="transfer-package-details">'
+            . '<div class="transfer-breakdown-heading"><div><h3>Rincian Pergeseran Anggaran</h3><p>' . e($changeRequest->alasan ?: 'Tidak ada alasan yang dicantumkan.') . '</p></div>'
+            . '<span>Perbandingan sumber vs tujuan</span></div><div class="transfer-comparison">';
+
+        foreach ([['Pengurangan dari Sumber', $sources, 'source'], ['Penambahan ke Tujuan', $destinations, 'destination']] as [$heading, $lines, $kind]) {
+            $panelClass = $kind === 'source' ? 'transfer-panel-source' : 'transfer-panel-destination';
+            $html .= '<section class="transfer-panel ' . $panelClass . '"><div class="transfer-panel-heading"><h4>' . e($heading) . '</h4><span>' . $lines->count() . ' item</span></div>';
+            foreach ($lines as $index => $line) {
+                $rkbu = $line->rkbu ?? $line->createdRkbu;
+                $snapshot = (array) ($line->detail_payload['formula_snapshot'] ?? []);
+                $detailId = $line->detail_payload[$kind === 'source' ? 'source_detail_id' : 'target_detail_id'] ?? null;
+                $lineDetails = $this->detailsForRkbu($rkbu);
+                $detail = $lineDetails->first(fn ($item) => $detailId && (string) $item->getKey() === (string) $detailId) ?? $lineDetails->first();
+                $itemName = $line->detail_payload['nama_barang']
+                    ?? $line->detail_payload['nama_pegawai']
+                    ?? $detail?->nama_barang
+                    ?? $detail?->nama_pegawai
+                    ?? 'Rincian item';
+                $itemName .= ! empty($line->detail_payload['spesifikasi']) ? ' · ' . $line->detail_payload['spesifikasi'] : '';
+                $targetUnitId = $line->detail_payload['target_unit_id'] ?? null;
+                $unit = $rkbu?->unit?->nama_unit
+                    ?? ($targetUnitId ? Unit::query()->find($targetUnitId)?->nama_unit : null)
+                    ?? 'Unit tujuan tidak tersedia';
+                $before = (float) ($line->amount_before ?? 0);
+                $amount = (float) $line->amount;
+                $after = $kind === 'source' ? max(0, $before - $amount) : $before + $amount;
+                $quantity = $line->detail_payload[$kind === 'source' ? 'quantity_reduction' : 'additional_quantity'] ?? null;
+                $quantityUnit = $line->module === 'pegawai' ? 'bulan' : ($line->module === 'persediaan' ? 'unit' : ($detail?->satuan_1 ?: 'volume'));
+                $quantityField = match ($line->module) {
+                    'pegawai' => 'bulan',
+                    'persediaan' => 'rencana_pengadaan_tahun_x1',
+                    default => 'volume_1',
+                };
+                $quantityBefore = (float) ($snapshot[$quantityField] ?? $detail?->{$quantityField} ?? 0);
+                $quantityDelta = (float) ($quantity ?? 0);
+                $quantityAfter = $kind === 'source' ? max(0, $quantityBefore - $quantityDelta) : $quantityBefore + $quantityDelta;
+                $quantityText = $quantity !== null
+                    ? 'Volume: ' . number_format($quantityBefore, 2, ',', '.') . ' → ' . number_format($quantityAfter, 2, ',', '.') . ' ' . $quantityUnit
+                        . ' (' . ($kind === 'source' ? 'dikurangi ' : 'ditambah ') . number_format($quantityDelta, 2, ',', '.') . ')'
+                    : ($line->destination_type === 'new' ? 'RKBU baru setelah approval Direktur' : 'Penambahan pada RKBU tujuan');
+                $subcategory = $line->subKategori ?? $rkbu?->subKategoriRkbu;
+                $html .= '<article class="transfer-line-card"><div class="transfer-line-title"><div><h5>' . e($itemName) . '</h5>'
+                    . '<span>' . e($rkbu?->nomor_rkbu ?? ($line->destination_type === 'new' ? 'RKBU baru' : 'Nomor RKBU tidak tersedia')) . '</span></div>'
+                    . '<b>' . ($kind === 'source' ? '−' : '+') . number_format((float) ($quantity ?? 0), 2, ',', '.') . ' ' . e($quantityUnit) . '</b></div>'
+                    . '<div class="transfer-line-meta">' . e($subcategory?->nama_sub_kategori_rkbu ?? 'Subkategori tidak tersedia') . ' · Unit: ' . e($unit) . '</div>'
+                    . '<div class="transfer-line-amounts"><span>' . e($quantityText) . '</span><div><span>Semula ' . ($kind === 'source' ? '<s>' : '') . 'Rp ' . number_format($before, 0, ',', '.') . ($kind === 'source' ? '</s>' : '') . '</span>'
+                    . ($kind === 'source'
+                        ? '<b>Dikurangi Rp ' . number_format($amount, 0, ',', '.') . '</b><strong>Menjadi Rp ' . number_format($after, 0, ',', '.') . '</strong>'
+                        : '<b>Menjadi Rp ' . number_format($after, 0, ',', '.') . '</b><em>(+Rp ' . number_format($amount, 0, ',', '.') . ')</em>')
+                    . '</div></div>'
+                    . ($kind === 'source' ? '<div class="transfer-line-subtotal">Total dikurangi <strong>−Rp ' . number_format($amount, 0, ',', '.') . '</strong></div>' : '')
+                    . '</article>';
+            }
+            $html .= '</section>';
+        }
+
+        $requesterName = $changeRequest->requester?->nama ?? 'Pengusul';
+        $submittedAt = $changeRequest->created_at?->format('Y-m-d H:i') ?? 'Waktu tidak tersedia';
+        $html .= '</div><footer class="transfer-summary-footer"><div class="transfer-requester"><span>' . e(mb_strtoupper(mb_substr($requesterName, 0, 2))) . '</span><div><strong>Pengusul: ' . e($requesterName) . '</strong><small>' . e($submittedAt) . ' · ID: ' . e(substr((string) $changeRequest->id, 0, 13)) . '</small></div></div>'
+            . '<div class="transfer-summary-value transfer-red"><small>Total Pengurangan</small><strong>Rp ' . number_format($totalReduction, 0, ',', '.') . '</strong></div>'
+            . '<div class="transfer-summary-value transfer-green"><small>Total Penambahan</small><strong>Rp ' . number_format($totalAddition, 0, ',', '.') . '</strong></div>'
+            . '<div class="transfer-summary-value transfer-net"><small>Selisih Bersih</small><strong>Rp ' . number_format($netReduction, 0, ',', '.') . '</strong></div></footer>'
+            . '<div class="transfer-report-link"><a href="' . e(route('rkbu.change-requests.package.report', $changeRequest->id)) . '" target="_blank" rel="noopener">Buka laporan lengkap pergeseran ↗</a></div></section>';
+
+        return $html;
     }
 
     public function detailsForRkbu(?Rkbu $rkbu)

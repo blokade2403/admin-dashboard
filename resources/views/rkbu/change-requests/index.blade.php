@@ -3,7 +3,7 @@
 @section('breadcrumb', 'Perencanaan / Permintaan Perubahan RKBU')
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests.css') }}?v=20261212-2">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests.css') }}?v=20261217-1">
 @endpush
 @section('content')
 <main class="rkbu-management cr-page cr-list-page">
@@ -37,36 +37,141 @@
             <label class="cr-status-filter"><span class="sr-only">Filter status</span><select name="status"><option value="">Semua Status</option>@foreach(['pending' => 'Menunggu Verifikasi', 'confirmed' => 'Disetujui', 'processed' => 'Diproses', 'rejected' => 'Ditolak'] as $key => $label)<option value="{{ $key }}" @selected(($filters['status'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
             <button class="cr-filter-submit" type="submit">Cari</button>
         </form>
-        <div class="cr-table-scroll">
-            <table class="cr-table">
-                <thead><tr><th>No. Permintaan</th>@if($canReview)<th>Pengusul</th>@endif<th>Jenis &amp; Subkategori Tujuan</th><th>Nilai Diminta</th><th>Surat Usulan</th><th>Status</th><th>Catatan / Keputusan</th><th>Tindak Lanjut</th></tr></thead>
-                <tbody>
-                    @forelse($requests as $item)
-                        <tr>
-                            <td><strong>{{ $item->nomor_permintaan ?? ('PR-' . strtoupper(substr((string) $item->id, 0, 8))) }}</strong><small>{{ $item->created_at?->format('d/m/Y H:i') }}</small></td>
-                            @if($canReview)<td>{{ $item->requester?->nama ?? '—' }}</td>@endif
-                            <td><span class="cr-type-pill">{{ $item->jenis_permintaan === 'paket_pergeseran' ? 'Paket Pergeseran' : ucfirst($item->jenis_permintaan) }}</span><strong>{{ $item->nama_barang ?: ($modules[$item->module]['label'] ?? $item->module) }}</strong><small>{{ $modules[$item->module]['label'] ?? $item->module }} · {{ $item->subKategori?->kode_sub_kategori_rkbu }} — {{ $item->subKategori?->nama_sub_kategori_rkbu }}</small>@if($item->rkbu)<small>RKBU asal: {{ $item->rkbu->nomor_rkbu }}</small>@endif @if($item->jenis_permintaan === 'paket_pergeseran')<small>{{ $item->lines->where('line_type', 'source')->count() }} sumber · {{ $item->lines->where('line_type', 'destination')->count() }} tujuan</small>@endif</td>
-                            <td class="cr-amount">Rp {{ number_format((float) $item->nilai_anggaran_diminta, 0, ',', '.') }}@if($item->jenis_permintaan === 'paket_pergeseran')<small>Total tambah</small><small>Pengurangan bersih Rp {{ number_format((float) ($item->detail_payload['selisih_bersih'] ?? 0), 0, ',', '.') }}</small>@elseif($item->jenis_permintaan === 'pergeseran' && $item->nilai_anggaran_sebelum !== null)<small>Sebelumnya Rp {{ number_format((float) $item->nilai_anggaran_sebelum, 0, ',', '.') }}</small>@endif</td>
-                            <td><a class="cr-text-link" href="{{ route('rkbu.change-requests.letter', $item->id) }}">Surat usulan ↗</a>@if($item->report_url)<small><a class="cr-text-link" href="{{ $item->report_url }}">Laporan pergeseran ↗</a></small>@endif</td>
-                            <td><span class="cr-status-pill status-{{ $item->status }}">{{ match($item->status) {'pending' => 'Menunggu', 'confirmed' => $item->jenis_permintaan === 'paket_pergeseran' ? 'Menunggu Approval' : 'Disetujui', 'processed' => 'Diproses', 'rejected' => 'Ditolak', default => ucfirst($item->status)} }}</span></td>
-                            <td>{{ $item->catatan_konfirmasi ?: '—' }}@if($item->confirmer)<small>{{ $item->confirmer->nama }} · {{ $item->confirmed_at?->format('d/m/Y H:i') }}</small>@endif</td>
-                            <td class="cr-follow-up">
-                                @if($item->status === 'pending' && (($item->jenis_permintaan === 'paket_pergeseran' && ($canConfirmTransfer ?? false)) || ($item->jenis_permintaan !== 'paket_pergeseran' && ($canReviewRegular ?? false))))
-                                    <div class="cr-review-actions"><form method="post" action="{{ route('rkbu.change-requests.decision', $item->id) }}">@csrf<input type="hidden" name="decision" value="confirmed"><button type="submit" class="cr-approve">Konfirmasi</button></form><form method="post" action="{{ route('rkbu.change-requests.decision', $item->id) }}">@csrf<input type="hidden" name="decision" value="rejected"><input name="catatan_konfirmasi" placeholder="Alasan penolakan" required><button type="submit" class="cr-reject">Tolak</button></form></div>
-                                @elseif(!$canReview && $item->status === 'confirmed' && $item->jenis_permintaan === 'paket_pergeseran')
-                                    <small class="cr-muted">Menunggu approval Kabag/Kabid dan Direktur</small>
-                                @elseif(!$canReview && $item->status === 'confirmed' && $item->execution_url)
-                                    <a class="cr-follow-button" href="{{ $item->execution_url }}">{{ $item->jenis_permintaan === 'penambahan' ? 'Periksa & simpan RKBU' : 'Terapkan pengurangan' }} →</a>
-                                @elseif(!$canReview && $item->status === 'processed' && $item->rkbu_url)
-                                    <a class="cr-follow-button" href="{{ $item->rkbu_url }}">Buka RKBU hasil pergeseran →</a>
-                                @else<small class="cr-muted">—</small>@endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="{{ $canReview ? 8 : 7 }}"><div class="cr-empty"><div class="cr-empty-icon">▱</div><h2>Belum ada permintaan perubahan RKBU</h2><p>Belum ada permintaan yang tercatat untuk Tahun Anggaran {{ session('tahun_anggaran', 'aktif') }}.</p>@if($canSubmitTransferPackage ?? false)<a class="cr-button cr-button-primary" href="{{ route('rkbu.change-requests.create') }}">＋ Ajukan Penambahan / Pengurangan</a><a class="cr-button cr-button-secondary" href="{{ route('rkbu.change-requests.package.create') }}">＋ Ajukan Paket Pergeseran</a>@endif</div></td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+        <div class="cr-request-list">
+            @forelse($requests as $item)
+                @php
+                    $isPackage = $item->jenis_permintaan === 'paket_pergeseran';
+                    $sourceLines = $item->lines->where('line_type', 'source');
+                    $destinationLines = $item->lines->where('line_type', 'destination');
+                    $totalReduction = (float) $sourceLines->sum('amount');
+                    $totalAddition = (float) $destinationLines->sum('amount');
+                    $netReduction = (float) ($item->detail_payload['selisih_bersih'] ?? max(0, $totalReduction - $totalAddition));
+                    $approvals = $item->workflowInstance?->approvals ?? collect();
+                    $headApprovals = $approvals->where('sequence', 2);
+                    $directorApprovals = $approvals->where('sequence', 3);
+                    $verificationDone = in_array($item->status, ['confirmed', 'processed'], true);
+                    $headsDone = $headApprovals->isNotEmpty() && $headApprovals->every(fn ($approval) => $approval->status === 'approved');
+                    $directorDone = $directorApprovals->isNotEmpty() && $directorApprovals->every(fn ($approval) => $approval->status === 'approved');
+                    $requestNumber = $item->nomor_permintaan ?? ('PR-' . strtoupper(substr((string) $item->id, 0, 8)));
+                    $requestStatus = match($item->status) {'pending' => 'Menunggu Verifikasi', 'confirmed' => $isPackage ? 'Menunggu Approval' : 'Disetujui', 'processed' => 'Diproses', 'rejected' => 'Ditolak', default => ucfirst($item->status)};
+                @endphp
+                <article class="cr-request-card" data-status="{{ $item->status }}">
+                    <header class="cr-request-card-header">
+                        <div class="cr-request-identifiers">
+                            <strong class="cr-request-number">{{ $requestNumber }}</strong>
+                            <span class="cr-request-date">▢ {{ $item->created_at?->format('d/m/Y H:i') }}</span>
+                            <span class="cr-request-dot">·</span>
+                            <span class="cr-type-pill">{{ $isPackage ? '↔ Paket Pergeseran' : ucfirst($item->jenis_permintaan) }}</span>
+                            <span class="cr-status-pill status-{{ $item->status }}">{{ $requestStatus }}</span>
+                        </div>
+                        <div class="cr-request-links">
+                            <a href="{{ route('rkbu.change-requests.letter', $item->id) }}">Surat usulan ↗</a>
+                            @if($item->report_url)<a href="{{ $item->report_url }}">Laporan pergeseran ↗</a>@endif
+                        </div>
+                    </header>
+
+                    <div class="cr-request-card-body">
+                        <h2>{{ $isPackage ? 'Paket pergeseran RKBU' : ($item->nama_barang ?: ($modules[$item->module]['label'] ?? $item->module)) }}</h2>
+                        <div class="cr-request-context">
+                            <strong>{{ $modules[$item->module]['label'] ?? $item->module }}</strong>
+                            @if($item->rkbu?->rekeningBelanja)<span>{{ $item->rkbu->rekeningBelanja->kode_rekening_belanja }}</span><span>—</span>{{ $item->rkbu->rekeningBelanja->nama_rekening_belanja }}@endif
+                            @if(!$item->rkbu?->rekeningBelanja && $item->subKategori)<span>{{ $item->subKategori->kode_sub_kategori_rkbu }}</span><span>—</span>{{ $item->subKategori->nama_sub_kategori_rkbu }}@endif
+                        </div>
+                        <div class="cr-request-tags">
+                            @if($item->rkbu)<span>RKBU asal: <strong>{{ $item->rkbu->nomor_rkbu }}</strong></span>@endif
+                            @if($isPackage)<span>{{ $sourceLines->count() }} sumber · {{ $destinationLines->count() }} tujuan</span>@endif
+                            @if($item->jenis_sumber_dana)<span>Sumber dana: <strong>{{ $item->jenis_sumber_dana }}</strong></span>@endif
+                        </div>
+
+                        @if($isPackage)
+                            <div class="cr-transfer-summary">
+                                <article class="is-reduction"><small>Total Pengurangan Sumber</small><strong>Rp {{ number_format($totalReduction, 0, ',', '.') }}</strong><span>Nilai yang dikurangi dari RKBU sumber</span></article>
+                                <article class="is-addition"><small>Total Penambahan Tujuan</small><strong>Rp {{ number_format($totalAddition, 0, ',', '.') }}</strong><span>Nilai yang ditambahkan ke RKBU tujuan</span></article>
+                                <article class="is-net"><small>Pengurangan Bersih</small><strong>Rp {{ number_format($netReduction, 0, ',', '.') }}</strong><span>Selisih sumber dan tujuan</span></article>
+                            </div>
+
+                            <details class="cr-transfer-details" open>
+                                <summary><span>↗ Rincian Paket Pergeseran</span><span class="cr-details-toggle">Tutup Rincian</span></summary>
+                                <div class="cr-transfer-panels">
+                                    @foreach([['Pengurangan dari Sumber', $sourceLines, 'source'], ['Penambahan ke Tujuan', $destinationLines, 'destination']] as [$panelTitle, $lines, $lineType])
+                                        <section class="cr-transfer-panel {{ $lineType === 'source' ? 'is-source' : 'is-destination' }}">
+                                            <header><h3>{{ $panelTitle }} ({{ $lines->count() }} item)</h3><span>{{ $lineType === 'source' ? 'Sumber' : 'Tujuan' }}</span></header>
+                                            @forelse($lines as $line)
+                                                @php
+                                                    $lineRkbu = $line->rkbu ?? $line->createdRkbu;
+                                                    $payload = (array) ($line->detail_payload ?? []);
+                                                    $snapshot = (array) ($payload['formula_snapshot'] ?? []);
+                                                    $detailId = $payload[$lineType === 'source' ? 'source_detail_id' : 'target_detail_id'] ?? null;
+                                                    $lineDetails = match($line->module) {
+                                                        'pegawai' => $lineRkbu?->detailPegawai ?? collect(),
+                                                        'persediaan' => $lineRkbu?->detailPersediaan ?? collect(),
+                                                        'modal_kantor' => $lineRkbu?->detailModal ?? collect(),
+                                                        'modal_alkes' => $lineRkbu?->detailModalAlkes ?? collect(),
+                                                        default => $lineRkbu?->detailBarjas ?? collect(),
+                                                    };
+                                                    $detail = $lineDetails->first(fn ($row) => $detailId && (string) $row->getKey() === (string) $detailId) ?? $lineDetails->first();
+                                                    $lineName = $payload['nama_barang'] ?? $payload['nama_pegawai'] ?? $detail?->nama_barang ?? $detail?->nama_pegawai ?? 'Rincian item';
+                                                    $lineAmountBefore = (float) ($line->amount_before ?? 0);
+                                                    $lineAmount = (float) $line->amount;
+                                                    $lineAmountAfter = $lineType === 'source' ? max(0, $lineAmountBefore - $lineAmount) : $lineAmountBefore + $lineAmount;
+                                                    $quantityField = match($line->module) {'pegawai' => 'bulan', 'persediaan' => 'rencana_pengadaan_tahun_x1', default => 'volume_1'};
+                                                    $quantityUnit = $line->module === 'pegawai' ? 'bulan' : ($line->module === 'persediaan' ? 'unit' : ($detail?->satuan_1 ?? 'unit'));
+                                                    $quantityBefore = (float) ($snapshot[$quantityField] ?? $detail?->{$quantityField} ?? 0);
+                                                    $quantityDelta = (float) ($payload[$lineType === 'source' ? 'quantity_reduction' : 'additional_quantity'] ?? 0);
+                                                    $quantityAfter = $lineType === 'source' ? max(0, $quantityBefore - $quantityDelta) : $quantityBefore + $quantityDelta;
+                                                    $targetUnitId = $payload['target_unit_id'] ?? null;
+                                                    $lineUnit = $lineRkbu?->unit?->nama_unit
+                                                        ?? ($targetUnitId ? \App\Models\MasterBackend\SettingUser\Unit::query()->find($targetUnitId)?->nama_unit : null)
+                                                        ?? 'Unit tujuan';
+                                                    $lineSubcategory = $line->subKategori ?? $lineRkbu?->subKategoriRkbu;
+                                                @endphp
+                                                <article class="cr-transfer-item">
+                                                    <div class="cr-transfer-item-heading"><div><h4>{{ $lineName }}</h4><span>{{ $lineRkbu?->nomor_rkbu ?? ($line->destination_type === 'new' ? 'RKBU baru' : 'Nomor RKBU tidak tersedia') }}</span></div><strong>{{ $lineType === 'source' ? '−' : '+' }}{{ number_format($quantityDelta, 2, ',', '.') }} {{ $quantityUnit }}</strong></div>
+                                                    <p>{{ $lineSubcategory?->nama_sub_kategori_rkbu ?? 'Subkategori tidak tersedia' }} · Unit: {{ $lineUnit }}</p>
+                                                    <div class="cr-transfer-item-values"><div><small>Volume</small><strong>{{ number_format($quantityBefore, 2, ',', '.') }} → {{ number_format($quantityAfter, 2, ',', '.') }} {{ $quantityUnit }}</strong></div><div><small>Alur nilai</small><strong>Semula Rp {{ number_format($lineAmountBefore, 0, ',', '.') }} → Menjadi Rp {{ number_format($lineAmountAfter, 0, ',', '.') }}</strong><span>{{ $lineType === 'source' ? 'Dikurangi' : 'Ditambahkan' }} Rp {{ number_format($lineAmount, 0, ',', '.') }}</span></div></div>
+                                                </article>
+                                            @empty
+                                                <p class="cr-transfer-empty">Tidak ada rincian pada bagian ini.</p>
+                                            @endforelse
+                                        </section>
+                                    @endforeach
+                                </div>
+                            </details>
+                        @else
+                            <div class="cr-standard-summary"><strong>Nilai diminta: Rp {{ number_format((float) $item->nilai_anggaran_diminta, 0, ',', '.') }}</strong>@if($item->nilai_anggaran_sebelum !== null)<span>Sebelumnya Rp {{ number_format((float) $item->nilai_anggaran_sebelum, 0, ',', '.') }}</span>@endif</div>
+                        @endif
+                    </div>
+
+                    <footer class="cr-request-card-footer">
+                        <div class="cr-decision-info"><span>{{ mb_strtoupper(mb_substr($item->confirmer?->nama ?? $item->requester?->nama ?? 'P', 0, 2)) }}</span><div><small>{{ $item->confirmer ? 'KEPUTUSAN / VERIFIKASI' : 'PENGUSUL' }}</small><strong>{{ $item->confirmer?->nama ?? $item->requester?->nama ?? 'Pengusul tidak tersedia' }} · {{ ($item->confirmed_at ?? $item->created_at)?->format('d/m/Y H:i') }}</strong><small>Catatan: {{ $item->catatan_konfirmasi ?: '—' }}</small></div></div>
+                        @if($isPackage)
+                            <div class="cr-request-progress">
+                                <div class="cr-progress-next">Tindak lanjut: <strong>{{ $item->status === 'processed' ? 'Pergeseran selesai' : ($item->status === 'rejected' ? 'Permintaan ditolak' : ($item->status === 'pending' ? 'Menunggu verifikasi Perencana' : ($headsDone ? 'Menunggu approval Direktur' : 'Menunggu approval Kabag/Kabid'))) }}</strong></div>
+                                <div class="cr-progress-steps">
+                                    <span class="is-complete">✓ 1. Pengajuan Selesai</span><i>›</i>
+                                    <span class="{{ $verificationDone ? 'is-complete' : ($item->status === 'pending' ? 'is-active' : 'is-waiting') }}">{{ $verificationDone ? '✓' : '2' }} 2. Verifikasi</span><i>›</i>
+                                    <span class="{{ $headsDone ? 'is-complete' : ($verificationDone ? 'is-active' : 'is-waiting') }}">{{ $headsDone ? '✓' : '3' }} 3. Approval Kabag/Kabid</span><i>›</i>
+                                    <span class="{{ $directorDone || $item->status === 'processed' ? 'is-complete' : ($headsDone ? 'is-active' : 'is-waiting') }}">{{ $directorDone || $item->status === 'processed' ? '✓' : '4' }} 4. Approval Direktur</span>
+                                </div>
+                            </div>
+                        @endif
+                        <div class="cr-request-follow-up">
+                            @if($item->status === 'pending' && (($isPackage && ($canConfirmTransfer ?? false)) || (!$isPackage && ($canReviewRegular ?? false))))
+                                <form method="post" action="{{ route('rkbu.change-requests.decision', $item->id) }}">@csrf<input type="hidden" name="decision" value="confirmed"><button type="submit" class="cr-approve">Konfirmasi</button></form>
+                                <form class="cr-reject-form" method="post" action="{{ route('rkbu.change-requests.decision', $item->id) }}">@csrf<input type="hidden" name="decision" value="rejected"><input name="catatan_konfirmasi" placeholder="Alasan penolakan" required><button type="submit" class="cr-reject">Tolak</button></form>
+                            @elseif(!$canReview && $item->status === 'confirmed' && $isPackage)
+                                <small class="cr-muted">Menunggu approval Kabag/Kabid dan Direktur</small>
+                            @elseif(!$canReview && $item->status === 'confirmed' && $item->execution_url)
+                                <a class="cr-follow-button" href="{{ $item->execution_url }}">{{ $item->jenis_permintaan === 'penambahan' ? 'Periksa & simpan RKBU' : 'Terapkan pengurangan' }} →</a>
+                            @elseif(!$canReview && $item->status === 'processed' && $item->rkbu_url)
+                                <a class="cr-follow-button" href="{{ $item->rkbu_url }}">Buka RKBU hasil pergeseran →</a>
+                            @endif
+                        </div>
+                    </footer>
+                </article>
+            @empty
+                <div class="cr-empty"><div class="cr-empty-icon">▱</div><h2>Belum ada permintaan perubahan RKBU</h2><p>Belum ada permintaan yang tercatat untuk Tahun Anggaran {{ session('tahun_anggaran', 'aktif') }}.</p>@if($canSubmitTransferPackage ?? false)<a class="cr-button cr-button-primary" href="{{ route('rkbu.change-requests.create') }}">＋ Ajukan Penambahan / Pengurangan</a><a class="cr-button cr-button-secondary" href="{{ route('rkbu.change-requests.package.create') }}">＋ Ajukan Paket Pergeseran</a>@endif</div>
+            @endforelse
         </div>
         @if($requests->hasPages())<div class="cr-pagination">{{ $requests->links() }}</div>@endif
     </section>

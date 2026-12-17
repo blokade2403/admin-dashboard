@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+﻿@extends('layouts.admin')
 @section('title', 'Ajukan Paket Pergeseran RKBU')
 @section('breadcrumb', 'Perencanaan / Paket Pergeseran RKBU')
 @push('styles')
@@ -21,7 +21,7 @@
                 </a>
                 <span class="cr-phase-chip">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
-                    <span>{{ session('tahun_anggaran', 'TA Aktif') }} · {{ $phaseName }}</span>
+                    <span>{{ session('tahun_anggaran', 'TA Aktif') }} Â· {{ $phaseName }}</span>
                 </span>
             </div>
             <header class="cr-form-heading">
@@ -142,7 +142,7 @@
                                                 <option value="">Pilih detail RKBU sumber</option>
                                                 @foreach($records as $record)
                                                     <option value="{{ $record->id }}" data-rkbu="{{ $record->rkbu_id }}" data-module="{{ $record->request_module }}" data-name="{{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}" data-total="{{ (float) $record->total_anggaran }}" data-available="{{ (float) $record->sisa_anggaran_rkbu }}" data-available-quantity="{{ (float) $record->sisa_vol_rkbu }}" data-shift-reduction="{{ $record->request_shift_reduction }}" data-quantity="{{ $record->request_quantity }}" data-volume1="{{ $record->request_volume_1 }}" data-volume2="{{ $record->request_volume_2 }}" data-unit1="{{ $record->request_unit_1 }}" data-unit2="{{ $record->request_unit_2 }}" data-price="{{ $record->request_price }}" data-ppn="{{ $record->request_ppn }}" data-salary="{{ $record->request_salary }}" data-salary-coefficient="{{ $record->request_salary_coefficient }}" data-remuneration="{{ $record->request_remuneration }}" data-remuneration-coefficient="{{ $record->request_remuneration_coefficient }}" data-bpjs-rate="{{ $record->request_bpjs_rate }}" @selected(($line['detail_id'] ?? '') === $record->id)>
-                                                        {{ $modules[$record->request_module]['label'] }} · {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }} · {{ $record->rkbu?->nomor_rkbu }} · {{ $record->rkbu?->unit?->nama_unit ?? 'Unit tidak diketahui' }} · {{ $record->request_module === 'pegawai' ? 'Bulan ' . $record->request_quantity : ($record->request_module === 'persediaan' ? 'Rencana ' . $record->request_quantity : 'Vol ' . $record->request_volume_1 . ' × ' . $record->request_volume_2) }} · Harga Rp {{ number_format($record->request_price, 2, ',', '.') }} · PPN {{ $record->request_ppn }}% · Total Rp {{ number_format((float) $record->total_anggaran, 0, ',', '.') }}
+                                                        {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}
                                                     </option>
                                                 @endforeach
                                             </select>
@@ -228,7 +228,7 @@
                                                 <option value="">Pilih detail RKBU tujuan</option>
                                                 @foreach($records as $record)
                                                     <option value="{{ $record->id }}" data-module="{{ $record->request_module }}" data-name="{{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}" data-total="{{ (float) $record->total_anggaran }}" data-quantity="{{ $record->request_quantity }}" data-volume1="{{ $record->request_volume_1 }}" data-volume2="{{ $record->request_volume_2 }}" data-unit1="{{ $record->request_unit_1 }}" data-unit2="{{ $record->request_unit_2 }}" data-price="{{ $record->request_price }}" data-ppn="{{ $record->request_ppn }}" data-salary="{{ $record->request_salary }}" data-salary-coefficient="{{ $record->request_salary_coefficient }}" data-remuneration="{{ $record->request_remuneration }}" data-remuneration-coefficient="{{ $record->request_remuneration_coefficient }}" data-bpjs-rate="{{ $record->request_bpjs_rate }}" @selected(($line['detail_id'] ?? '') === $record->id)>
-                                                        {{ $modules[$record->request_module]['label'] }} · {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }} · {{ $record->rkbu?->nomor_rkbu }} · {{ $record->rkbu?->unit?->nama_unit ?? 'Unit tidak diketahui' }} · {{ $record->request_module === 'pegawai' ? 'Bulan ' . $record->request_quantity : ($record->request_module === 'persediaan' ? 'Rencana ' . $record->request_quantity : 'Vol ' . $record->request_volume_1 . ' × ' . $record->request_volume_2) }} · Harga Rp {{ number_format($record->request_price, 2, ',', '.') }} · PPN {{ $record->request_ppn }}% · Total Rp {{ number_format((float) $record->total_anggaran, 0, ',', '.') }}
+                                                        {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}
                                                     </option>
                                                 @endforeach
                                             </select>
@@ -246,7 +246,7 @@
                                                 <option value="">Pilih subkategori draft</option>
                                                 @foreach($subcategories as $subcategory)
                                                     <option value="{{ $subcategory->id_sub_kategori_rkbu }}" data-modules="{{ $subcategory->request_modules }}" @selected(($line['sub_kategori_rkbu_id'] ?? '') === $subcategory->id_sub_kategori_rkbu)>
-                                                        {{ $subcategory->kode_sub_kategori_rkbu }} — {{ $subcategory->nama_sub_kategori_rkbu }}
+                                                        {{ $subcategory->kode_sub_kategori_rkbu }} â€” {{ $subcategory->nama_sub_kategori_rkbu }}
                                                     </option>
                                                 @endforeach
                                             </select>
@@ -332,7 +332,7 @@
                                         <svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/></svg>
                                     </span>
                                     <strong>Tarik &amp; lepas berkas PDF ke sini, atau <u>pilih berkas</u></strong>
-                                    <small>Hanya file PDF resmi · Maksimal 10 MB</small>
+                                    <small>Hanya file PDF resmi Â· Maksimal 10 MB</small>
                                 </div>
                                 <div class="cr-upload-preview" data-pdf-preview hidden>
                                     <div class="cr-upload-file-meta">
@@ -341,7 +341,7 @@
                                         </span>
                                         <div class="cr-upload-file-text">
                                             <strong data-pdf-name>surat_usulan.pdf</strong>
-                                            <small data-pdf-size>0 KB • Berkas PDF siap dilampirkan</small>
+                                            <small data-pdf-size>0 KB â€¢ Berkas PDF siap dilampirkan</small>
                                         </div>
                                     </div>
                                     <button type="button" class="cr-upload-remove" data-pdf-remove title="Hapus file PDF" aria-label="Hapus file PDF">
@@ -387,7 +387,7 @@
                         <option value="">Pilih detail RKBU sumber</option>
                         @foreach($records as $record)
                             <option value="{{ $record->id }}" data-rkbu="{{ $record->rkbu_id }}" data-module="{{ $record->request_module }}" data-name="{{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}" data-total="{{ (float) $record->total_anggaran }}" data-available="{{ (float) $record->sisa_anggaran_rkbu }}" data-available-quantity="{{ (float) $record->sisa_vol_rkbu }}" data-shift-reduction="{{ $record->request_shift_reduction }}" data-quantity="{{ $record->request_quantity }}" data-volume1="{{ $record->request_volume_1 }}" data-volume2="{{ $record->request_volume_2 }}" data-unit1="{{ $record->request_unit_1 }}" data-unit2="{{ $record->request_unit_2 }}" data-price="{{ $record->request_price }}" data-ppn="{{ $record->request_ppn }}" data-salary="{{ $record->request_salary }}" data-salary-coefficient="{{ $record->request_salary_coefficient }}" data-remuneration="{{ $record->request_remuneration }}" data-remuneration-coefficient="{{ $record->request_remuneration_coefficient }}" data-bpjs-rate="{{ $record->request_bpjs_rate }}">
-                                {{ $modules[$record->request_module]['label'] }} · {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }} · {{ $record->rkbu?->nomor_rkbu }} · {{ $record->rkbu?->unit?->nama_unit ?? 'Unit tidak diketahui' }} · {{ $record->request_module === 'pegawai' ? 'Bulan ' . $record->request_quantity : ($record->request_module === 'persediaan' ? 'Rencana ' . $record->request_quantity : 'Vol ' . $record->request_volume_1 . ' × ' . $record->request_volume_2) }} · Harga Rp {{ number_format($record->request_price, 2, ',', '.') }} · PPN {{ $record->request_ppn }}% · Total Rp {{ number_format((float) $record->total_anggaran, 0, ',', '.') }}
+                                {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}
                             </option>
                         @endforeach
                     </select>
@@ -455,7 +455,7 @@
                         <option value="">Pilih detail RKBU tujuan</option>
                         @foreach($records as $record)
                             <option value="{{ $record->id }}" data-module="{{ $record->request_module }}" data-name="{{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}" data-total="{{ (float) $record->total_anggaran }}" data-quantity="{{ $record->request_quantity }}" data-volume1="{{ $record->request_volume_1 }}" data-volume2="{{ $record->request_volume_2 }}" data-unit1="{{ $record->request_unit_1 }}" data-unit2="{{ $record->request_unit_2 }}" data-price="{{ $record->request_price }}" data-ppn="{{ $record->request_ppn }}" data-salary="{{ $record->request_salary }}" data-salary-coefficient="{{ $record->request_salary_coefficient }}" data-remuneration="{{ $record->request_remuneration }}" data-remuneration-coefficient="{{ $record->request_remuneration_coefficient }}" data-bpjs-rate="{{ $record->request_bpjs_rate }}">
-                                {{ $modules[$record->request_module]['label'] }} · {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }} · {{ $record->rkbu?->nomor_rkbu }} · {{ $record->rkbu?->unit?->nama_unit ?? 'Unit tidak diketahui' }} · {{ $record->request_module === 'pegawai' ? 'Bulan ' . $record->request_quantity : ($record->request_module === 'persediaan' ? 'Rencana ' . $record->request_quantity : 'Vol ' . $record->request_volume_1 . ' × ' . $record->request_volume_2) }} · Harga Rp {{ number_format($record->request_price, 2, ',', '.') }} · PPN {{ $record->request_ppn }}% · Total Rp {{ number_format((float) $record->total_anggaran, 0, ',', '.') }}
+                                {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}
                             </option>
                         @endforeach
                     </select>
@@ -473,7 +473,7 @@
                         <option value="">Pilih subkategori draft</option>
                         @foreach($subcategories as $subcategory)
                             <option value="{{ $subcategory->id_sub_kategori_rkbu }}" data-modules="{{ $subcategory->request_modules }}">
-                                {{ $subcategory->kode_sub_kategori_rkbu }} — {{ $subcategory->nama_sub_kategori_rkbu }}
+                                {{ $subcategory->kode_sub_kategori_rkbu }} â€” {{ $subcategory->nama_sub_kategori_rkbu }}
                             </option>
                         @endforeach
                     </select>
@@ -530,6 +530,103 @@
     const destinationLines = document.getElementById('destinationLines');
     const money = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 2 });
 
+    const initializeSearchableSelect = (select) => {
+        if (!select || select.dataset.searchReady === 'true') return;
+        select.dataset.searchReady = 'true';
+        const wrapper = document.createElement('div');
+        wrapper.className = 'rb-select2';
+        const input = document.createElement('input');
+        input.type = 'search';
+        input.autocomplete = 'off';
+        input.placeholder = select.options[select.selectedIndex]?.text || 'Cari pilihan';
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-expanded', 'false');
+        input.setAttribute('aria-label', select.closest('label')?.querySelector('span')?.textContent?.trim() || 'Cari pilihan');
+        const wasRequired = select.required;
+        input.required = wasRequired;
+        select.required = false;
+        const list = document.createElement('div');
+        list.className = 'rb-select2-options';
+        list.setAttribute('role', 'listbox');
+        wrapper.append(input, list);
+        select.parentNode.insertBefore(wrapper, select);
+        wrapper.append(select);
+        select.tabIndex = -1;
+        select.setAttribute('aria-hidden', 'true');
+
+        let dirty = true;
+        const render = () => {
+            if (!dirty) return;
+            dirty = false;
+            const options = [...select.options].filter((option) => !option.disabled);
+            list.replaceChildren(...options.map((option) => {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'rb-select2-option';
+                if (select.matches('[data-source-select], [data-existing-target]') && option.value) {
+                    const itemName = option.dataset.name || '';
+                    const nameIndex = itemName ? option.text.lastIndexOf(itemName) : -1;
+                    if (nameIndex >= 0) {
+                        item.append(document.createTextNode(option.text.slice(0, nameIndex)));
+                        const name = document.createElement('strong');
+                        name.textContent = itemName;
+                        item.append(name, document.createTextNode(option.text.slice(nameIndex + itemName.length)));
+                    } else {
+                        item.textContent = option.text;
+                    }
+                } else {
+                    item.textContent = option.text;
+                }
+                item.setAttribute('role', 'option');
+                item.setAttribute('aria-selected', option.selected ? 'true' : 'false');
+                item.hidden = option.hidden;
+                item.addEventListener('click', () => {
+                    select.value = option.value;
+                    input.value = option.value ? option.text : '';
+                    input.setCustomValidity('');
+                    wrapper.classList.remove('is-open');
+                    input.setAttribute('aria-expanded', 'false');
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                return item;
+            }));
+            const empty = document.createElement('div');
+            empty.className = 'rb-select2-empty';
+            empty.textContent = 'Tidak ada pilihan yang cocok';
+            list.append(empty);
+        };
+        const filter = () => {
+            render();
+            input.setCustomValidity(input.required && input.value !== (select.options[select.selectedIndex]?.text || '') ? 'Pilih salah satu opsi yang tersedia.' : '');
+            const term = input.value.trim().toLocaleLowerCase();
+            let count = 0;
+            list.querySelectorAll('.rb-select2-option').forEach((item) => {
+                item.hidden = !item.textContent.toLocaleLowerCase().includes(term);
+                if (!item.hidden) count++;
+            });
+            list.querySelector('.rb-select2-empty').hidden = count > 0;
+            wrapper.classList.add('is-open');
+            input.setAttribute('aria-expanded', 'true');
+        };
+        input.addEventListener('focus', () => { input.value = ''; filter(); });
+        input.addEventListener('input', filter);
+        input.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') { wrapper.classList.remove('is-open'); input.value = select.value ? select.options[select.selectedIndex]?.text || '' : ''; }
+            if (event.key === 'Enter' && wrapper.classList.contains('is-open')) { event.preventDefault(); list.querySelector('.rb-select2-option:not([hidden])')?.click(); }
+        });
+        select.addEventListener('change', () => {
+            input.value = select.value ? select.options[select.selectedIndex]?.text || '' : '';
+            input.disabled = select.disabled;
+            dirty = true;
+        });
+        new MutationObserver(() => { dirty = true; if (wrapper.classList.contains('is-open')) filter(); }).observe(select, { childList: true, attributes: true, subtree: true, attributeFilter: ['hidden', 'disabled'] });
+        document.addEventListener('click', (event) => { if (!wrapper.contains(event.target)) wrapper.classList.remove('is-open'); });
+        input.disabled = select.disabled;
+    };
+
+    form.querySelectorAll('select').forEach(initializeSearchableSelect);
+
     const unitLabelForOption = (option, module) => {
         if (!option || !option.value) return 'Unit';
         if (module === 'pegawai') return 'Bulan';
@@ -570,6 +667,10 @@
             updateDestinationAmount(row);
         });
         form.querySelectorAll('[data-source-row]').forEach(updateSourceAvailability);
+        form.querySelectorAll('select').forEach((select) => {
+            const input = select.closest('.rb-select2')?.querySelector('input');
+            if (input) input.disabled = select.disabled;
+        });
         updateTotals();
     };
 
@@ -625,20 +726,20 @@
     const formatDetailFormula = (option, module) => {
         const total = money.format(Number(option.dataset.total) || 0);
         if (module === 'pegawai') {
-            return `${option.dataset.quantity || 0} bulan · Gaji pokok ${money.format(Number(option.dataset.salary) || 0)} × koef. ${Number(option.dataset.salaryCoefficient) || 0} · Remunerasi ${money.format(Number(option.dataset.remuneration) || 0)} × koef. ${Number(option.dataset.remunerationCoefficient) || 0} · BPJS ${Number(option.dataset.bpjsRate) || 0}%`;
+            return `${option.dataset.quantity || 0} bulan Â· Gaji pokok ${money.format(Number(option.dataset.salary) || 0)} Ã— koef. ${Number(option.dataset.salaryCoefficient) || 0} Â· Remunerasi ${money.format(Number(option.dataset.remuneration) || 0)} Ã— koef. ${Number(option.dataset.remunerationCoefficient) || 0} Â· BPJS ${Number(option.dataset.bpjsRate) || 0}%`;
         }
 
         const tax = Number(option.dataset.ppn) || 0;
         const taxLabel = tax > 0 ? `+ PPN ${tax}%` : 'tanpa PPN';
         if (module === 'persediaan') {
-            return `Formula: Rencana ${option.dataset.quantity || 0} ${option.dataset.unit1 || ''} × ${money.format(Number(option.dataset.price) || 0)} ${taxLabel}`;
+            return `Formula: Rencana ${option.dataset.quantity || 0} ${option.dataset.unit1 || ''} Ã— ${money.format(Number(option.dataset.price) || 0)} ${taxLabel}`;
         }
 
         const volume1 = Number(option.dataset.volume1) || 0;
         const volume2 = Number(option.dataset.volume2) || 1;
         const unit1 = option.dataset.unit1 ? ` ${option.dataset.unit1}` : '';
         const unit2 = option.dataset.unit2 ? ` ${option.dataset.unit2}` : '';
-        return `Formula: Vol ${volume1}${unit1} × ${volume2}${unit2} × ${money.format(Number(option.dataset.price) || 0)} ${taxLabel}`;
+        return `Formula: Vol ${volume1}${unit1} Ã— ${volume2}${unit2} Ã— ${money.format(Number(option.dataset.price) || 0)} ${taxLabel}`;
     };
 
     const updateLockedFormulaFields = (row, option, module) => {
@@ -704,7 +805,7 @@
         if (!Number.isFinite(quantity) || quantity <= 0 || (requiresWholeQuantity && !Number.isInteger(quantity))) {
             amount.value = '';
             display.textContent = 'Rp 0';
-            preview.textContent = `${formatDetailFormula(option, moduleSelect.value)} · Total ${money.format(Number(option.dataset.total) || 0)} · Isi volume tambahan untuk menghitung nilai tambah.`;
+            preview.textContent = `${formatDetailFormula(option, moduleSelect.value)} Â· Total ${money.format(Number(option.dataset.total) || 0)} Â· Isi volume tambahan untuk menghitung nilai tambah.`;
             return;
         }
 
@@ -730,15 +831,15 @@
         const currentTotal = Number(option.dataset.total) || 0;
         const afterTotal = currentTotal + addition;
         if (moduleSelect.value === 'pegawai') {
-            preview.textContent = `Komponen: ${option.dataset.quantity || 0} + ${quantity} bulan · Gaji pokok ${money.format(Number(option.dataset.salary) || 0)} × koef. ${Number(option.dataset.salaryCoefficient) || 0} · Remunerasi ${money.format(Number(option.dataset.remuneration) || 0)} × koef. ${Number(option.dataset.remunerationCoefficient) || 0} · BPJS ${Number(option.dataset.bpjsRate) || 0}% · Estimasi pagu baru: ${money.format(afterTotal)}`;
+            preview.textContent = `Komponen: ${option.dataset.quantity || 0} + ${quantity} bulan Â· Gaji pokok ${money.format(Number(option.dataset.salary) || 0)} Ã— koef. ${Number(option.dataset.salaryCoefficient) || 0} Â· Remunerasi ${money.format(Number(option.dataset.remuneration) || 0)} Ã— koef. ${Number(option.dataset.remunerationCoefficient) || 0} Â· BPJS ${Number(option.dataset.bpjsRate) || 0}% Â· Estimasi pagu baru: ${money.format(afterTotal)}`;
         } else if (moduleSelect.value === 'persediaan') {
-            preview.textContent = `Komponen: Rencana ${option.dataset.quantity || 0} + ${quantity} ${option.dataset.unit1 || ''} × ${money.format(Number(option.dataset.price) || 0)} ${Number(option.dataset.ppn) > 0 ? `+ PPN ${option.dataset.ppn}%` : 'tanpa PPN'} · Estimasi pagu baru: ${money.format(afterTotal)}`;
+            preview.textContent = `Komponen: Rencana ${option.dataset.quantity || 0} + ${quantity} ${option.dataset.unit1 || ''} Ã— ${money.format(Number(option.dataset.price) || 0)} ${Number(option.dataset.ppn) > 0 ? `+ PPN ${option.dataset.ppn}%` : 'tanpa PPN'} Â· Estimasi pagu baru: ${money.format(afterTotal)}`;
         } else {
             const currentVolume = Number(option.dataset.volume1) || 0;
             const volume2 = Number(option.dataset.volume2) || 1;
             const unit1 = option.dataset.unit1 ? ` ${option.dataset.unit1}` : '';
             const unit2 = option.dataset.unit2 ? ` ${option.dataset.unit2}` : '';
-            preview.textContent = `Komponen: (${currentVolume} + ${quantity})${unit1} × ${volume2}${unit2} × ${money.format(Number(option.dataset.price) || 0)} ${Number(option.dataset.ppn) > 0 ? `+ PPN ${option.dataset.ppn}%` : 'tanpa PPN'} · Estimasi pagu baru: ${money.format(afterTotal)}`;
+            preview.textContent = `Komponen: (${currentVolume} + ${quantity})${unit1} Ã— ${volume2}${unit2} Ã— ${money.format(Number(option.dataset.price) || 0)} ${Number(option.dataset.ppn) > 0 ? `+ PPN ${option.dataset.ppn}%` : 'tanpa PPN'} Â· Estimasi pagu baru: ${money.format(afterTotal)}`;
         }
     };
 
@@ -888,6 +989,7 @@
             input.name = `${type === 'source' ? 'source_lines' : 'destination_lines'}[${index}][${input.dataset.name}]`;
         });
         container.appendChild(row);
+        row.querySelectorAll('select').forEach(initializeSearchableSelect);
         refresh();
     };
 
@@ -926,7 +1028,7 @@
         }
         pdfError.hidden = true;
         pdfName.textContent = file.name;
-        pdfSize.textContent = `${(file.size / 1024).toFixed(1)} KB • Berkas PDF siap dilampirkan`;
+        pdfSize.textContent = `${(file.size / 1024).toFixed(1)} KB â€¢ Berkas PDF siap dilampirkan`;
         pdfEmpty.hidden = true;
         pdfPreview.hidden = false;
         dropzone.classList.add('has-file');

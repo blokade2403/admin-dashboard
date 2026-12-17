@@ -44,7 +44,15 @@ class RkbuChangeRequestController extends Controller
         abort_unless($canViewAll || $canSubmitTransferPackage, 403);
 
         $baseQuery = RkbuChangeRequest::query()
-            ->with(['requester', 'confirmer', 'rkbu', 'subKategori', 'lines.rkbu', 'lines.subKategori', 'lines.createdRkbu'])
+            ->with([
+                'requester', 'confirmer', 'rkbu.unit', 'rkbu.rekeningBelanja', 'subKategori',
+                'lines.rkbu.unit', 'lines.rkbu.rekeningBelanja', 'lines.rkbu.subKategoriRkbu',
+                'lines.rkbu.detailBarjas', 'lines.rkbu.detailPegawai', 'lines.rkbu.detailPersediaan',
+                'lines.rkbu.detailModal', 'lines.rkbu.detailModalAlkes', 'lines.subKategori',
+                'lines.createdRkbu.unit', 'lines.createdRkbu.rekeningBelanja',
+                'workflowInstance.approvals.validatorUser', 'workflowInstance.approvals.position',
+                'workflowInstance.approvals.workflowStep',
+            ])
             ->where('tahun_anggaran_id', session('tahun_anggaran_id'))
             ->when(! $canViewAll, fn ($query) => $query->where('requested_by', $user->id));
 

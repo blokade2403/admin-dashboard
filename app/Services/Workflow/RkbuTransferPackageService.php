@@ -308,7 +308,7 @@ class RkbuTransferPackageService
         $instance = WorkflowInstance::query()->create([
             'workflow_id' => $workflow->id,
             'current_step_id' => $headStep->id,
-            'current_position_id' => $headAssignments->first()->position_id,
+            'current_position_id' => $headAssignments->first()['assignment']->position_id,
             'dokumen_id' => $source->id,
             'dokumen_type' => 'rkbu',
             'rkbu_change_request_id' => $changeRequest->id,
@@ -349,6 +349,7 @@ class RkbuTransferPackageService
             'received_at' => now(),
             'sequence' => $directorStep->step_order,
             'is_current' => false,
+            // The director stays queued until every affected unit head approves.
             'status' => 'queued',
         ]);
     }
