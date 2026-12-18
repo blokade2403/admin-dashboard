@@ -48,7 +48,7 @@
             <div class="rb-hero-copy"><div><h1>{{ $record ? 'Ubah' : 'Tambah' }} {{ $config['title'] }}</h1><span class="rb-tag green-tag">{{ $record ? 'Perbarui Draft' : 'Draft Usulan Baru' }}</span></div><p>Lengkapi rincian kebutuhan barang/jasa, perhitungan volume, prioritas, dan dokumen pendukung.</p></div>
             <a class="rm-secondary" href="{{ route($route . '.index') }}">Kembali ke Daftar</a>
         </header>
-        @if ($errors->any())<div class="rm-alert error" role="alert">Data belum valid. Periksa isian yang ditandai di bawah.</div>@endif
+        @if ($errors->any())<div class="rm-alert error" role="alert"><strong>Data belum valid. Periksa isian berikut:</strong><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
         @if (session('error'))<div class="rm-alert error" role="alert">{{ session('error') }}</div>@endif
         @if($record && (float) ($record->pergeseran_pengurangan ?? 0) > 0)<div class="rm-alert success" role="status">Penyesuaian pengurangan paket sebesar Rp {{ number_format((float) $record->pergeseran_pengurangan, 2, ',', '.') }} tetap diperhitungkan pada total saat rincian diperbarui.</div>@endif
 
@@ -79,7 +79,7 @@
                             @if (!$record || $changeRequest)
                                 <label class="rb-field rb-wide"><span>Sub Kategori RKBU <b>*</b></span><select name="sub_kategori_rkbu_id" required data-searchable><option value="">Cari sub kategori...</option>@foreach ($subcategories as $subcategory)<option value="{{ $subcategory->id_sub_kategori_rkbu }}" @selected(old('sub_kategori_rkbu_id', $changeRequest?->sub_kategori_rkbu_id) === $subcategory->id_sub_kategori_rkbu)>{{ $subcategory->kode_sub_kategori_rkbu ?? '' }} - {{ $subcategory->nama_sub_kategori_rkbu }}</option>@endforeach</select>@error('sub_kategori_rkbu_id')<small class="rm-error">{{ $message }}</small>@enderror</label>
                             @else
-                                <div class="rb-field rb-wide"><span>Sub Kategori RKBU</span><input type="text" readonly value="{{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu ?? 'Kategori tersimpan' }}"><input type="hidden" name="sub_kategori_rkbu_id" value="{{ $record->rkbu?->sub_kategori_rkbu_id ?? '' }}"></div>
+                                <div class="rb-field rb-wide"><span>Sub Kategori RKBU</span><input type="text" readonly value="{{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu ?? 'Kategori tersimpan' }}"><input type="hidden" name="sub_kategori_rkbu_id" value="{{ $record->rkbu?->sub_kategori_rkbu_id ?? '' }}">@error('sub_kategori_rkbu_id')<small class="rm-error">{{ $message }}</small>@enderror</div>
                             @endif
                             @if ($record && ! $changeRequest && (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Administrator')))
                                 <label class="rb-field rb-wide"><span>Sumber Dana <b>*</b></span><select name="sumber_dana_id" required data-searchable><option value="">Pilih sumber dana...</option>@foreach ($sumberDanaOptions as $source)<option value="{{ $source->id_sumber_dana }}" @selected(old('sumber_dana_id', $record->rkbu?->sumber_dana_id) === $source->id_sumber_dana)>{{ $source->nama_sumber_dana }}</option>@endforeach</select>@error('sumber_dana_id')<small class="rm-error">{{ $message }}</small>@enderror</label>

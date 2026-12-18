@@ -15,9 +15,13 @@ class RkbuPengusulChangeService
     public function originalSubmitterId(Rkbu $rkbu): string
     {
         $instance = $rkbu->workflowInstance;
-        $submitterId = $instance?->submitted_by
-            ?? $instance?->submittedAssignment?->user_id
-            ?? $rkbu->created_by;
+        // The RKBU owner is the source of truth for the Pengusul field. A
+        // workflow submitter can differ (for example after an administrative
+        // submission), and using that ID can leave the edit form with a value
+        // that does not match the RKBU creator.
+        $submitterId = $rkbu->created_by
+            ?? $instance?->submitted_by
+            ?? $instance?->submittedAssignment?->user_id;
 
         return (string) $submitterId;
     }

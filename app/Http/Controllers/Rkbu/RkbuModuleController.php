@@ -16,7 +16,7 @@ use App\Models\Rkbu\RkbuDetailPegawai;
 use App\Models\Rkbu\RkbuDetailPersediaan;
 use App\Models\Rkbu\RkbuChangeRequest;
 use App\Models\WorkFlow\Approval;
-use App\Models\User;
+use App\Models\MasterBackend\UserProfil\User;
 use App\Support\Rkbu\RkbuListFilters;
 use App\Services\Workflow\WorkflowApprovalService;
 use Illuminate\Database\Eloquent\Builder;

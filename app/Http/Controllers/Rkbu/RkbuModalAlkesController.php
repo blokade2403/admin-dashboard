@@ -151,11 +151,7 @@ class RkbuModalAlkesController extends Controller
             $volume1 = (float) $request->volume_1;
             $volume2 = (float) ($request->volume_2 ?? 1);
             $jumlahVolume = $volume1 * $volume2;
-            $hargaSatuan = (float) str_replace(
-                '.',
-                '',
-                $request->harga_satuan
-            );
+            $hargaSatuan = (float) $request->input('harga_satuan', 0);
             // Gunakan tarif PPN aktif dari master agar nilai yang tersimpan
             // tidak dapat dimanipulasi melalui request browser.
             $ppn = $request->boolean('is_ppn')
@@ -416,11 +412,7 @@ class RkbuModalAlkesController extends Controller
 
             $jumlahVolume = $volume1 * $volume2;
 
-            $hargaSatuan = (float) str_replace(
-                '.',
-                '',
-                $request->harga_satuan
-            );
+            $hargaSatuan = (float) $request->input('harga_satuan', 0);
 
             $ppn = $request->boolean('is_ppn')
                 ? (float) (Ppn::where('status', 'aktif')->value('ppn') ?? 0)

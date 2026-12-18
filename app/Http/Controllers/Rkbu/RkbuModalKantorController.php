@@ -152,11 +152,7 @@ class RkbuModalKantorController extends Controller
             $volume1 = (float) $request->volume_1;
             $volume2 = (float) ($request->volume_2 ?? 1);
             $jumlahVolume = $volume1 * $volume2;
-            $hargaSatuan = (float) str_replace(
-                '.',
-                '',
-                $request->harga_satuan
-            );
+            $hargaSatuan = (float) $request->input('harga_satuan', 0);
             // Gunakan tarif PPN aktif dari master agar nilai yang tersimpan
             // tidak dapat dimanipulasi melalui request browser.
             $ppn = $request->boolean('is_ppn')
@@ -387,11 +383,19 @@ class RkbuModalKantorController extends Controller
                 'sub_kategori_rkbu_id' => $detail->rkbu?->sub_kategori_rkbu_id,
             ]);
 
+            // Keep a previously saved category valid when it is no longer in
+            // the current picker options (for example after master data changes).
+            $allowedSubcategoryIds = $this->subKategoriOptions()->pluck('id_sub_kategori_rkbu')->all();
+            $currentSubcategoryId = $detail->rkbu?->sub_kategori_rkbu_id;
+            if ($currentSubcategoryId) {
+                $allowedSubcategoryIds[] = $currentSubcategoryId;
+            }
+
             $request->validate([
                 'sub_kategori_rkbu_id' => [
                     'required',
                     'uuid',
-                    Rule::in($this->subKategoriOptions()->pluck('id_sub_kategori_rkbu')->all()),
+                    Rule::in(array_unique($allowedSubcategoryIds)),
                 ],
                 'nama_barang'   => 'required',
                 'volume_1'      => 'required|numeric|min:1',
@@ -421,11 +425,7 @@ class RkbuModalKantorController extends Controller
 
             $jumlahVolume = $volume1 * $volume2;
 
-            $hargaSatuan = (float) str_replace(
-                '.',
-                '',
-                $request->harga_satuan
-            );
+            $hargaSatuan = (float) $request->input('harga_satuan', 0);
 
             $ppn = $request->boolean('is_ppn')
                 ? (float) (Ppn::where('status', 'aktif')->value('ppn') ?? 0)
