@@ -179,12 +179,13 @@ class RkbuBarjasController extends Controller
         $uraian_dua             = UraianDua::all();
         $sub_kategori_rkbu      = $this->subKategoriOptions()->get();
         $komponens               = Komponen::all();
-        $ppn                    = Ppn::where('status', 'aktif')->first();
+        $ppns                   = $this->activePpns();
+        $ppn                    = $ppns->first();
         $programs = Program::orderBy('nama_program')
             ->get();
         $changeRequest = $this->authorizedChangeRequest($request, 'penambahan');
 
-        return view('rkbu.rkbu_barjas.create', compact('uraian_satu', 'uraian_dua', 'sub_kategori_rkbu', 'ppn', 'komponens', 'programs', 'changeRequest'), [
+        return view('rkbu.rkbu_barjas.create', compact('uraian_satu', 'uraian_dua', 'sub_kategori_rkbu', 'ppn', 'ppns', 'komponens', 'programs', 'changeRequest'), [
             'title' => 'Halaman Tambah RKBU',
             'routePrefix'           => 'rkbu.barjas',
         ]);
@@ -211,7 +212,7 @@ class RkbuBarjasController extends Controller
             'satuan_2'             => 'nullable|string|max:100',
             'harga_satuan'         => 'required|numeric|min:0|max:9999999999999999',
             'is_ppn'               => 'nullable|boolean',
-            'ppn'                  => ['nullable', 'numeric', 'min:0', 'max:100', Rule::in(array_merge(['0'], Ppn::where('status', 'aktif')->pluck('ppn')->map(fn ($rate) => (string) $rate)->all()))],
+            'ppn'                  => ['nullable', 'numeric', 'min:0', 'max:100', Rule::in(array_merge(['0'], $this->activePpns()->pluck('ppn')->map(fn ($rate) => (string) $rate)->all()))],
             'rating'               => 'nullable|string|max:50',
             'link_ekatalog'        => 'nullable|url|max:255',
             'penempatan'           => 'nullable|string|max:255',
@@ -366,7 +367,8 @@ class RkbuBarjasController extends Controller
         $uraian_dua             = UraianDua::all();
         $sub_kategori_rkbu      = $this->subKategoriOptions()->get();
         $komponens               = Komponen::all();
-        $ppn                    = Ppn::where('status', 'aktif')->first();
+        $ppns                   = $this->activePpns();
+        $ppn                    = $ppns->first();
 
         $barjas = RkbuDetailBarjas::with([
             'rkbu',
@@ -420,6 +422,7 @@ class RkbuBarjasController extends Controller
                 'uraian_dua',
                 'sub_kategori_rkbu',
                 'ppn',
+                'ppns',
                 'pengusulUsers',
                 'subKegiatans',
                 'sumberDanaOptions',
@@ -589,7 +592,7 @@ class RkbuBarjasController extends Controller
                 'satuan_2'      => 'nullable|string|max:100',
                 'harga_satuan'  => 'required|numeric|min:0|max:9999999999999999',
                 'is_ppn'        => 'nullable|boolean',
-                'ppn'           => ['nullable', 'numeric', 'min:0', 'max:100', Rule::in(array_merge(['0'], Ppn::where('status', 'aktif')->pluck('ppn')->map(fn ($rate) => (string) $rate)->all()))],
+                'ppn'           => ['nullable', 'numeric', 'min:0', 'max:100', Rule::in(array_merge(['0'], $this->activePpns()->pluck('ppn')->map(fn ($rate) => (string) $rate)->all()))],
                 'rating'        => 'nullable|string|max:50',
                 'link_ekatalog' => 'nullable|url|max:255',
                 'penempatan'    => 'nullable|string|max:255',
@@ -1142,6 +1145,15 @@ class RkbuBarjasController extends Controller
     //         ], 500);
     //     }
     // }
+
+    private function activePpns()
+    {
+        return Ppn::query()
+            ->whereRaw('LOWER(TRIM(status)) = ?', ['aktif'])
+            ->get()
+            ->sortBy(fn ($item) => (float) $item->ppn)
+            ->values();
+    }
 
     private function subKategoriOptions()
     {

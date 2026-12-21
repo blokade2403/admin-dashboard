@@ -831,7 +831,11 @@ class RkbuModuleController extends Controller
         }
 
         if (in_array('ppn', $fieldNames, true)) {
-            $options['ppn'] = Ppn::query()->where('status', 'aktif')->firstOrFail();
+            $options['ppns'] = Ppn::query()
+                ->whereRaw('LOWER(TRIM(status)) = ?', ['aktif'])
+                ->orderBy('ppn')
+                ->get();
+            $options['ppn'] = $options['ppns']->firstOrFail();
         }
 
         return $options;

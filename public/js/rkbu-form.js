@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const price = $('.calc-price');
     const useTax = $('#use-tax');
     const taxRate = $('.rb-tax-rate');
+    const taxHeadingRate = $('.rb-tax-heading-rate');
     const quantityOutput = $('.calc-quantity');
     const totalOutput = $('.calc-total-field');
     const money = (value) => `Rp ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Math.max(0, value || 0))}`;
@@ -35,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const unitPrice = Math.max(0, Number(price?.value || 0));
             const rate = useTax?.checked ? Math.max(0, Number(taxRate?.value || 0)) : 0;
+            if (taxHeadingRate) taxHeadingRate.textContent = `${Number(taxRate?.value || 0)}%`;
             const subtotal = purchasePlan * unitPrice;
             const tax = subtotal * rate / 100;
             const total = subtotal + tax;
@@ -65,6 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const quantity = units * multiplier;
         const subtotal = quantity * unitPrice;
         const rate = useTax?.checked ? Math.max(0, Number(taxRate?.value || 0)) : 0;
+        if (taxHeadingRate) taxHeadingRate.textContent = `${Number(taxRate?.value || 0)}%`;
         const tax = subtotal * rate / 100;
         const total = subtotal + tax;
         const unitLabel = $('[name="satuan_1"]')?.value || 'Unit';
