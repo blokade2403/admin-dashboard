@@ -104,6 +104,7 @@ class RkbuModalKantorController extends Controller
             'nama_barang'          => 'required',
             'volume_1'             => 'required|numeric|min:1',
             'is_ppn'               => 'nullable|boolean',
+            'ppn'                  => 'required|numeric|between:0,100',
             'harga_satuan'         => 'required',
             ...$this->analysisRules(),
 
@@ -153,10 +154,8 @@ class RkbuModalKantorController extends Controller
             $volume2 = (float) ($request->volume_2 ?? 1);
             $jumlahVolume = $volume1 * $volume2;
             $hargaSatuan = (float) $request->input('harga_satuan', 0);
-            // Gunakan tarif PPN aktif dari master agar nilai yang tersimpan
-            // tidak dapat dimanipulasi melalui request browser.
             $ppn = $request->boolean('is_ppn')
-                ? (float) (Ppn::where('status', 'aktif')->value('ppn') ?? 0)
+                ? (float) $request->input('ppn')
                 : 0;
             $subtotal = $jumlahVolume * $hargaSatuan;
             $nilaiPpn = ($subtotal * $ppn) / 100;
@@ -401,6 +400,7 @@ class RkbuModalKantorController extends Controller
                 'volume_1'      => 'required|numeric|min:1',
                 'volume_2'      => 'nullable|numeric|min:1',
                 'is_ppn'        => 'nullable|boolean',
+                'ppn'           => 'required|numeric|between:0,100',
                 ...$this->analysisRules(),
 
                 'upload_file_1' => 'nullable|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:5120',
@@ -428,7 +428,7 @@ class RkbuModalKantorController extends Controller
             $hargaSatuan = (float) $request->input('harga_satuan', 0);
 
             $ppn = $request->boolean('is_ppn')
-                ? (float) (Ppn::where('status', 'aktif')->value('ppn') ?? 0)
+                ? (float) $request->input('ppn')
                 : 0;
 
             $subtotal = $jumlahVolume * $hargaSatuan;

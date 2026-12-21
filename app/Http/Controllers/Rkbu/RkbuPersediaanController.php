@@ -431,7 +431,8 @@ class RkbuPersediaanController extends Controller
             'kebutuhan_per_bulan'       => 'nullable|integer|min:0',
             'buffer'                    => 'nullable|integer|min:0',
             'harga_satuan'              => 'required|numeric|min:0',
-            'ppn'                       => 'nullable|numeric|min:0|max:100',
+            'is_ppn'                    => 'nullable|boolean',
+            'ppn'                       => 'required|numeric|between:0,100',
             'rating'                    => 'nullable|in:1,2,3',
             'penempatan'                => 'nullable|string|max:255',
             'link_ekatalog'             => 'nullable|string|max:255',
@@ -469,7 +470,7 @@ class RkbuPersediaanController extends Controller
             return 0;
         }
 
-        return (float) Ppn::where('status', 'aktif')->firstOrFail()->ppn;
+        return (float) $request->input('ppn', 0);
     }
 
     private function detailValues(array $validated, float $ppn, float $pergeseranPengurangan = 0): array
