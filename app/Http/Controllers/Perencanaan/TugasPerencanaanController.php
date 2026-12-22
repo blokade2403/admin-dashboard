@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Perencanaan;
 
 use App\Http\Controllers\Controller;
+use App\Models\MasterBackend\SettingInput\TahunAnggaran;
 use App\Models\TugasPerencanaan;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -10,23 +11,74 @@ use Illuminate\Http\Request;
 
 class TugasPerencanaanController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $year = $this->sessionYear();
+        $sessionYear = $this->sessionYear();
+
+        $dbYears = TugasPerencanaan::query()
+            ->selectRaw('DISTINCT YEAR(tanggal_informasi) as yr')
+            ->pluck('yr')
+            ->filter()
+            ->map(fn ($y) => (int) $y);
+
+        $masterYears = TahunAnggaran::query()
+            ->pluck('nama_tahun_anggaran')
+            ->map(function ($name) {
+                return preg_match('/\b(19|20)\d{2}\b/', (string) $name, $m) ? (int) $m[0] : null;
+            })
+            ->filter();
+
+        $availableYears = collect([$sessionYear])
+            ->merge($masterYears)
+            ->merge($dbYears)
+            ->filter()
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        $requestedYear = $request->query('year');
+        if ($requestedYear === 'all') {
+            $selectedYear = 'all';
+        } elseif ($requestedYear !== null && preg_match('/^(19|20)\d{2}$/', (string) $requestedYear)) {
+            $selectedYear = (int) $requestedYear;
+        } else {
+            $selectedYear = $sessionYear ?? ($availableYears->first() ?? (int) now()->format('Y'));
+        }
+
         $tasks = TugasPerencanaan::query()
-            ->when($year, fn ($query) => $query->whereYear('tanggal_informasi', $year), fn ($query) => $query->whereRaw('1 = 0'))
-            ->orderBy('dateline_tugas')->get();
+            ->when($selectedYear !== 'all', fn ($query) => $query->whereYear('tanggal_informasi', (int) $selectedYear))
+            ->orderBy('dateline_tugas')
+            ->get();
+
         $now = now();
-        $urgentTasks = $tasks->filter(fn ($task) => !$task->tanggal_selesai && $task->dateline_tugas->lte($now->copy()->addDay()));
-        $defaultMonth = $year === (int) now()->format('Y') ? now()->format('Y-m') : ($year ? $year.'-01' : now()->format('Y-m'));
-        $month = request()->query('month', $defaultMonth);
+        $urgentTasks = $tasks->filter(fn ($task) => ! $task->tanggal_selesai && $task->dateline_tugas->lte($now->copy()->addDay()));
+
+        $targetYear = $selectedYear === 'all'
+            ? ($sessionYear ?? (int) now()->format('Y'))
+            : (int) $selectedYear;
+
+        $defaultMonth = $targetYear === (int) now()->format('Y')
+            ? now()->format('Y-m')
+            : ($tasks->first()?->dateline_tugas?->format('Y-m') ?? ($targetYear . '-01'));
+
+        $month = $request->query('month', $defaultMonth);
         try {
-            $calendarMonth = \Carbon\Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+            $calendarMonth = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
         } catch (\Throwable $e) {
             $calendarMonth = now()->startOfMonth();
         }
 
-        return view('perencanaan.tugas.index', compact('tasks', 'urgentTasks', 'calendarMonth'));
+        $isArchiveView = $selectedYear === 'all' || ($sessionYear !== null && (int) $selectedYear !== $sessionYear);
+
+        return view('perencanaan.tugas.index', compact(
+            'tasks',
+            'urgentTasks',
+            'calendarMonth',
+            'sessionYear',
+            'selectedYear',
+            'availableYears',
+            'isArchiveView'
+        ));
     }
 
     public function report(string $month)
@@ -47,7 +99,7 @@ class TugasPerencanaanController extends Controller
 
     private function reportData(string $month): array
     {
-        abort_unless(preg_match('/^\\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
+        abort_unless(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
 
         $period = Carbon::createFromFormat('!Y-m', $month)->locale('id');
         // Gunakan jabatan profil: activeAssignment bisa menunjuk penugasan lintas fungsi
@@ -73,9 +125,10 @@ class TugasPerencanaanController extends Controller
 
         $tasks = TugasPerencanaan::query()
             ->where('created_by', $user->id)
-            ->when($this->sessionYear(), fn ($query, $year) => $query->whereYear('tanggal_informasi', $year), fn ($query) => $query->whereRaw('1 = 0'))
             ->whereBetween('tanggal_informasi', [$period->copy()->startOfMonth()->toDateString(), $period->copy()->endOfMonth()->toDateString()])
-            ->orderBy('tanggal_informasi')->orderBy('dateline_tugas')->get();
+            ->orderBy('tanggal_informasi')
+            ->orderBy('dateline_tugas')
+            ->get();
 
         return compact('tasks', 'period', 'user', 'position', 'supervisor', 'supervisorPosition');
     }
@@ -86,19 +139,21 @@ class TugasPerencanaanController extends Controller
         $data['created_by'] = $request->user()->id;
         TugasPerencanaan::create($data);
 
-        return redirect()->route('perencanaan.tugas.index')->with('success', 'Tugas perencanaan berhasil ditambahkan.');
+        return redirect()->route('perencanaan.tugas.index', $request->only('year'))->with('success', 'Tugas perencanaan berhasil ditambahkan.');
     }
 
     public function update(Request $request, TugasPerencanaan $task)
     {
         $task->update($this->validated($request));
-        return redirect()->route('perencanaan.tugas.index')->with('success', 'Tugas perencanaan berhasil diperbarui.');
+
+        return redirect()->route('perencanaan.tugas.index', $request->only('year'))->with('success', 'Tugas perencanaan berhasil diperbarui.');
     }
 
-    public function destroy(TugasPerencanaan $task)
+    public function destroy(Request $request, TugasPerencanaan $task)
     {
         $task->delete();
-        return redirect()->route('perencanaan.tugas.index')->with('success', 'Tugas perencanaan dihapus.');
+
+        return redirect()->route('perencanaan.tugas.index', $request->only('year'))->with('success', 'Tugas perencanaan dihapus.');
     }
 
     private function validated(Request $request): array
