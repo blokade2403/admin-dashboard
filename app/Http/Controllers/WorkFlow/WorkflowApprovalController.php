@@ -462,6 +462,7 @@ class WorkflowApprovalController extends Controller
             'sub_kegiatan_id' => ['nullable', 'uuid', Rule::exists('sub_kegiatans', 'id_sub_kegiatan')],
             'sub_kategori_rkbu_id' => ['nullable', 'uuid', Rule::exists('sub_kategori_rkbus', 'id_sub_kategori_rkbu')],
             'print_type' => ['nullable', Rule::in(['rba', 'rkbu', 'erba', 'kertas-kerja'])],
+            'approved_only' => ['nullable', 'boolean'],
         ]);
         $module = $request->query('module', 'all');
         abort_unless(in_array($module, ['all', 'barjas', 'pegawai', 'persediaan', 'modal', 'modal-kantor', 'modal-alkes'], true), 404);
@@ -487,7 +488,7 @@ class WorkflowApprovalController extends Controller
         $dataTable = app(WorkflowApprovalDataTable::class);
         $recordQuery = Rkbu::query()
             ->where('tahun_anggaran_id', session('tahun_anggaran_id'));
-        if (in_array($printType, ['rba', 'kertas-kerja'], true)) {
+        if (in_array($printType, ['rba', 'kertas-kerja'], true) || ($filters['approved_only'] ?? false)) {
             $recordQuery->whereHas('workflowInstance', fn ($query) => $query->where('status', 'approved'));
         }
         if ($printScope === 'tagged') {
@@ -564,18 +565,18 @@ class WorkflowApprovalController extends Controller
         });
 
         $view = $printType === 'kertas-kerja'
-            ? 'workflow.approval.print_kertas_kerja'
+            ? 'workflow.print_kertas_kerja'
             : ($printType === 'rba'
             ? ($module === 'pegawai'
-                ? 'workflow.approval.print_all_pegawai'
-                : ($module === 'persediaan' ? 'workflow.approval.print_all_persediaan' : 'workflow.approval.print_all'))
+                ? 'workflow.print_all_pegawai'
+                : ($module === 'persediaan' ? 'workflow.print_all_persediaan' : 'workflow.print_all'))
             : ($printType === 'erba' && $module === 'barjas'
-            ? 'workflow.approval.print_all_erba'
+            ? 'workflow.print_all_erba'
             : ($module === 'persediaan'
-                ? 'workflow.approval.print_all_persediaan'
+                ? 'workflow.print_all_persediaan'
                 : ($module === 'pegawai'
-                    ? 'workflow.approval.print_all_pegawai'
-                    : 'workflow.approval.print_all'))));
+                    ? 'workflow.print_all_pegawai'
+                    : 'workflow.print_all'))));
         $judulHeader = JudulHeader::query()->first();
         $rekeningCatalog = in_array($printType, ['kertas-kerja', 'rba'], true)
             ? \App\Models\MasterBackend\SettingRkbu\RekeningBelanja::query()

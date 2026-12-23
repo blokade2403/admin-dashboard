@@ -56,7 +56,7 @@
 
     @forelse ($items->groupBy(fn ($item) => ($filters['print_type'] ?? '') === 'rba'
         ? ($item['rkbu']->subKategoriRkbu?->kategori?->id_jenis_kategori_rkbu ?? 'tanpa-jenis-kategori')
-        : ($item['rkbu']->sub_kategori_rkbu_id ?? 'tanpa-subkategori')) as $categoryItems)
+        : (($item['rkbu']->sub_kegiatan_id ?? 'tanpa-sub-kegiatan') . '|' . ($item['rkbu']->sub_kategori_rkbu_id ?? 'tanpa-subkategori'))) as $categoryItems)
         @php
             $categoryItems = collect($categoryItems);
             $item = $categoryItems->first();
@@ -103,14 +103,10 @@
                     <td width="76%" class="heading">
                         @if ($header?->header1)<div>{{ $header->header1 }}</div>@endif
                         <div class="hospital">{{ $header?->nama_rs ?? 'Instansi' }}</div>
-                        @if (($filters['print_type'] ?? 'rkbu') === 'rkbu')
-                            @if ($header?->header6)<div>{{ $header->header6 }}</div>@endif
-                        @else
-                            @if ($header?->header2)<div>{{ $header->header2 }}</div>@endif
-                        @endif
+                        @if ($header?->header2)<div>{{ $header->header2 }}</div>@endif
                         {{-- @if ($header?->alamat_rs)<div class="small">{{ $header->alamat_rs }}</div>@endif --}}
                         <!-- <div class="report">RENCANA KEBUTUHAN BARANG UNIT (RKBU)</div> -->
-                        <div>TAHUN ANGGARAN {{ $rkbu->tahunAnggaran?->nama_tahun_anggaran ?? $rkbu->tahunAnggaran?->tahun ?? now()->year }}</div>
+                        <div>TAHUN ANGGARAN {{ session('tahun_anggaran', $rkbu->tahunAnggaran?->nama_tahun_anggaran ?? $rkbu->tahunAnggaran?->tahun ?? now()->year) }}</div>
                     </td>
                     <td width="12%">
                         @if ($logo = $logoData($header?->gambar1))<img class="logo" src="{{ $logo }}">@endif

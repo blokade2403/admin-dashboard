@@ -40,10 +40,7 @@
         $isRba = ($filters['print_type'] ?? '') === 'rba';
         $groups = $items->groupBy(fn ($entry) => $isRba
             ? ($entry['rkbu']->subKategoriRkbu?->kategori?->id_jenis_kategori_rkbu ?? 'tanpa-jenis-kategori')
-            : ($entry['rkbu']->sub_kategori_rkbu_id ?? 'tanpa-subkategori'));
-        $subKegiatan = $firstRkbu?->subKegiatan;
-        $kegiatan = $subKegiatan?->kegiatan;
-        $program = $subKegiatan?->aktivitas?->program ?? $kegiatan?->program;
+            : (($entry['rkbu']->sub_kegiatan_id ?? 'tanpa-sub-kegiatan') . '|' . ($entry['rkbu']->sub_kategori_rkbu_id ?? 'tanpa-subkategori')));
         $grandTotal = $items->sum(fn ($entry) => collect($entry['details'])->sum(fn ($row) => (float) ($row['Total Anggaran'] ?? 0)));
         $allApprovals = $items
             ->flatMap(fn ($entry) => $entry['workflowInstances']->sortByDesc('created_at')->first()?->approvals ?? collect())
@@ -54,7 +51,7 @@
             ->unique(fn ($approval) => $approval->validatorUser?->id ?? $approval->position_id ?? $approval->workflowStep?->role_id ?? $approval->sequence)
             ->take(3))->values();
         $currency = fn ($value) => number_format((float) $value, 0, ',', '.');
-        $rkbuYear = $firstRkbu?->tahunAnggaran?->nama_tahun_anggaran ?? $firstRkbu?->tahunAnggaran?->tahun ?? now()->year;
+        $rkbuYear = session('tahun_anggaran', $firstRkbu?->tahunAnggaran?->nama_tahun_anggaran ?? $firstRkbu?->tahunAnggaran?->tahun ?? now()->year);
     @endphp
 
     @if ($isRba)
@@ -67,17 +64,9 @@
         <tr><td class="heading">
             @if ($judulHeader?->header1)<div>{{ $judulHeader->header1 }}</div>@endif
             <div class="hospital">{{ $judulHeader?->nama_rs ?? 'Instansi' }}</div>
-            @if ($judulHeader?->header6)<div>{{ $judulHeader->header6 }}</div>@endif
+            @if ($judulHeader?->header2)<div>{{ $judulHeader->header2 }}</div>@endif
             <div>TAHUN ANGGARAN {{ $rkbuYear }}</div>
         </td></tr>
-    </table>
-
-    <table class="info">
-        <tr><td class="label">Program</td><td class="colon">:</td><td>{{ $program?->kode_program ?? '-' }}. {{ $program?->nama_program ?? '' }}</td></tr>
-        <tr><td class="label">Kegiatan</td><td class="colon">:</td><td>{{ $kegiatan?->kode_kegiatan ?? '-' }}. {{ $kegiatan?->nama_kegiatan ?? '' }}</td></tr>
-        <tr><td class="label">Sub Kegiatan</td><td class="colon">:</td><td>{{ $subKegiatan?->kode_sub_kegiatan ?? '-' }}. {{ $subKegiatan?->nama_sub_kegiatan ?? '' }}</td></tr>
-        <tr><td class="label">Alokasi Anggaran</td><td class="colon">:</td><td>Rp. {{ $currency($grandTotal) }}</td></tr>
-        <tr><td></td><td></td><td><em>( {{ \Illuminate\Support\Number::spell((int) $grandTotal, locale: 'id') }} Rupiah )</em></td></tr>
     </table>
 
     <table class="items">
@@ -108,6 +97,9 @@
                 @php
                     $groupItems = collect($groupItems);
                     $rkbu = $groupItems->first()['rkbu'];
+                    $subKegiatan = $rkbu->subKegiatan;
+                    $kegiatan = $subKegiatan?->kegiatan;
+                    $program = $subKegiatan?->aktivitas?->program ?? $kegiatan?->program;
                     $subKategori = $rkbu->subKategoriRkbu;
                     $kategori = $subKategori?->kategori;
                     $obyek = $kategori?->obyek_belanja;
@@ -116,6 +108,9 @@
                     $groupTotal = $groupItems->sum(fn ($entry) => collect($entry['details'])->sum(fn ($row) => (float) ($row['Total Anggaran'] ?? 0)));
                     $number = 0;
                 @endphp
+                <tr><td colspan="12"><strong>Program:</strong> {{ $program?->kode_program ?? '-' }}. {{ $program?->nama_program ?? '' }}</td></tr>
+                <tr><td colspan="12"><strong>Kegiatan:</strong> {{ $kegiatan?->kode_kegiatan ?? '-' }}. {{ $kegiatan?->nama_kegiatan ?? '' }}</td></tr>
+                <tr><td colspan="12"><strong>Sub Kegiatan:</strong> {{ $subKegiatan?->kode_sub_kegiatan ?? '-' }}. {{ $subKegiatan?->nama_sub_kegiatan ?? '' }}</td></tr>
                 @if ($jenisBelanja)<tr class="group {{ !$loop->first && $isRba ? 'category-start' : '' }}"><td colspan="12">{{ $jenisBelanja->kode_jenis_belanja }}. {{ $jenisBelanja->nama_jenis_belanja }}</td></tr>@endif
                 @if ($jenisKategori)<tr class="group"><td colspan="12">{{ $jenisKategori->kode_jenis_kategori_rkbu }}. {{ $jenisKategori->nama_jenis_kategori_rkbu }}</td></tr>@endif
                 @if ($obyek && !$isRba)<tr><td colspan="12">{{ $obyek->kode_obyek_belanja }}. {{ $obyek->nama_obyek_belanja }}</td></tr>@endif

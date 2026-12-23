@@ -75,8 +75,8 @@
                     <td class="center">{{ $record->satuan_1 ?: '—' }}</td>
                     <td class="center">{{ number_format((float) $record->volume_2, 0, ',', '.') }}</td>
                     <td class="center">{{ $record->satuan_2 ?: '—' }}</td>
-                    <td class="right">Rp {{ number_format((float) $record->harga_satuan, 0, ',', '.') }}</td>
-                    <td class="right">Rp {{ number_format((float) $record->total_anggaran - ((float) $record->jumlah_volume * (float) $record->harga_satuan), 0, ',', '.') }}</td>
+                    <td class="right">{{ number_format((float) $record->harga_satuan, 0, ',', '.') }}</td>
+                    <td class="right">{{ number_format((float) $record->total_anggaran - ((float) $record->jumlah_volume * (float) $record->harga_satuan), 0, ',', '.') }}</td>
                     <td class="right">{{ number_format((float) $record->total_anggaran, 0, ',', '.') }}</td>
                 </tr>
             @empty

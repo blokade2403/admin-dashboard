@@ -49,7 +49,7 @@
     @endif
     @forelse ($items->groupBy(fn ($entry) => $isRba
         ? ($entry['rkbu']->subKategoriRkbu?->kategori?->id_jenis_kategori_rkbu ?? 'tanpa-jenis-kategori')
-        : ($entry['rkbu']->sub_kategori_rkbu_id ?? 'tanpa-subkategori')) as $groupItems)
+        : (($entry['rkbu']->sub_kegiatan_id ?? 'tanpa-sub-kegiatan') . '|' . ($entry['rkbu']->sub_kategori_rkbu_id ?? 'tanpa-subkategori'))) as $groupItems)
         @php
             $groupItems = collect($groupItems);
             $firstEntry = $groupItems->first();
@@ -70,7 +70,7 @@
                 ->take(3))->values();
             $rekening = $rkbu->subKategoriRkbu?->sub_kategori_rekening;
             $rekeningKategori = $rekening?->kategori_rekening;
-            $year = (int) preg_replace('/\D+/', '', (string) ($rkbu->tahunAnggaran?->nama_tahun_anggaran ?? now()->year));
+            $year = (int) preg_replace('/\D+/', '', (string) session('tahun_anggaran', $rkbu->tahunAnggaran?->nama_tahun_anggaran ?? now()->year));
             $total = $groupItems->sum(fn ($entry) => collect($entry['details'])->sum(fn ($row) => (float) ($row['Total Anggaran'] ?? 0)));
             $rowNumber = 0;
         @endphp
