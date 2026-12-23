@@ -869,7 +869,7 @@
         <style>{!! file_get_contents(resource_path('css/user-admin.css')) !!}</style>
     @endif
     @if ($usesPaguModalDesign)
-        <link rel="stylesheet" href="{{ asset('css/pagu-form-modal.css') }}?v={{ filemtime(public_path('css/pagu-form-modal.css')) }}">
+        <link rel="stylesheet" href="{{ asset('css/pagu-form-modal.css') }}{{ is_file(public_path('css/pagu-form-modal.css')) ? '?v=' . filemtime(public_path('css/pagu-form-modal.css')) : '' }}">
     @endif
     @if ($isModernSettingInputModal && is_file(public_path('css/setting-input-modern-modal.css')))
         <link rel="stylesheet" href="{{ asset('css/setting-input-modern-modal.css') }}?v={{ filemtime(public_path('css/setting-input-modern-modal.css')) }}">
