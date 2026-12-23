@@ -26,6 +26,7 @@
         'nama_kategori_rkbu' => 'Masukkan nama kategori RKBU...',
         'kode_sub_kategori_rekening' => 'Contoh: 5.1.02.01.01.01',
         'nama_sub_kategori_rekening' => 'Masukkan nama sub kategori rekening...',
+        'nama_sumber_dana' => 'Contoh: BLUD, APBD, atau Pendapatan Lainnya',
     ];
     $placeholder = $placeholders[$field['name']] ?? 'Pilih ' . strtolower($field['label']);
 @endphp

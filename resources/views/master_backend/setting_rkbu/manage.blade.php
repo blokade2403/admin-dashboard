@@ -323,6 +323,7 @@
         'rkbu_obyek_belanjas',
         'rkbu_kategori_rkbus',
         'rkbu_sub_kategori_rekenings',
+        'rkbu_sumber_danas',
     ], true);
 @endphp
 @section('title', $page['title'])
@@ -619,6 +620,10 @@
                             <div class="rkbu-modal-row rkbu-modal-row--activity">
                                 @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['kode_sub_kategori_rekening']])
                                 @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['nama_sub_kategori_rekening']])
+                            </div>
+                        @elseif ($config === 'rkbu_sumber_danas')
+                            <div class="rkbu-modal-row">
+                                @include('master_backend.setting_rkbu.partials.form-field', ['field' => $formFields['nama_sumber_dana']])
                             </div>
                         @else
                             @foreach ($page['fields'] as $field)

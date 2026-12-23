@@ -5,7 +5,7 @@
 .rkbu-create-modal .modal-heading-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .rkbu-create-modal--rkbu_aktivitas .modal-heading-icon{border-color:#e0e7ff;background:#eef2ff;color:#4f46e5}
 .rkbu-create-modal--rkbu_sub_kategori_rkbus .modal-heading-icon{border-color:#dbeafe;background:#f0f9ff;color:#0284c7}
-.rkbu-create-modal--rkbu_rekening_belanjas .modal-heading-icon{border-color:#d1fae5;background:#ecfdf5;color:#059669}
+.rkbu-create-modal--rkbu_rekening_belanjas .modal-heading-icon,.rkbu-create-modal--rkbu_sumber_danas .modal-heading-icon{border-color:#d1fae5;background:#ecfdf5;color:#059669}
 .rkbu-create-modal--rkbu_jenis_belanjas .modal-heading-icon,.rkbu-create-modal--rkbu_obyek_belanjas .modal-heading-icon{border-color:#d1fae5;background:#ecfdf5;color:#059669}
 .rkbu-create-modal--rkbu_jenis_kategori_rkbus .modal-heading-icon,.rkbu-create-modal--rkbu_kategori_rkbus .modal-heading-icon{border-color:#dbeafe;background:#f0f9ff;color:#0284c7}
 .rkbu-create-modal--rkbu_programs .modal-heading-icon,.rkbu-create-modal--rkbu_kegiatans .modal-heading-icon{border-color:#e0e7ff;background:#eef2ff;color:#4f46e5}
@@ -13,7 +13,7 @@
 .rkbu-create-modal .modal-eyebrow{color:#2563eb;font-size:9px;font-weight:800;letter-spacing:.11em}
 .rkbu-create-modal--rkbu_aktivitas .modal-eyebrow{color:#4f46e5}
 .rkbu-create-modal--rkbu_sub_kategori_rkbus .modal-eyebrow{color:#0284c7}
-.rkbu-create-modal--rkbu_rekening_belanjas .modal-eyebrow{color:#059669}
+.rkbu-create-modal--rkbu_rekening_belanjas .modal-eyebrow,.rkbu-create-modal--rkbu_sumber_danas .modal-eyebrow{color:#059669}
 .rkbu-create-modal--rkbu_jenis_belanjas .modal-eyebrow,.rkbu-create-modal--rkbu_obyek_belanjas .modal-eyebrow{color:#059669}
 .rkbu-create-modal--rkbu_jenis_kategori_rkbus .modal-eyebrow,.rkbu-create-modal--rkbu_kategori_rkbus .modal-eyebrow{color:#0284c7}
 .rkbu-create-modal--rkbu_programs .modal-eyebrow,.rkbu-create-modal--rkbu_kegiatans .modal-eyebrow{color:#4f46e5}

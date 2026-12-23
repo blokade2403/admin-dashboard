@@ -37,6 +37,7 @@
     $updateUrlTemplate = route($page['route'].'.update', '__ID__');
     $recordLabel = strtolower($page['title']);
     $oldRecordId = old('_record_id');
+    $isModernWorkflowModal = in_array($config, ['workflow_steps', 'workflow_step_sub_kategori_rkbu', 'position_sub_kategori_rkbu'], true);
 @endphp
 @section('title', $page['title'])
 @section('breadcrumb', 'Administrator / Konfigurasi / '.$page['title'])
@@ -219,7 +220,7 @@
     </section>
     @endif
 </main>
-<div class="user-modal-backdrop {{ $config === 'workflow_steps' ? 'workflow-step-modal-backdrop' : '' }}" id="recordModal" hidden><section class="user-modal user-modal-large {{ $config === 'workflow_steps' ? 'workflow-step-modal' : '' }}" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle"><div class="user-modal-header"><span class="modal-heading-icon"><svg><use href="#{{ $page['icon'] }}"/></svg></span><div class="modal-heading-copy"><span class="modal-eyebrow">SI-PENGUIN · KONFIGURASI</span><h2 id="recordModalTitle">Tambah {{ $page['title'] }}</h2><p id="recordModalDescription">{{ $config === 'workflow_steps' ? 'Isi data yang diperlukan, lalu simpan perubahan.' : 'Lengkapi informasi konfigurasi.' }}</p></div><button type="button" class="user-modal-close" data-close-modal aria-label="Tutup modal"><svg><use href="#icon-close"/></svg></button></div>
+<div class="user-modal-backdrop {{ $isModernWorkflowModal ? 'workflow-step-modal-backdrop' : '' }}" id="recordModal" hidden><section class="user-modal user-modal-large {{ $isModernWorkflowModal ? 'workflow-step-modal' : '' }}" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle"><div class="user-modal-header"><span class="modal-heading-icon"><svg><use href="#{{ $page['icon'] }}"/></svg></span><div class="modal-heading-copy"><span class="modal-eyebrow">SI-PENGUIN · KONFIGURASI</span><h2 id="recordModalTitle">Tambah {{ $page['title'] }}</h2><p id="recordModalDescription">{{ $isModernWorkflowModal ? 'Isi data yang diperlukan, lalu simpan perubahan.' : 'Lengkapi informasi konfigurasi.' }}</p></div><button type="button" class="user-modal-close" data-close-modal aria-label="Tutup modal"><svg><use href="#icon-close"/></svg></button></div>
 <form id="recordForm" method="post" action="{{ $storeUrl }}" @if($page['enctype'] ?? false) enctype="multipart/form-data" @endif data-store-url="{{ $storeUrl }}" data-update-url-template="{{ $updateUrlTemplate }}" data-validation-id="{{ $oldRecordId }}" data-has-errors="{{ $errors->any() ? '1' : '0' }}" data-page-type="{{ $config }}" data-add-label="Tambah {{ $page['title'] }}" data-record-label="{{ $recordLabel }}" novalidate>@csrf<input type="hidden" name="_record_id" id="recordId" value="{{ $oldRecordId }}"><input type="hidden" name="_method" id="recordMethod" value="">
     @if($config === 'workflow_steps')
         @php($workflowFields = collect($page['fields'])->keyBy('name'))
@@ -290,6 +291,26 @@
                 </div>
             </section>
         </div>
+    @elseif(in_array($config, ['workflow_step_sub_kategori_rkbu', 'position_sub_kategori_rkbu'], true))
+        <div class="user-modal-body setting-input-form-body workflow-step-modal-body">
+            <section class="workflow-modal-section" aria-labelledby="workflowMappingHeading">
+                <header class="workflow-modal-section-heading"><span class="workflow-modal-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true">@if($config === 'position_sub_kategori_rkbu')<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m7-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m13 10v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>@else<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>@endif</svg></span><h3 id="workflowMappingHeading">{{ $config === 'position_sub_kategori_rkbu' ? 'Pemetaan Jabatan & Sub Kategori' : 'Pemetaan Tahap & Sub Kategori' }}</h3><span class="workflow-modal-section-hint">{{ $config === 'position_sub_kategori_rkbu' ? 'Cakupan jabatan RKBU' : 'Relasi tahap workflow' }}</span></header>
+                <div class="workflow-modal-grid workflow-modal-grid-single">
+                    @foreach($page['fields'] as $field)
+                        <div class="workflow-modal-field">
+                            <label for="workflowMapping_{{ $field['name'] }}">{{ $field['label'] }} @if($field['required'] ?? true)<em>*</em>@endif</label>
+                            <select id="workflowMapping_{{ $field['name'] }}" name="{{ $field['name'] }}" @if($field['required'] ?? true) required @endif>
+                                <option value="">Pilih {{ strtolower($field['label']) }}</option>
+                                @foreach(($optionSets[$field['options']] ?? collect()) as $option)
+                                    <option value="{{ data_get($option, $field['value']) }}" @selected((string)old($field['name']) === (string)data_get($option, $field['value']))>{{ ($field['code'] ?? null) ? data_get($option, $field['code']).' · ' : '' }}{{ data_get($option, $field['text']) }}</option>
+                                @endforeach
+                            </select>
+                            @error($field['name'])<small class="workflow-modal-error">{{ $message }}</small>@enderror
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        </div>
     @else
         <div class="user-modal-body setting-input-form-body"><div class="setting-form-grid">
             @foreach($page['fields'] as $field)
@@ -318,7 +339,7 @@
             @endforeach
         </div></div>
     @endif
-    @if($config === 'workflow_steps')
+    @if($isModernWorkflowModal)
         <footer class="user-modal-footer workflow-step-modal-footer"><span><em>*</em> Menandakan kolom wajib diisi</span><div><button type="button" class="user-cancel-button" data-close-modal>Batal</button><button type="submit" class="user-save-button"><svg><use href="#icon-check"/></svg><span id="recordSubmitText">Simpan data</span></button></div></footer>
     @else
         <footer class="user-modal-footer"><button type="button" class="user-cancel-button" data-close-modal>Batal</button><button type="submit" class="user-save-button"><svg><use href="#icon-check"/></svg><span id="recordSubmitText">Simpan data</span></button></footer>
@@ -327,5 +348,5 @@
 <div class="user-drawer-backdrop" id="recordDrawer" hidden><aside class="user-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="recordDrawerTitle"><header class="user-drawer-header"><div class="user-drawer-title-icon"><svg><use href="#{{ $page['icon'] }}"/></svg></div><div class="user-drawer-heading"><span class="user-table-kicker">RINGKASAN KONFIGURASI</span><h2 id="recordDrawerTitle">Detail {{ $page['title'] }}</h2><p id="recordDrawerSubtitle">Data yang tersimpan</p></div><button type="button" class="user-modal-close" data-close-drawer aria-label="Tutup detail"><svg><use href="#icon-close"/></svg></button></header><div class="user-drawer-body" id="recordDrawerBody"></div><footer class="user-drawer-footer"><button type="button" class="user-cancel-button" data-close-drawer>Tutup</button><button type="button" class="user-save-button" id="drawerEditButton"><svg><use href="#icon-edit"/></svg>Edit data</button></footer></aside></div>
 <div class="ui-confirm-backdrop" id="uiConfirm" hidden><section class="ui-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="uiConfirmTitle" aria-describedby="uiConfirmMessage"><span class="ui-confirm-icon"><svg><use href="#icon-shield"/></svg></span><h2 id="uiConfirmTitle">Konfirmasi tindakan</h2><p id="uiConfirmMessage">Pastikan data yang dimasukkan sudah benar.</p><div class="ui-confirm-actions"><button type="button" class="ui-confirm-cancel" id="uiConfirmCancel">Batal</button><button type="button" class="ui-confirm-accept" id="uiConfirmAccept">Ya, lanjutkan</button></div></section></div>
 @endsection
-@push('styles')<link rel="stylesheet" href="{{ asset('css/user-admin.css') }}">@if($config === 'judul_headers')<link rel="stylesheet" href="{{ asset('css/judul-header-form.css') }}">@endif @if($config === 'workflow_steps')<link rel="stylesheet" href="{{ asset('css/workflow-step-modal.css') }}">@endif @if(in_array($config, ['workflow_steps','workflow_step_sub_kategori_rkbu','position_sub_kategori_rkbu'], true))<link rel="stylesheet" href="{{ asset('css/workflow-step-list.css') }}">@endif @endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('css/user-admin.css') }}">@if($config === 'judul_headers')<link rel="stylesheet" href="{{ asset('css/judul-header-form.css') }}">@endif @if($isModernWorkflowModal)<link rel="stylesheet" href="{{ asset('css/workflow-step-modal.css') }}?v={{ filemtime(public_path('css/workflow-step-modal.css')) }}">@endif @if(in_array($config, ['workflow_steps','workflow_step_sub_kategori_rkbu','position_sub_kategori_rkbu'], true))<link rel="stylesheet" href="{{ asset('css/workflow-step-list.css') }}">@endif @endpush
 @push('scripts')<script src="{{ asset('js/user-admin.js') }}?v={{ filemtime(public_path('js/user-admin.js')) }}" defer></script>@endpush
