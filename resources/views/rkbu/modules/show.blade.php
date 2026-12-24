@@ -13,7 +13,7 @@
             </div>
             <div class="rm-detail-actions"><a class="rm-secondary"
                     href="{{ route('rkbu.' . $config['route'] . '.index') }}">Kembali</a>
-                @if (in_array($record->rkbu->status ?? '', ['draft', 'revision', 'rejected'], true))
+                @if ($canManageRecord && in_array($record->rkbu->status ?? '', ['draft', 'revision', 'rejected'], true))
                     <a class="rm-primary" href="{{ route('rkbu.' . $config['route'] . '.edit', $record->id) }}"
                         data-rkbu-modal="{{ route('rkbu.' . $config['route'] . '.edit', $record->id) }}">Edit</a>
                 @endif

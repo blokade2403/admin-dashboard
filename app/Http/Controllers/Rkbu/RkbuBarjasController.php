@@ -54,7 +54,7 @@ class RkbuBarjasController extends Controller
         $search = trim((string) ($searchInput['q'] ?? ''));
         $baseQuery = RkbuDetailBarjas::query()
             ->with([
-                'rkbu.unit', 'rkbu.sumberDana', 'rkbu.subKategoriRkbu', 'rkbu.creator',
+                'rkbu.unit', 'rkbu.sumberDana', 'rkbu.subKategoriRkbu.positionSubKategoriRkbus', 'rkbu.creator.assignments',
                 'rkbu.workflowInstance.approvals.position',
                 'rkbu.workflowInstance.approvals.workflowStep.position',
                 'rkbu.workflowInstance.approvals.workflowStep.validatorRole',
@@ -65,7 +65,19 @@ class RkbuBarjasController extends Controller
             ->whereHas('rkbu', function ($query) {
                 $query->where('tahun_anggaran_id', session('tahun_anggaran_id'));
                 if (! auth()->user()->hasRole('Administrator') && ! auth()->user()->hasRole('Super Admin')) {
-                    $query->where('created_by', auth()->id());
+                    $user = auth()->user();
+                    $positionIds = $user->assignments()
+                        ->where('is_active', true)
+                        ->whereDate('tanggal_mulai', '<=', today())
+                        ->where(fn ($assignment) => $assignment->whereNull('tanggal_selesai')->orWhereDate('tanggal_selesai', '>=', today()))
+                        ->pluck('position_id');
+                    $query->where(function ($owner) use ($user, $positionIds) {
+                        $owner->where('created_by', $user->id);
+                        if ($positionIds->isNotEmpty()) {
+                            $owner->orWhereHas('creator.assignments', fn ($assignment) => $assignment->whereIn('position_id', $positionIds))
+                                ->orWhereHas('subKategoriRkbu.positionSubKategoriRkbus', fn ($mapping) => $mapping->whereIn('position_id', $positionIds));
+                        }
+                    });
                 }
             });
         $totalItems = (clone $baseQuery)->count();
@@ -89,6 +101,12 @@ class RkbuBarjasController extends Controller
         $perPageInput = $request->validate(['per_page' => 'nullable|integer|in:10,25,50']);
         $perPage = (int) ($perPageInput['per_page'] ?? 10);
         $rkbubarjas = $listQuery->latest('rkbu_detail_barjass.created_at')->paginate($perPage)->withQueryString();
+        $rkbubarjas->getCollection()->each(function ($item) {
+            $user = auth()->user();
+            $item->can_manage_current_position = $user->hasRole('Super Admin')
+                || ($user->hasRole('Administrator') && $user->status_edit === 'aktif')
+                || $this->hasMatchingActivePosition($item->rkbu);
+        });
         app(\App\Services\Workflow\UsulanBelanjaBalanceService::class)
             ->applyToCollection($rkbubarjas->getCollection());
         if (auth()->user()->hasRole('Operator') && $rkbubarjas->getCollection()->isNotEmpty()) {
@@ -377,11 +395,14 @@ class RkbuBarjasController extends Controller
             'rkbu.sumberDana'
         ])->whereHas('rkbu', function ($query) {
             if (! auth()->user()->hasRole('Administrator') && ! auth()->user()->hasRole('Super Admin')) {
-                $query->where('created_by', auth()->id());
+                $this->limitToCurrentPositionRecords($query, false);
             }
         })->findOrFail($id);
         $changeRequest = $this->authorizedChangeRequest($request, 'pergeseran', $barjas->rkbu?->id);
         if ($request->filled('change_request_id') && ! $changeRequest) abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
+        abort_unless(in_array($barjas->rkbu?->status, ['draft', 'revision', 'rejected'], true)
+            || $changeRequest
+            || ($request->boolean('workflow_approval') && auth()->user()->hasRole('Super Admin')), 403);
         $pengusulService = app(\App\Services\Workflow\RkbuPengusulChangeService::class);
         $originalSubmitterId = $pengusulService->originalSubmitterId($barjas->rkbu);
         $pengusulLocked = $pengusulService->isSubmitted($barjas->rkbu);
@@ -436,6 +457,11 @@ class RkbuBarjasController extends Controller
     {
         abort_unless(auth()->user()?->status_edit === 'aktif', 403, 'Status edit pengguna tidak aktif.');
 
+        $detail = RkbuDetailBarjas::with('rkbu')->findOrFail($id);
+        $user = auth()->user();
+        abort_unless(($user->hasRole('Super Admin') || ($user->hasRole('Administrator') && $user->status_edit === 'aktif') || $this->hasMatchingActivePosition($detail->rkbu))
+            && in_array($detail->rkbu?->status, ['draft', 'revision', 'rejected'], true), 403);
+
         return $this->workflowApprovalService->submit($id);
     }
 
@@ -447,7 +473,7 @@ class RkbuBarjasController extends Controller
         abort_unless(in_array($rkbu->status, ['draft', 'revision', 'rejected'], true), 403, 'RKBU pada tahap ini tidak dapat dihapus.');
 
         $user = auth()->user();
-        $canDelete = (string) $rkbu->created_by === (string) $user->id
+        $canDelete = $this->hasMatchingActivePosition($rkbu)
             || $user->hasRole('Super Admin')
             || ($user->hasRole('Administrator') && $user->status_edit === 'aktif');
         abort_unless($canDelete && $user->status_edit === 'aktif', 403);
@@ -479,7 +505,7 @@ class RkbuBarjasController extends Controller
             ->whereHas('rkbu', function ($query) use ($canManageAll) {
                 $query->where('tahun_anggaran_id', session('tahun_anggaran_id'))
                     ->whereIn('status', ['draft', 'revision', 'rejected']);
-                if (! $canManageAll) $query->where('created_by', auth()->id());
+                if (! $canManageAll) $this->limitToCurrentPositionRecords($query, false);
             })
             ->get();
 
@@ -511,8 +537,8 @@ class RkbuBarjasController extends Controller
 
         $details = RkbuDetailBarjas::whereIn('id', $validated['ids'])
             ->whereHas('rkbu', function ($query) {
-                $query->where('created_by', auth()->id())
-                    ->whereIn('status', ['draft', 'revision', 'rejected']);
+                $query->whereIn('status', ['draft', 'revision', 'rejected']);
+                $this->limitToCurrentPositionRecords($query, false);
             })
             ->get()
             ->keyBy('id');
@@ -560,7 +586,7 @@ class RkbuBarjasController extends Controller
             $detail = RkbuDetailBarjas::with('rkbu')
                 ->whereHas('rkbu', function ($query) {
                     if (! auth()->user()->hasRole('Administrator') && ! auth()->user()->hasRole('Super Admin')) {
-                        $query->where('created_by', auth()->id());
+                        $this->limitToCurrentPositionRecords($query, false);
                     }
                 })->findOrFail($id);
             $approvalForAction = null;
@@ -574,6 +600,9 @@ class RkbuBarjasController extends Controller
             }
             $changeRequest = $this->authorizedChangeRequest($request, 'pergeseran', $detail->rkbu?->id);
             if ($request->filled('change_request_id') && ! $changeRequest) abort(403, 'Permintaan perubahan tidak sesuai atau sudah tidak berlaku.');
+            abort_unless(in_array($detail->rkbu?->status, ['draft', 'revision', 'rejected'], true)
+                || $changeRequest
+                || ($request->boolean('workflow_approval') && auth()->user()->hasRole('Super Admin')), 403);
 
             $linkEcatalog = trim((string) $request->input('link_ekatalog', ''));
             $request->merge(['link_ekatalog' => $linkEcatalog === '' ? null : $linkEcatalog]);
@@ -801,13 +830,63 @@ class RkbuBarjasController extends Controller
         )
             ->whereHas('rkbu', function ($query) {
                 if (! auth()->user()->hasRole('Administrator') && ! auth()->user()->hasRole('Super Admin')) {
-                    $query->where('created_by', auth()->id());
+                    $this->limitToCurrentPositionRecords($query);
                 }
             })->findOrFail($id);
 
         app(\App\Services\Workflow\UsulanBelanjaBalanceService::class)->applyToDetail($barjas);
 
-        return view('rkbu.rkbu_barjas.show', compact('barjas'));
+        $user = auth()->user();
+        $canManageRecord = $user->hasRole('Super Admin')
+            || ($user->hasRole('Administrator') && $user->status_edit === 'aktif')
+            || $this->hasMatchingActivePosition($barjas->rkbu);
+
+        return view('rkbu.rkbu_barjas.show', compact('barjas', 'canManageRecord'));
+    }
+
+    private function limitToCurrentPositionRecords($query, bool $includeOwner = true): void
+    {
+        $user = auth()->user();
+        $positionIds = $user->assignments()
+            ->where('is_active', true)
+            ->whereDate('tanggal_mulai', '<=', today())
+            ->where(fn ($assignment) => $assignment->whereNull('tanggal_selesai')->orWhereDate('tanggal_selesai', '>=', today()))
+            ->pluck('position_id');
+
+        if (! $includeOwner && $user->status_edit !== 'aktif') {
+            $query->whereRaw('1 = 0');
+            return;
+        }
+
+        if ($positionIds->isEmpty()) {
+            if ($includeOwner) $query->where('created_by', $user->id);
+            else $query->whereRaw('1 = 0');
+            return;
+        }
+
+        $query->where(function ($owner) use ($user, $positionIds, $includeOwner) {
+            if ($includeOwner) {
+                $owner->where('created_by', $user->id)
+                    ->orWhereHas('creator.assignments', fn ($assignment) => $assignment->whereIn('position_id', $positionIds));
+            } else {
+                $owner->whereHas('creator.assignments', fn ($assignment) => $assignment->whereIn('position_id', $positionIds));
+            }
+            $owner->orWhereHas('subKategoriRkbu.positionSubKategoriRkbus', fn ($mapping) => $mapping->whereIn('position_id', $positionIds));
+        });
+    }
+
+    private function hasMatchingActivePosition($rkbu): bool
+    {
+        if (! $rkbu || auth()->user()->status_edit !== 'aktif') return false;
+        $positionIds = auth()->user()->assignments()
+            ->where('is_active', true)
+            ->whereDate('tanggal_mulai', '<=', today())
+            ->where(fn ($assignment) => $assignment->whereNull('tanggal_selesai')->orWhereDate('tanggal_selesai', '>=', today()))
+            ->pluck('position_id');
+
+        return $positionIds->isNotEmpty()
+            && ((bool) $rkbu->creator?->assignments?->contains(fn ($assignment) => $positionIds->contains($assignment->position_id))
+                || (bool) $rkbu->subKategoriRkbu?->positionSubKategoriRkbus?->contains(fn ($mapping) => $positionIds->contains($mapping->position_id)));
     }
 
     private function authorizedChangeRequest(Request $request, string $type, ?string $rkbuId = null): ?RkbuChangeRequest

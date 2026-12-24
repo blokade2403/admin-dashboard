@@ -13,7 +13,10 @@ class LaporanRealisasiBulananController extends Controller
 {
     public function __invoke(Request $request, PaguAnggaranService $paguService)
     {
-        $years = DB::table('tahun_anggarans')->orderByDesc('nama_tahun_anggaran')->get(['id', 'nama_tahun_anggaran', 'status']);
+        $years = DB::table('tahun_anggarans as ta')
+            ->leftJoin('fases as f', 'f.id', '=', 'ta.fase_id')
+            ->orderByDesc('ta.nama_tahun_anggaran')
+            ->get(['ta.id', 'ta.nama_tahun_anggaran', 'ta.status', 'f.nama_fase']);
         $requestedYearId = $request->input('tahun_anggaran_id');
         $sessionYearId = $request->session()->get('tahun_anggaran_id');
         $yearId = collect([$requestedYearId, $sessionYearId])->first(fn ($id) => $id && $years->contains('id', $id));

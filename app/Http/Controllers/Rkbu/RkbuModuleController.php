@@ -235,7 +235,7 @@ class RkbuModuleController extends Controller
                         ->orWhereHas('creator', fn(Builder $user) => $user->where('nama', 'like', $like)));
                 });
             })
-            ->with(['rkbu.subKategoriRkbu', 'rkbu.unit', 'rkbu.sumberDana'])
+            ->with(['rkbu.subKategoriRkbu.positionSubKategoriRkbus', 'rkbu.unit', 'rkbu.sumberDana', 'rkbu.creator.assignments'])
             ->when($filters['approval_status'] ?? null, fn(Builder $query, $status) => $query->whereHas('rkbu', fn(Builder $rkbu) => $rkbu->where('status', $status)))
             ->latest()
             ->paginate((int) $request->input('per_page', 15) === 25 ? 25 : ((int) $request->input('per_page', 15) === 50 ? 50 : 15))
@@ -254,6 +254,10 @@ class RkbuModuleController extends Controller
                 $record->confirmed_change_request_id = $confirmedShiftRequests->get($record->rkbu?->id)?->id;
             });
         }
+
+        $records->getCollection()->each(function ($record) {
+            $record->can_manage_current_position = $this->canManageAllRecords() || $this->hasMatchingActivePosition($record->rkbu);
+        });
 
         return view('rkbu.modules.index', compact('config', 'records', 'subcategories', 'selectedSubcategory', 'filters'), [
             'title' => $config['title'],
@@ -363,7 +367,9 @@ class RkbuModuleController extends Controller
 
         app(\App\Services\Workflow\UsulanBelanjaBalanceService::class)->applyToDetail($record);
 
-        return view('rkbu.modules.show', compact('config', 'record'));
+        $canManageRecord = $this->canManageAllRecords() || $this->hasMatchingActivePosition($record->rkbu);
+
+        return view('rkbu.modules.show', compact('config', 'record', 'canManageRecord'));
     }
 
     public function edit(Request $request, string $id)
@@ -658,8 +664,7 @@ class RkbuModuleController extends Controller
 
     private function ownedRecords(string $module): Builder
     {
-        return $this->recordsForModule($module)
-            ->whereHas('rkbu', fn(Builder $query) => $query->where('created_by', auth()->id()));
+        return $this->manageableRecords($module);
     }
 
     private function visibleRecords(string $module): Builder
@@ -667,10 +672,56 @@ class RkbuModuleController extends Controller
         $query = $this->recordsForModule($module);
 
         if (! $this->canManageAllRecords()) {
-            $query->whereHas('rkbu', fn(Builder $rkbuQuery) => $rkbuQuery->where('created_by', auth()->id()));
+            $user = auth()->user();
+            $activePositionIds = $user->assignments()
+                ->where('is_active', true)
+                ->whereDate('tanggal_mulai', '<=', today())
+                ->where(fn (Builder $assignment) => $assignment->whereNull('tanggal_selesai')->orWhereDate('tanggal_selesai', '>=', today()))
+                ->pluck('position_id');
+
+            $query->whereHas('rkbu', function (Builder $rkbuQuery) use ($user, $activePositionIds) {
+                $rkbuQuery->where('created_by', $user->id);
+
+                if ($activePositionIds->isNotEmpty()) {
+                    $rkbuQuery->orWhereHas('creator.assignments', fn (Builder $assignment) => $assignment->whereIn('position_id', $activePositionIds))
+                        ->orWhereHas('subKategoriRkbu.positionSubKategoriRkbus', fn (Builder $mapping) => $mapping->whereIn('position_id', $activePositionIds));
+                }
+            });
         }
 
         return $query;
+    }
+
+    private function manageableRecords(string $module): Builder
+    {
+        $query = $this->recordsForModule($module);
+        if ($this->canManageAllRecords()) return $query;
+
+        $positionIds = $this->activePositionIds();
+        if (auth()->user()->status_edit !== 'aktif' || $positionIds->isEmpty()) return $query->whereRaw('1 = 0');
+
+        return $query->where(function (Builder $access) use ($positionIds) {
+            $access->whereHas('rkbu.creator.assignments', fn (Builder $assignment) => $assignment->whereIn('position_id', $positionIds))
+                ->orWhereHas('rkbu.subKategoriRkbu.positionSubKategoriRkbus', fn (Builder $mapping) => $mapping->whereIn('position_id', $positionIds));
+        });
+    }
+
+    private function activePositionIds()
+    {
+        return auth()->user()->assignments()
+            ->where('is_active', true)
+            ->whereDate('tanggal_mulai', '<=', today())
+            ->where(fn (Builder $assignment) => $assignment->whereNull('tanggal_selesai')->orWhereDate('tanggal_selesai', '>=', today()))
+            ->pluck('position_id');
+    }
+
+    private function hasMatchingActivePosition($rkbu): bool
+    {
+        $positionIds = $this->activePositionIds();
+        if ($positionIds->isEmpty() || auth()->user()->status_edit !== 'aktif') return false;
+
+        return (bool) $rkbu?->creator?->assignments?->contains(fn ($assignment) => $positionIds->contains($assignment->position_id))
+            || $positionIds->contains(fn ($positionId) => $rkbu?->subKategoriRkbu?->positionSubKategoriRkbus?->contains('position_id', $positionId));
     }
 
     private function recordsForModule(string $module): Builder
@@ -689,11 +740,7 @@ class RkbuModuleController extends Controller
 
     private function editableRecord(string $module, string $id): Model
     {
-        $query = $this->recordsForModule($module)->with('rkbu');
-        if (! $this->canManageAllRecords()) {
-            $query->whereHas('rkbu', fn(Builder $rkbuQuery) => $rkbuQuery->where('created_by', auth()->id()));
-        }
-        $record = $query->findOrFail($id);
+        $record = $this->manageableRecords($module)->with('rkbu')->findOrFail($id);
 
         $changeRequest = $this->authorizedChangeRequest(request(), $module, 'pergeseran', $record->rkbu?->id);
         $workflowApprovalEdit = request()->boolean('workflow_approval')

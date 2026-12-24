@@ -96,12 +96,12 @@
                         @php($rkbu = $record->rkbu)
                         @php($itemName = $record->{$isPegawai ? 'nama_pegawai' : 'nama_barang'} ?? 'Kebutuhan RKBU')
                         @php($editableStatus = in_array($rkbu->status ?? '', ['draft', 'revision', 'rejected'], true))
-                        @php($isOwner = (string) ($rkbu->created_by ?? '') === (string) auth()->id())
+                        @php($canManageThisRkbu = (bool) ($record->can_manage_current_position ?? false))
                         @php($confirmedShiftRequest = $record->confirmed_change_request_id ?? null)
-                        @php($canEdit = $editableStatus && ($canManageRecords || $isOwner) && !$confirmedShiftRequest)
+                        @php($canEdit = $editableStatus && $canManageThisRkbu && !$confirmedShiftRequest)
                         <tr>
                             @if ($supportsBulkSubmit)
-                                @php($canBulkSubmit = $editableStatus && $isOwner)
+                                @php($canBulkSubmit = $editableStatus && $canManageThisRkbu)
                                 <td class="rb-check"><input class="rb-row-check" type="checkbox" value="{{ $record->id }}" data-can-submit="{{ $canBulkSubmit ? '1' : '0' }}" aria-label="Pilih {{ $itemName }}" @disabled(!$canBulkSubmit)></td>
                             @endif
                             <td class="rb-number">{{ ($records->firstItem() ?? 1) + $loop->index }}</td>
@@ -121,7 +121,7 @@
                                 @if ($canEdit)<a class="rb-action rb-action-edit" href="{{ route($route . '.edit', $record->id) }}" title="Edit RKBU" aria-label="Edit RKBU"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.8 4.3 4.3-.8L20 7.5 16.5 4 4 16.5Z"/><path d="m14.8 5.7 3.5 3.5"/></svg></a>
                                     <form method="post" action="{{ route($route . '.destroy', $record->id) }}" data-rkbu-confirm data-confirm-title="Hapus RKBU?" data-confirm-text="Data yang dihapus tidak dapat dikembalikan.">@csrf @method('DELETE')<button class="rb-action rb-action-delete" type="submit" title="Hapus RKBU" aria-label="Hapus RKBU"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button></form>
                                 @endif
-                                @if ($editableStatus && $isOwner && !$confirmedShiftRequest)<form method="post" action="{{ route($route . '.submit', $record->id) }}" data-rkbu-confirm data-confirm-title="Ajukan RKBU?" data-confirm-text="RKBU akan diteruskan ke tahapan persetujuan sesuai workflow aktif.">@csrf<button class="rb-action rb-action-submit" type="submit" title="Ajukan RKBU" aria-label="Ajukan RKBU"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg></button></form>@endif
+                                @if ($editableStatus && $canManageThisRkbu && !$confirmedShiftRequest)<form method="post" action="{{ route($route . '.submit', $record->id) }}" data-rkbu-confirm data-confirm-title="Ajukan RKBU?" data-confirm-text="RKBU akan diteruskan ke tahapan persetujuan sesuai workflow aktif.">@csrf<button class="rb-action rb-action-submit" type="submit" title="Ajukan RKBU" aria-label="Ajukan RKBU"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg></button></form>@endif
                             </div></td>
                         </tr>
                     @empty
