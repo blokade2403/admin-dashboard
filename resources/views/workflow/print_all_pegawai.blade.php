@@ -55,8 +55,8 @@
     @endphp
 
     @if ($isRba)
-        @include('workflow.approval.partials.cover')
-        @include('workflow.approval.partials.kertas_kerja')
+        @include('workflow.partials.cover')
+        @include('workflow.partials.kertas_kerja')
         <div style="page-break-before: always;"></div>
     @endif
 
