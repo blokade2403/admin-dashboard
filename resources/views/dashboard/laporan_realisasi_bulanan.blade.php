@@ -48,9 +48,9 @@
                     <select name="tahun_anggaran_id" onchange="this.form.submit()">
                         @foreach($years as $yearOption)
                             @php
-                                $optStatus = $yearOption->status === 'aktif'
+                                $optStatus = data_get($yearOption, 'status') === 'aktif'
                                     ? 'Aktif'
-                                    : ($yearOption->nama_fase ?? 'Penetapan');
+                                    : (data_get($yearOption, 'nama_fase') ?: 'Penetapan');
                             @endphp
                             <option value="{{ $yearOption->id }}" @selected((string) $yearId === (string) $yearOption->id)>
                                 {{ $yearOption->nama_tahun_anggaran }} - {{ $optStatus }}
@@ -92,9 +92,13 @@
                     <svg><use href="#icon-calendar"/></svg>
                 </div>
             </div>
+            @php
+                $yearPhase = data_get($year, 'nama_fase');
+                $yearStatus = data_get($year, 'status');
+            @endphp
             <div class="mrb-kpi-foot is-start">
                 <span class="mrb-dot"></span>
-                <span>{{ $year?->nama_fase ? $year->nama_fase : ($year?->status === 'aktif' ? 'Perencanaan Aktif' : 'Penetapan Anggaran') }}{{ $year?->status === 'aktif' ? ' · Aktif' : '' }}</span>
+                <span>{{ $yearPhase ?: ($yearStatus === 'aktif' ? 'Perencanaan Aktif' : 'Penetapan Anggaran') }}{{ $yearStatus === 'aktif' ? ' · Aktif' : '' }}</span>
             </div>
         </article>
 

@@ -41,6 +41,7 @@ class MonitoringAnggaranController extends Controller
             ->join('rekening_belanjas as rekening', 'rekening.id_kode_rekening_belanja', '=', 'pagu.id_kode_rekening_belanja')
             ->where('pagu.tahun_anggaran_id', $yearId)
             ->when($source, fn ($query) => $query->where('pagu.jenis_sumber_dana', $source))
+            ->orderBy('rekening.kode_rekening_belanja')
             ->get([
                 'pagu.id_kode_rekening_belanja',
                 'pagu.jenis_sumber_dana',
@@ -201,18 +202,18 @@ class MonitoringAnggaranController extends Controller
                 ->where('tahun_anggaran_id', $yearId)
                 ->where('status', 'approved')
                 ->whereNotNull('sub_kategori_rkbu_id')
-                ->where(function ($query) {
-                    $query->whereHas('sumberDana', fn ($sourceQuery) => $sourceQuery
-                        ->whereRaw("LOWER(TRIM(nama_sumber_dana)) LIKE '%blud%'")
-                        ->whereRaw("LOWER(TRIM(nama_sumber_dana)) NOT LIKE '%non blud%'"))
-                        ->orWhereHas('subKegiatan.sumber_danas', fn ($sourceQuery) => $sourceQuery
-                            ->whereRaw("LOWER(TRIM(nama_sumber_dana)) LIKE '%blud%'")
-                            ->whereRaw("LOWER(TRIM(nama_sumber_dana)) NOT LIKE '%non blud%'"));
-                })
-                ->with('subKategoriRkbu.kategori.jenis_kategori_rkbu.jenis_belanja')
-                ->get();
+                ->with([
+                    'sumberDana',
+                    'subKegiatan.sumber_danas',
+                    'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas',
+                    'subKategoriRkbu.kategori.jenis_kategori_rkbu.jenis_belanja',
+                ])
+                ->get()
+                ->filter(fn (Rkbu $rkbu) => $paguService->rkbuMatchesFundingSource($rkbu, 'BLUD'))
+                ->values();
 
-            $approvedRkbuIds = $approvedRkbus->pluck('id');
+            $approvedRkbuIds = $approvedRkbus->pluck('id')->all();
+            $rkbuSubcategories = $approvedRkbus->pluck('sub_kategori_rkbu_id', 'id');
             $budgetBySubCategory = [];
             foreach ([
                 'rkbu_detail_barjass',
@@ -221,27 +222,37 @@ class MonitoringAnggaranController extends Controller
                 'rkbu_detail_persediaans',
                 'rkbu_detail_pegawais',
             ] as $detailTable) {
-                DB::table($detailTable)
-                    ->whereIn('rkbu_id', $approvedRkbuIds)
-                    ->select('rkbu_id')
-                    ->selectRaw('SUM(total_anggaran) as total')
-                    ->groupBy('rkbu_id')
-                    ->get()
-                    ->each(function ($detailTotal) use (&$budgetBySubCategory, $approvedRkbus) {
-                        $rkbu = $approvedRkbus->firstWhere('id', $detailTotal->rkbu_id);
-                        $subcategoryId = $rkbu?->sub_kategori_rkbu_id;
-                        if ($subcategoryId) {
-                            $budgetBySubCategory[$subcategoryId] = ($budgetBySubCategory[$subcategoryId] ?? 0)
-                                + (float) $detailTotal->total;
-                        }
-                    });
+                foreach (array_chunk($approvedRkbuIds, 500) as $idChunk) {
+                    if ($idChunk === []) {
+                        continue;
+                    }
+                    DB::table($detailTable)
+                        ->whereIn('rkbu_id', $idChunk)
+                        ->select('rkbu_id')
+                        ->selectRaw('SUM(total_anggaran) as total')
+                        ->groupBy('rkbu_id')
+                        ->get()
+                        ->each(function ($detailTotal) use (&$budgetBySubCategory, $rkbuSubcategories) {
+                            $subcategoryId = $rkbuSubcategories->get($detailTotal->rkbu_id);
+                            if ($subcategoryId) {
+                                $budgetBySubCategory[$subcategoryId] = ($budgetBySubCategory[$subcategoryId] ?? 0)
+                                    + (float) $detailTotal->total;
+                            }
+                        });
+                }
             }
+
+            $subcategoryIdsForMeta = $approvedRkbus->pluck('sub_kategori_rkbu_id')
+                ->merge(array_keys($subCategoryTransactions))
+                ->filter()
+                ->unique();
 
             $subcategoryMetadata = DB::table('sub_kategori_rkbus as sub')
                 ->join('kategori_rkbus as kategori', 'kategori.id_kategori_rkbu', '=', 'sub.id_kategori_rkbu')
                 ->join('jenis_kategori_rkbus as jenis', 'jenis.id_jenis_kategori_rkbu', '=', 'kategori.id_jenis_kategori_rkbu')
                 ->join('jenis_belanjas as belanja', 'belanja.id_jenis_belanja', '=', 'jenis.id_jenis_belanja')
-                ->whereIn('sub.id_sub_kategori_rkbu', $approvedRkbus->pluck('sub_kategori_rkbu_id')->unique())
+                ->whereIn('sub.id_sub_kategori_rkbu', $subcategoryIdsForMeta)
+                ->orderBy('sub.kode_sub_kategori_rkbu')
                 ->get([
                     'sub.id_sub_kategori_rkbu', 'sub.kode_sub_kategori_rkbu', 'sub.nama_sub_kategori_rkbu',
                     'kategori.id_kategori_rkbu', 'kategori.kode_kategori_rkbu', 'kategori.nama_kategori_rkbu',
@@ -253,7 +264,7 @@ class MonitoringAnggaranController extends Controller
                 $activity['anggaran'] = $budget;
                 $activity['sisa'] = $budget - $activity['usulan'] - $activity['pengadaan'] - $activity['keuangan'] - $activity['realisasi'];
                 $activity['persentase'] = $budget > 0 ? round($activity['realisasi'] / $budget * 100, 2) : 0;
-                $activity['kode'] = $code;
+                $activity['kode'] = trim($code, '.');
                 $activity['nama'] = $name;
                 $activity['level'] = $level;
 
@@ -271,19 +282,43 @@ class MonitoringAnggaranController extends Controller
                 return $sum;
             };
 
-            $subcategoryRows = collect();
+            $jenisBelanjaByCode = DB::table('jenis_belanjas')
+                ->get(['id_jenis_belanja', 'kode_jenis_belanja', 'nama_jenis_belanja'])
+                ->keyBy(fn ($row) => trim((string) $row->kode_jenis_belanja, '.'));
+
             $subcategoriesByType = $subcategoryMetadata->groupBy('id_jenis_belanja');
+            $subcategoriesByAccountId = $approvedRkbus
+                ->groupBy(fn (Rkbu $rkbu) => (string) $paguService->resolveAccountId($rkbu))
+                ->map(fn ($group) => $group->pluck('sub_kategori_rkbu_id')
+                    ->unique()
+                    ->map(fn ($subId) => $subcategoryMetadata->get($subId))
+                    ->filter()
+                    ->values());
+
+            $subcategoryRows = collect();
             foreach ($paguRows as $pagu) {
                 $typeCode = trim((string) $pagu->kode_rekening_belanja, '.');
-                $type = DB::table('jenis_belanjas')->where('kode_jenis_belanja', $typeCode)->first();
-                if (! $type) {
-                    continue;
-                }
-                $subcategories = $subcategoriesByType->get($type->id_jenis_belanja, collect())->values();
-                $rootActivity = $sumActivity($subcategories);
-                $subcategoryRows->push($addMonitoringRow($typeCode, $pagu->nama_rekening_belanja, 0, (float) $pagu->jumlah_pagu, $rootActivity));
+                $type = $jenisBelanjaByCode->get($typeCode);
+                $subcategories = $type
+                    ? $subcategoriesByType->get($type->id_jenis_belanja, collect())->values()
+                    : $subcategoriesByAccountId->get((string) $pagu->id_kode_rekening_belanja, collect())->values();
 
-                foreach ($subcategories->groupBy('id_jenis_kategori_rkbu') as $typeGroup) {
+                $rootActivity = $subcategories->isNotEmpty()
+                    ? $sumActivity($subcategories)
+                    : ($dataByCode[$typeCode] ?? ['usulan' => 0.0, 'pengadaan' => 0.0, 'keuangan' => 0.0, 'realisasi' => 0.0]);
+
+                $subcategoryRows->push($addMonitoringRow(
+                    $typeCode,
+                    (string) $pagu->nama_rekening_belanja,
+                    0,
+                    (float) $pagu->jumlah_pagu,
+                    $rootActivity
+                ));
+
+                $typeGroups = $subcategories->groupBy('id_jenis_kategori_rkbu')
+                    ->sortBy(fn ($group) => (string) $group->first()->kode_jenis_kategori_rkbu);
+
+                foreach ($typeGroups as $typeGroup) {
                     $typeInfo = $typeGroup->first();
                     $typeBudget = (float) $typeGroup->sum(fn ($subcategory) => (float) ($budgetBySubCategory[$subcategory->id_sub_kategori_rkbu] ?? 0));
                     $subcategoryRows->push($addMonitoringRow(
@@ -294,7 +329,10 @@ class MonitoringAnggaranController extends Controller
                         $sumActivity($typeGroup)
                     ));
 
-                    foreach ($typeGroup->groupBy('id_kategori_rkbu') as $categoryGroup) {
+                    $categoryGroups = $typeGroup->groupBy('id_kategori_rkbu')
+                        ->sortBy(fn ($group) => (string) $group->first()->kode_kategori_rkbu);
+
+                    foreach ($categoryGroups as $categoryGroup) {
                         $category = $categoryGroup->first();
                         $categoryBudget = (float) $categoryGroup->sum(fn ($subcategory) => (float) ($budgetBySubCategory[$subcategory->id_sub_kategori_rkbu] ?? 0));
                         $subcategoryRows->push($addMonitoringRow(
@@ -305,7 +343,7 @@ class MonitoringAnggaranController extends Controller
                             $sumActivity($categoryGroup)
                         ));
 
-                        foreach ($categoryGroup as $subcategory) {
+                        foreach ($categoryGroup->sortBy('kode_sub_kategori_rkbu') as $subcategory) {
                             $subcategoryBudget = (float) ($budgetBySubCategory[$subcategory->id_sub_kategori_rkbu] ?? 0);
                             $subcategoryActivity = $subCategoryTransactions[$subcategory->id_sub_kategori_rkbu]
                                 ?? ['usulan' => 0.0, 'pengadaan' => 0.0, 'keuangan' => 0.0, 'realisasi' => 0.0];
@@ -347,17 +385,54 @@ class MonitoringAnggaranController extends Controller
                 'aktivitas.id_aktivitas', 'aktivitas.kode_aktivitas', 'aktivitas.nama_aktivitas',
                 'sub_kegiatan.id_sub_kegiatan', 'sub_kegiatan.kode_sub_kegiatan', 'sub_kegiatan.nama_sub_kegiatan',
                 'kegiatan.id_kegiatan', 'kegiatan.kode_kegiatan', 'kegiatan.nama_kegiatan',
-            ])->keyBy('kode_rekening_belanja');
+            ])->keyBy(fn ($row) => trim((string) $row->kode_rekening_belanja, '.'));
+
+        $bludTargetSubKegiatan = DB::table('sub_kegiatans as sub_kegiatan')
+            ->join('kegiatans as kegiatan', 'kegiatan.id_kegiatan', '=', 'sub_kegiatan.id_kegiatan')
+            ->join('aktivitas', 'aktivitas.id_sub_kegiatan', '=', 'sub_kegiatan.id_sub_kegiatan')
+            ->join('programs as program', 'program.id_program', '=', 'aktivitas.id_program')
+            ->where('sub_kegiatan.kode_sub_kegiatan', '1.02.01.110.01')
+            ->orderBy('aktivitas.kode_aktivitas')
+            ->first([
+                'program.id_program', 'program.kode_program', 'program.nama_program',
+                'aktivitas.id_aktivitas', 'aktivitas.kode_aktivitas', 'aktivitas.nama_aktivitas',
+                'sub_kegiatan.id_sub_kegiatan', 'sub_kegiatan.kode_sub_kegiatan', 'sub_kegiatan.nama_sub_kegiatan',
+                'kegiatan.id_kegiatan', 'kegiatan.kode_kegiatan', 'kegiatan.nama_kegiatan',
+            ]);
+
+        $bludAccountsForTargetSubKegiatan = [
+            '5.1.02.99.99.9999',
+            '5.2.02.99.99.9999',
+        ];
 
         $programRows = [];
         foreach ($dataByCode as $code => $values) {
-            $account = $programAccountMap->get($code);
+            $normalizedCode = trim((string) $code, '.');
+            $account = $programAccountMap->get($normalizedCode);
+            if (in_array($normalizedCode, $bludAccountsForTargetSubKegiatan, true) && $bludTargetSubKegiatan) {
+                $accountDetails = $accounts->first(fn ($item) => trim((string) $item->kode_rekening_belanja, '.') === $normalizedCode);
+                $account = (object) array_merge((array) $bludTargetSubKegiatan, [
+                    'kode_rekening_belanja' => $accountDetails?->kode_rekening_belanja ?? $normalizedCode,
+                    'nama_rekening_belanja' => $accountDetails?->nama_rekening_belanja ?? ($account?->nama_rekening_belanja ?? ''),
+                ]);
+            }
             if (! $account) continue;
+
+            $programKey = 'program:' . $account->id_program;
+            $kegiatanKey = $programKey . '|kegiatan:' . $account->id_kegiatan;
+            $subKey = $kegiatanKey . '|sub:' . $account->id_sub_kegiatan;
+            $rekeningKey = $subKey . '|rekening:' . $normalizedCode;
+
+            $programSort = $account->kode_program . "\t" . $account->id_program;
+            $kegiatanSort = $programSort . "\t" . $account->kode_kegiatan . "\t" . $account->id_kegiatan;
+            $subSort = $kegiatanSort . "\t" . $account->kode_sub_kegiatan . "\t" . $account->id_sub_kegiatan;
+            $rekeningSort = $subSort . "\t" . $normalizedCode;
+
             $path = [
-                ['key' => 'program:' . $account->id_program, 'level' => 0, 'label' => $account->kode_program . ' ' . $account->nama_program],
-                ['key' => 'kegiatan:' . $account->id_kegiatan, 'level' => 1, 'label' => $account->kode_kegiatan . ' ' . $account->nama_kegiatan],
-                ['key' => 'sub:' . $account->id_sub_kegiatan, 'level' => 2, 'label' => $account->kode_sub_kegiatan . ' ' . $account->nama_sub_kegiatan],
-                ['key' => 'rekening:' . $code, 'level' => 3, 'label' => $code . ' ' . $account->nama_rekening_belanja],
+                ['key' => $programKey, 'level' => 0, 'label' => $account->kode_program . ' ' . $account->nama_program, 'sort' => $programSort],
+                ['key' => $kegiatanKey, 'level' => 1, 'label' => $account->kode_kegiatan . ' ' . $account->nama_kegiatan, 'sort' => $kegiatanSort],
+                ['key' => $subKey, 'level' => 2, 'label' => $account->kode_sub_kegiatan . ' ' . $account->nama_sub_kegiatan, 'sort' => $subSort],
+                ['key' => $rekeningKey, 'level' => 3, 'label' => $normalizedCode . ' ' . $account->nama_rekening_belanja, 'sort' => $rekeningSort],
             ];
             foreach ($path as $node) {
                 $programRows[$node['key']] ??= $node + ['anggaran' => 0.0, 'usulan' => 0.0, 'pengadaan' => 0.0, 'keuangan' => 0.0, 'realisasi' => 0.0];
@@ -366,10 +441,13 @@ class MonitoringAnggaranController extends Controller
                 }
             }
         }
-        $programRows = collect($programRows)->map(function ($row) {
-            $row['persentase'] = $row['anggaran'] > 0 ? round($row['realisasi'] / $row['anggaran'] * 100, 2) : 0;
-            return $row;
-        })->values();
+        $programRows = collect($programRows)
+            ->sortBy('sort', SORT_NATURAL)
+            ->map(function ($row) {
+                $row['persentase'] = $row['anggaran'] > 0 ? round($row['realisasi'] / $row['anggaran'] * 100, 2) : 0;
+                return $row;
+            })
+            ->values();
 
         $typeBudgets = ['pegawai' => 0.0, 'barjas' => 0.0, 'modal' => 0.0];
         foreach ($paguRows as $pagu) {
