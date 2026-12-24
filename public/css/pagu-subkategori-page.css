@@ -1,0 +1,503 @@
+/* Pagu Subkategori page visual treatment based on the supplied HTML reference. */
+.user-admin-page[data-page-type="pagu_subkategori"] {
+    --pagu-blue: #3b66f6;
+    --pagu-blue-dark: #1d4ed8;
+    --pagu-ink: #0f172a;
+    --pagu-muted: #64748b;
+    --pagu-line: #e2e8f0;
+    max-width: 1440px;
+    margin-inline: auto;
+    gap: 20px;
+    color: #1e293b;
+    font-family: Inter, "Segoe UI", sans-serif;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-admin-heading {
+    position: relative;
+    min-height: 150px;
+    overflow: hidden;
+    padding: 28px 30px;
+    border: 0;
+    border-radius: 22px;
+    color: #fff;
+    background: linear-gradient(112deg, #153eaa 0%, #2458dc 54%, #4d7df6 100%);
+    box-shadow: 0 18px 42px -20px rgb(29 78 216 / 58%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-admin-heading::after {
+    position: absolute;
+    top: -105px;
+    right: 10%;
+    width: 300px;
+    height: 300px;
+    border: 1px solid rgb(255 255 255 / 18%);
+    border-radius: 50%;
+    box-shadow: 0 0 0 34px rgb(255 255 255 / 5%), 0 0 0 68px rgb(255 255 255 / 4%);
+    content: "";
+    pointer-events: none;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-main,
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-actions {
+    position: relative;
+    z-index: 1;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-icon {
+    width: 58px;
+    height: 58px;
+    flex: 0 0 58px;
+    border: 1px solid rgb(255 255 255 / 28%);
+    border-radius: 18px;
+    background: rgb(255 255 255 / 16%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-title h1,
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-main p {
+    color: #fff;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-title h1 {
+    font-size: clamp(24px, 2.2vw, 32px);
+    letter-spacing: -.045em;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-tag {
+    border-color: rgb(255 255 255 / 30%);
+    background: rgb(255 255 255 / 14%);
+    color: #eff6ff;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-main p {
+    margin-top: 9px;
+    color: #dbeafe;
+    font-size: 13px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-export-menu summary {
+    border-color: rgb(255 255 255 / 35%);
+    background: rgb(255 255 255 / 13%);
+    color: #fff;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-add-button {
+    border: 1px solid #fff;
+    background: #fff;
+    color: #1d4ed8;
+    box-shadow: 0 10px 25px rgb(15 23 42 / 18%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-add-button:hover {
+    background: #eff6ff;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metric-card {
+    min-height: 154px;
+    padding: 21px;
+    border-radius: 19px;
+    box-shadow: 0 12px 28px -21px rgb(15 23 42 / 30%);
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metric-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 30px -22px rgb(15 23 42 / 42%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metric-card:nth-child(1) {
+    border-top: 3px solid #3b82f6;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metric-card:nth-child(2) {
+    border-top: 3px solid #8b5cf6;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metric-card:nth-child(3) {
+    border-top: 3px solid #10b981;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metric-card:nth-child(4) {
+    border-top: 3px solid #f59e0b;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-summary {
+    border-radius: 20px;
+    box-shadow: 0 12px 30px -22px rgb(15 23 42 / 30%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading {
+    padding: 20px 22px;
+    background: linear-gradient(90deg, #f5f8ff, #fff 65%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading h2 {
+    font-size: 19px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading h2::before {
+    display: inline-block;
+    width: 8px;
+    height: 22px;
+    margin-right: 11px;
+    border-radius: 99px;
+    background: #3b66f6;
+    content: "";
+    vertical-align: -5px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn {
+    min-height: 40px;
+    padding-inline: 13px;
+    border-radius: 11px;
+    font-weight: 750;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table-panel {
+    border-radius: 20px;
+    box-shadow: 0 12px 30px -22px rgb(15 23 42 / 30%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table-header {
+    padding: 22px 22px 16px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table-header h2 {
+    font-size: 20px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-tabs {
+    padding-inline: 22px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-filter-bar {
+    margin: 0 18px 14px;
+    padding: 15px;
+    border: 1px solid #e4eaf3;
+    border-radius: 15px;
+    background: #f7f9fc;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table thead th {
+    background: #edf3ff;
+    color: #35528c;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table tbody tr:hover {
+    background: #f5f8ff;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-admin-heading {
+    align-items: center;
+    gap: 18px;
+    padding: 20px 22px;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    background: linear-gradient(110deg, #fff 0%, #f8faff 100%);
+    box-shadow: 0 4px 20px -2px rgb(15 23 42 / 4%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-main {
+    gap: 15px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #3b66f6, #1d4ed8);
+    box-shadow: 0 8px 18px rgb(59 102 246 / 22%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-title h1 {
+    color: var(--pagu-ink);
+    font-family: "Plus Jakarta Sans", Inter, sans-serif;
+    font-size: clamp(20px, 2vw, 26px);
+    font-weight: 800;
+    letter-spacing: -.04em;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-tag {
+    border-color: #dbe6fe;
+    border-radius: 7px;
+    background: #eff4ff;
+    color: #1d4ed8;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-main p {
+    max-width: 680px;
+    margin-top: 5px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-heading-actions {
+    gap: 9px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-export-menu summary {
+    min-height: 42px;
+    border: 1px solid #dbe3ee;
+    border-radius: 12px;
+    background: #fff;
+    color: #475569;
+    font-size: 11px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-add-button {
+    min-height: 42px;
+    height: auto;
+    padding-inline: 16px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #3b66f6, #1d4ed8);
+    box-shadow: 0 7px 16px rgb(59 102 246 / 20%);
+    font-size: 12px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 13px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metric-card {
+    min-width: 0;
+    min-height: 132px;
+    align-items: flex-start;
+    padding: 17px;
+    border: 1px solid #e2e8f0;
+    border-radius: 17px;
+    background: #fff;
+    box-shadow: 0 4px 20px -2px rgb(15 23 42 / 4%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metric-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metric-card small {
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .07em;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metric-card strong {
+    margin-top: 7px;
+    color: #0f172a;
+    font-family: "Plus Jakarta Sans", Inter, sans-serif;
+    font-size: clamp(15px, 1.35vw, 20px);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.03em;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-metric-card>div>span {
+    margin-top: 5px;
+    color: #8491a4;
+    font-size: 10px;
+    line-height: 1.45;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-summary,
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table-panel {
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 4px 20px -2px rgb(15 23 42 / 4%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading {
+    padding: 17px 21px;
+    border-bottom-color: #e8edf4;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading h2,
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table-header h2 {
+    color: #0f172a;
+    font-family: "Plus Jakarta Sans", Inter, sans-serif;
+    font-size: 17px;
+    font-weight: 750;
+    letter-spacing: -.025em;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading p,
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table-header p {
+    margin-top: 4px;
+    color: #718096;
+    font-size: 11px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn {
+    min-height: 36px;
+    border-radius: 10px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-summary-table {
+    min-width: 760px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-summary-table th {
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 10px;
+    letter-spacing: .055em;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-summary-table th,
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-summary-table td {
+    padding: 13px 16px;
+    border-color: #edf1f6;
+    font-size: 12px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-summary-table tbody tr:hover {
+    background: #f8faff;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-total td {
+    background: #f8faff;
+    color: #1e293b;
+    font-weight: 800;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table-header {
+    padding: 19px 21px 15px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table-kicker {
+    color: #3b66f6;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .12em;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-tabs {
+    gap: 7px;
+    padding: 0 21px 14px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-tab {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-tab span {
+    background: #e2e8f0;
+    color: #475569;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-tab.is-active {
+    border-color: #1d4ed8;
+    background: #1d4ed8;
+    color: #fff;
+    box-shadow: 0 5px 12px rgb(29 78 216 / 17%);
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-tab.is-active span {
+    background: rgb(255 255 255 / 20%);
+    color: #fff;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-filter-bar {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, .42fr);
+    gap: 12px;
+    margin: 0 21px 15px;
+    padding: 13px;
+    border: 1px solid #e5eaf1;
+    border-radius: 14px;
+    background: #f8fafc;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-filter-field>span:first-child {
+    color: #52637a;
+    font-size: 10px;
+    font-weight: 750;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-filter-field select,
+.user-admin-page[data-page-type="pagu_subkategori"] .user-search {
+    min-height: 40px;
+    border-color: #dce4ee;
+    border-radius: 11px;
+    background: #fff;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-search input {
+    font-size: 12px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table {
+    min-width: 980px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table th {
+    padding: 12px 13px;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .045em;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table td {
+    padding: 12px 13px;
+    border-color: #edf1f6;
+    font-size: 11px;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table tbody tr:hover {
+    background: #f8faff;
+}
+
+.user-admin-page[data-page-type="pagu_subkategori"] .user-table .text-right {
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1000px) {
+    .user-admin-page[data-page-type="pagu_subkategori"] .user-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 680px) {
+    .user-admin-page[data-page-type="pagu_subkategori"] .user-admin-heading {
+        align-items: flex-start;
+        padding: 16px;
+    }
+    .user-admin-page[data-page-type="pagu_subkategori"] .user-heading-actions {
+        justify-content: stretch;
+    }
+    .user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading {
+        padding: 15px;
+    }
+    .user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-actions {
+        width: 100%;
+    }
+    .user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn {
+        flex: 1;
+    }
+    .user-admin-page[data-page-type="pagu_subkategori"] .user-filter-bar {
+        grid-template-columns: minmax(0, 1fr);
+        margin-inline: 14px;
+    }
+}
+
+@media print {
+    .user-admin-page[data-page-type="pagu_subkategori"] .user-admin-heading,
+    .user-admin-page[data-page-type="pagu_subkategori"] .user-metric-card,
+    .user-admin-page[data-page-type="pagu_subkategori"] .pagu-source-summary,
+    .user-admin-page[data-page-type="pagu_subkategori"] .user-table-panel {
+        border-radius: 0;
+        box-shadow: none;
+    }
+}
+
+/* Strong page identity: make this screen visibly distinct from generic master tables. */

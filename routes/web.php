@@ -301,6 +301,7 @@ Route::middleware('auth')->group(function () {
             Route::resource('uraian_satus', UraianSatuController::class)->only(['index', 'store', 'update', 'destroy']);
             Route::resource('uraian_duas', UraianDuaController::class)->only(['index', 'store', 'update', 'destroy']);
             Route::resource('ppns', PpnController::class)->only(['index', 'store', 'update', 'destroy']);
+            Route::get('pagu-subkategori/print-pdf', [PaguSubkategoriRkbuController::class, 'printPdf'])->name('pagu_subkategori.print_pdf');
             Route::resource('pagu-subkategori', PaguSubkategoriRkbuController::class)
                 ->parameters(['pagu-subkategori' => 'paguSubkategori'])
                 ->names('pagu_subkategori')

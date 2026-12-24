@@ -10,6 +10,7 @@ use App\Models\MasterBackend\SettingInput\TahunAnggaran;
 use App\Models\MasterBackend\SettingRkbu\SubKategoriRkbu;
 use App\Models\Rkbu\Rkbu;
 use App\Services\Workflow\PaguAnggaranService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -171,6 +172,227 @@ class PaguSubkategoriRkbuController extends Controller
             ->latest()->get();
 
         return view('master_backend.setting_input.pagu_subkategori.history', compact('paguSubkategori', 'history'));
+    }
+
+    public function printPdf(Request $request, PaguAnggaranService $service)
+    {
+        $source = (string) $request->query('source', '');
+        abort_unless(in_array($source, ['BLUD', 'Non BLUD'], true), 404);
+
+        $years = TahunAnggaran::with('fase')->orderByDesc('nama_tahun_anggaran')->get();
+        $yearId = $request->input('tahun_anggaran_id') ?: session('tahun_anggaran_id');
+        if (! $years->contains('id', $yearId)) {
+            $yearId = $years->firstWhere('status', 'aktif')?->id ?? $years->first()?->id;
+        }
+        $year = $years->firstWhere('id', $yearId);
+
+        $paguAnggaranTotal = $yearId
+            ? (float) PaguAnggaran::query()
+                ->where('tahun_anggaran_id', $yearId)
+                ->where('jenis_sumber_dana', $source)
+                ->sum('jumlah_pagu')
+            : 0.0;
+
+        $paguRows = $yearId
+            ? PaguSubkategoriRkbu::query()
+                ->where('tahun_anggaran_id', $yearId)
+                ->where('jenis_sumber_dana', $source)
+                ->get()
+                ->keyBy('sub_kategori_rkbu_id')
+            : collect();
+
+        $matchingRkbus = $yearId
+            ? Rkbu::query()
+                ->where('tahun_anggaran_id', $yearId)
+                ->whereNotNull('sub_kategori_rkbu_id')
+                ->with([
+                    'sumberDana',
+                    'subKegiatan.sumber_danas',
+                    'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas',
+                    'subKategoriRkbu.kategori.jenis_kategori_rkbu.jenis_belanja',
+                    'subKategoriRkbu.sub_kategori_rekening',
+                    'jenisBelanja',
+                ])
+                ->get()
+                ->filter(fn (Rkbu $rkbu) => $service->rkbuMatchesFundingSource($rkbu, $source))
+                ->values()
+            : collect();
+
+        $approvedRkbus = $matchingRkbus->where('status', 'approved')->values();
+        $approvedIds = $approvedRkbus->pluck('id')->all();
+        $rkbuTotals = [];
+        foreach ([
+            'rkbu_detail_barjass',
+            'rkbu_detail_modals',
+            'rkbu_detail_modal_alkes',
+            'rkbu_detail_persediaans',
+            'rkbu_detail_pegawais',
+        ] as $detailTable) {
+            foreach (array_chunk($approvedIds, 500) as $idChunk) {
+                if ($idChunk === []) {
+                    continue;
+                }
+                DB::table($detailTable)
+                    ->whereIn('rkbu_id', $idChunk)
+                    ->select('rkbu_id')
+                    ->selectRaw('SUM(total_anggaran) as total')
+                    ->groupBy('rkbu_id')
+                    ->get()
+                    ->each(function ($detail) use (&$rkbuTotals) {
+                        $rkbuTotals[$detail->rkbu_id] = ($rkbuTotals[$detail->rkbu_id] ?? 0.0) + (float) $detail->total;
+                    });
+            }
+        }
+
+        $approvedBySubCategory = [];
+        foreach ($approvedRkbus as $rkbu) {
+            $subId = $rkbu->sub_kategori_rkbu_id;
+            $approvedBySubCategory[$subId] = ($approvedBySubCategory[$subId] ?? 0.0) + ($rkbuTotals[$rkbu->id] ?? 0.0);
+        }
+
+        $subIds = $paguRows->keys()
+            ->merge(array_keys($approvedBySubCategory))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $subcategories = SubKategoriRkbu::query()
+            ->with(['kategori.jenis_kategori_rkbu.jenis_belanja', 'sub_kategori_rekening'])
+            ->whereIn('id_sub_kategori_rkbu', $subIds)
+            ->orderBy('kode_sub_kategori_rkbu')
+            ->get()
+            ->keyBy('id_sub_kategori_rkbu');
+
+        $accountHierarchyMap = DB::table('rekening_belanjas as rb')
+            ->join('aktivitas as a', 'a.id_aktivitas', '=', 'rb.id_aktivitas')
+            ->join('programs as pr', 'pr.id_program', '=', 'a.id_program')
+            ->join('sub_kegiatans as sk', 'sk.id_sub_kegiatan', '=', 'a.id_sub_kegiatan')
+            ->join('kegiatans as k', 'k.id_kegiatan', '=', 'sk.id_kegiatan')
+            ->get([
+                'rb.id_kode_rekening_belanja',
+                'pr.id_program', 'pr.kode_program', 'pr.nama_program',
+                'k.id_kegiatan', 'k.kode_kegiatan', 'k.nama_kegiatan',
+                'sk.id_sub_kegiatan', 'sk.kode_sub_kegiatan', 'sk.nama_sub_kegiatan',
+                'a.id_aktivitas', 'a.kode_aktivitas', 'a.nama_aktivitas',
+            ])
+            ->keyBy('id_kode_rekening_belanja');
+
+        $subKegiatanHierarchyMap = DB::table('sub_kegiatans as sk')
+            ->join('kegiatans as k', 'k.id_kegiatan', '=', 'sk.id_kegiatan')
+            ->join('programs as pr', 'pr.id_program', '=', 'k.id_program')
+            ->leftJoin('aktivitas as a', 'a.id_sub_kegiatan', '=', 'sk.id_sub_kegiatan')
+            ->orderBy('a.kode_aktivitas')
+            ->get([
+                'sk.id_sub_kegiatan', 'sk.kode_sub_kegiatan', 'sk.nama_sub_kegiatan',
+                'k.id_kegiatan', 'k.kode_kegiatan', 'k.nama_kegiatan',
+                'pr.id_program', 'pr.kode_program', 'pr.nama_program',
+                'a.id_aktivitas', 'a.kode_aktivitas', 'a.nama_aktivitas',
+            ])
+            ->groupBy('id_sub_kegiatan')
+            ->map(fn ($group) => $group->first());
+
+        $isBludSource = $source === 'BLUD';
+        $defaultSumberDanaId = DB::table('sumber_danas')
+            ->get(['id_sumber_dana', 'nama_sumber_dana'])
+            ->first(function ($sd) use ($isBludSource) {
+                $name = mb_strtolower(trim((string) $sd->nama_sumber_dana));
+                $rowIsBlud = str_contains($name, 'blud') && ! str_contains($name, 'non blud');
+                return $isBludSource ? $rowIsBlud : ! $rowIsBlud;
+            })?->id_sumber_dana;
+
+        $nodes = [];
+        foreach ($subIds as $subId) {
+            $subcategory = $subcategories->get($subId);
+            if (! $subcategory) {
+                continue;
+            }
+
+            $sample = $approvedRkbus->firstWhere('sub_kategori_rkbu_id', $subId)
+                ?? $matchingRkbus->firstWhere('sub_kategori_rkbu_id', $subId);
+
+            if (! $sample) {
+                $sample = new Rkbu([
+                    'tahun_anggaran_id' => $yearId,
+                    'sub_kategori_rkbu_id' => $subId,
+                    'sumber_dana_id' => $defaultSumberDanaId,
+                    'jenis_belanja_id' => $subcategory->kategori?->jenis_kategori_rkbu?->id_jenis_belanja,
+                ]);
+                $sample->setRelation('subKategoriRkbu', $subcategory);
+                $sample->setRelation('jenisBelanja', $subcategory->kategori?->jenis_kategori_rkbu?->jenis_belanja);
+            }
+
+            $accountId = $service->resolveAccountId($sample);
+            $hierarchy = $accountId ? $accountHierarchyMap->get($accountId) : null;
+
+            if (! $hierarchy && $sample->sub_kegiatan_id) {
+                $hierarchy = $subKegiatanHierarchyMap->get($sample->sub_kegiatan_id);
+            }
+
+            $paguSub = (float) ($paguRows->get($subId)?->jumlah_pagu ?? 0.0);
+            $paguApp = (float) ($approvedBySubCategory[$subId] ?? 0.0);
+
+            $progId = $hierarchy?->id_program ?? 'unmapped-program';
+            $progCode = (string) ($hierarchy?->kode_program ?? '—');
+            $progName = (string) ($hierarchy?->nama_program ?? 'Belum Terpetakan ke Program');
+
+            $kegId = $hierarchy?->id_kegiatan ?? 'unmapped-kegiatan';
+            $kegCode = (string) ($hierarchy?->kode_kegiatan ?? '—');
+            $kegName = (string) ($hierarchy?->nama_kegiatan ?? 'Belum Terpetakan ke Kegiatan');
+
+            $skId = $hierarchy?->id_sub_kegiatan ?? 'unmapped-subkegiatan';
+            $skCode = (string) ($hierarchy?->kode_sub_kegiatan ?? '—');
+            $skName = (string) ($hierarchy?->nama_sub_kegiatan ?? 'Belum Terpetakan ke Sub Kegiatan');
+
+            $aktId = $hierarchy?->id_aktivitas ?? 'unmapped-aktivitas';
+            $aktCode = (string) ($hierarchy?->kode_aktivitas ?? '—');
+            $aktName = (string) ($hierarchy?->nama_aktivitas ?? 'Belum Terpetakan ke Aktivitas');
+
+            $pKey = 'p:' . $progId;
+            $kKey = $pKey . '|k:' . $kegId;
+            $skKey = $kKey . '|sk:' . $skId;
+            $aKey = $skKey . '|a:' . $aktId;
+            $sKey = $aKey . '|sub:' . $subId;
+
+            $pSort = ($hierarchy ? '0' : '9') . "\t" . $progCode . "\t" . $progId;
+            $kSort = $pSort . "\t" . $kegCode . "\t" . $kegId;
+            $skSort = $kSort . "\t" . $skCode . "\t" . $skId;
+            $aSort = $skSort . "\t" . $aktCode . "\t" . $aktId;
+            $sSort = $aSort . "\t" . (string) $subcategory->kode_sub_kategori_rkbu . "\t" . $subId;
+
+            $path = [
+                ['key' => $pKey, 'level' => 0, 'type' => 'Program', 'code' => $progCode, 'name' => $progName, 'sort' => $pSort],
+                ['key' => $kKey, 'level' => 1, 'type' => 'Kegiatan', 'code' => $kegCode, 'name' => $kegName, 'sort' => $kSort],
+                ['key' => $skKey, 'level' => 2, 'type' => 'Sub Kegiatan', 'code' => $skCode, 'name' => $skName, 'sort' => $skSort],
+                ['key' => $aKey, 'level' => 3, 'type' => 'Aktivitas', 'code' => $aktCode, 'name' => $aktName, 'sort' => $aSort],
+                ['key' => $sKey, 'level' => 4, 'type' => 'Sub Kategori RKBU', 'code' => (string) $subcategory->kode_sub_kategori_rkbu, 'name' => (string) $subcategory->nama_sub_kategori_rkbu, 'sort' => $sSort],
+            ];
+
+            foreach ($path as $node) {
+                $nodes[$node['key']] ??= $node + ['pagu_subkategori' => 0.0, 'pagu_approval' => 0.0];
+                $nodes[$node['key']]['pagu_subkategori'] += $paguSub;
+                $nodes[$node['key']]['pagu_approval'] += $paguApp;
+            }
+        }
+
+        $hierarchyRows = collect($nodes)->sortBy('sort', SORT_NATURAL)->values();
+        $totalPaguSubkategori = (float) $paguRows->sum('jumlah_pagu');
+        $totalPaguApproval = (float) array_sum($approvedBySubCategory);
+
+        $slugSource = $source === 'BLUD' ? 'blud' : 'non-blud';
+        $yearSlug = preg_replace('/[^0-9A-Za-z_-]+/', '-', (string) ($year?->nama_tahun_anggaran ?? 'aktif'));
+
+        return Pdf::loadView('master_backend.setting_input.pagu_subkategori_pdf', [
+            'source' => $source,
+            'year' => $year,
+            'hierarchyRows' => $hierarchyRows,
+            'paguAnggaranTotal' => $paguAnggaranTotal,
+            'totalPaguSubkategori' => $totalPaguSubkategori,
+            'totalPaguApproval' => $totalPaguApproval,
+            'printedAt' => now(),
+            'printedBy' => $request->user()?->nama ?? $request->user()?->name ?? $request->user()?->username ?? 'Administrator',
+        ])
+            ->setPaper('a4', 'portrait')
+            ->stream("ringkasan-pagu-subkategori-{$slugSource}-{$yearSlug}.pdf");
     }
 
     public function destroy(PaguSubkategoriRkbu $paguSubkategori)

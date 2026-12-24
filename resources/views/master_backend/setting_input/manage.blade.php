@@ -167,7 +167,31 @@
 
         @if ($config === 'pagu_subkategori')
             <section class="pagu-source-summary" aria-labelledby="paguSourceSummaryTitle">
-                <h2 id="paguSourceSummaryTitle">Ringkasan per Sumber Dana</h2>
+                <div class="pagu-summary-heading">
+                    <h2 id="paguSourceSummaryTitle">Ringkasan per Sumber Dana</h2>
+                    <div class="pagu-summary-actions">
+                        <a class="pagu-pdf-btn is-blud"
+                           href="{{ route('pagu_subkategori.print_pdf', ['source' => 'BLUD', 'tahun_anggaran_id' => $yearId]) }}"
+                           target="_blank" rel="noopener">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                                <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                                <rect x="6" y="14" width="12" height="8" rx="1"/>
+                            </svg>
+                            <span>Print PDF BLUD</span>
+                        </a>
+                        <a class="pagu-pdf-btn is-non-blud"
+                           href="{{ route('pagu_subkategori.print_pdf', ['source' => 'Non BLUD', 'tahun_anggaran_id' => $yearId]) }}"
+                           target="_blank" rel="noopener">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                                <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+                                <rect x="6" y="14" width="12" height="8" rx="1"/>
+                            </svg>
+                            <span>Print PDF Non BLUD</span>
+                        </a>
+                    </div>
+                </div>
                 <div class="user-table-scroll">
                     <table class="user-table pagu-source-summary-table">
                         <thead><tr>
@@ -871,8 +895,35 @@
     @if ($usesPaguModalDesign)
         <link rel="stylesheet" href="{{ asset('css/pagu-form-modal.css') }}{{ is_file(public_path('css/pagu-form-modal.css')) ? '?v=' . filemtime(public_path('css/pagu-form-modal.css')) : '' }}">
     @endif
+    @if ($config === 'pagu_subkategori' && is_file(public_path('css/pagu-subkategori-page.css')))
+        <link rel="stylesheet" href="{{ asset('css/pagu-subkategori-page.css') }}?v={{ filemtime(public_path('css/pagu-subkategori-page.css')) }}">
+    @endif
     @if ($isModernSettingInputModal && is_file(public_path('css/setting-input-modern-modal.css')))
         <link rel="stylesheet" href="{{ asset('css/setting-input-modern-modal.css') }}?v={{ filemtime(public_path('css/setting-input-modern-modal.css')) }}">
+    @endif
+    @if ($config === 'pagu_subkategori')
+        <style>
+            @media print {
+                @page { size: A4 landscape; margin: 10mm; }
+                html, body { background: #fff !important; color: #111827 !important; }
+                .sidebar, .admin-topbar, .user-heading-actions, .user-filter-bar,
+                .pagu-summary-actions, .pagu-source-tabs, .user-table-tools,
+                .user-row-actions, .user-select-cell, .user-number-heading,
+                .user-pagination-controls, .user-table-footer, .user-page-footer,
+                .user-modal-backdrop, .user-drawer-backdrop { display: none !important; }
+                .user-admin-page { display: block !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+                .user-admin-heading, .user-metric-card, .pagu-source-summary { box-shadow: none !important; break-inside: avoid; }
+                .user-table-panel { margin-top: 8px !important; overflow: visible !important; box-shadow: none !important; break-inside: auto !important; }
+                .user-table-scroll { overflow: visible !important; max-height: none !important; }
+                .user-table { width: 100% !important; min-width: 0 !important; table-layout: auto !important; font-size: 8px !important; }
+                .user-table thead { display: table-header-group !important; }
+                .user-table tfoot { display: table-footer-group !important; }
+                .user-table tr { break-inside: avoid !important; }
+                .user-table th, .user-table td { padding: 5px 6px !important; color: #111827 !important; background: #fff !important; border-color: #cbd5e1 !important; }
+                .pagu-source-summary-table th { background: #f1f5f9 !important; }
+                a { color: inherit !important; text-decoration: none !important; }
+            }
+        </style>
     @endif
 @endpush
 @push('scripts')
