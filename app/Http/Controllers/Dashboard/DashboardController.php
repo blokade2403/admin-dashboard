@@ -72,21 +72,6 @@ class DashboardController extends Controller
                 ->where('rkbus.status', 'approved')
                 ->sum('detail.total_anggaran');
 
-            $approvedCategoryRows = DB::table($table . ' as detail')
-                ->join('rkbus', 'rkbus.id', '=', 'detail.rkbu_id')
-                ->join('jenis_belanjas as jenis_belanja', 'jenis_belanja.id_jenis_belanja', '=', 'rkbus.jenis_belanja_id')
-                ->where('rkbus.tahun_anggaran_id', $tahunAnggaranId)
-                ->where('rkbus.status', 'approved')
-                ->groupBy('jenis_belanja.nama_jenis_belanja')
-                ->selectRaw('jenis_belanja.nama_jenis_belanja as jenis, SUM(detail.total_anggaran) as total')
-                ->get();
-
-            foreach ($approvedCategoryRows as $row) {
-                $jenis = mb_strtolower((string) $row->jenis);
-                $group = str_contains($jenis, 'pegawai') ? 'pegawai' : (str_contains($jenis, 'modal') ? 'modal' : 'barjas');
-                $approvedCategoryTotals[$group]['total'] += (float) $row->total;
-            }
-
             $grouped = DB::table($table . ' as detail')
                 ->join('rkbus', 'rkbus.id', '=', 'detail.rkbu_id')
                 ->leftJoin('jenis_kategori_rkbus as jenis', 'jenis.id_jenis_kategori_rkbu', '=', 'rkbus.jenis_kategori_rkbu_id')
@@ -102,22 +87,26 @@ class DashboardController extends Controller
                 $categoryTotals[$key]['total'] += (float) $row->total;
             }
 
-            $approvedBludRows = DB::table($table . ' as detail')
-                ->join('rkbus', 'rkbus.id', '=', 'detail.rkbu_id')
-                ->join('sumber_danas as sumber', 'sumber.id_sumber_dana', '=', 'rkbus.sumber_dana_id')
-                ->join('jenis_belanjas as jenis_belanja', 'jenis_belanja.id_jenis_belanja', '=', 'rkbus.jenis_belanja_id')
-                ->where('rkbus.tahun_anggaran_id', $tahunAnggaranId)
-                ->where('rkbus.status', 'approved')
-                ->whereRaw('LOWER(TRIM(sumber.nama_sumber_dana)) = ?', ['blud'])
-                ->groupBy('jenis_belanja.nama_jenis_belanja')
-                ->selectRaw('jenis_belanja.nama_jenis_belanja as jenis, SUM(detail.total_anggaran) as total')
-                ->get();
+        }
 
-            foreach ($approvedBludRows as $row) {
-                $amount = (float) $row->total;
+        // Use the same resolved rekening and funding-source rules as Pagu
+        // Anggaran. Grouping by a free-form jenis_belanja name can put a
+        // modal RKBU under Barjas and make the dashboard disagree with pagu.
+        $accountCodeById = DB::table('rekening_belanjas')->pluck('kode_rekening_belanja', 'id_kode_rekening_belanja');
+        $approvedRkbus = $tahunAnggaranId
+            ? Rkbu::query()->where('tahun_anggaran_id', $tahunAnggaranId)->where('status', 'approved')
+                ->with(['sumberDana', 'subKegiatan.sumber_danas', 'subKategoriRkbu.sub_kategori_rekening', 'jenisBelanja'])
+                ->get()
+            : collect();
+        foreach ($approvedRkbus as $rkbu) {
+            $accountId = $paguService->resolveAccountId($rkbu);
+            $code = trim((string) $accountCodeById->get($accountId), '.');
+            $group = str_starts_with($code, '5.1.01') ? 'pegawai' : (str_starts_with($code, '5.2') ? 'modal' : 'barjas');
+            $amount = $paguService->detailTotal($rkbu);
+            $approvedCategoryTotals[$group]['total'] += $amount;
+
+            if ($paguService->rkbuMatchesFundingSource($rkbu, 'BLUD')) {
                 $bludApprovedTotal += $amount;
-                $jenis = mb_strtolower((string) $row->jenis);
-                $group = str_contains($jenis, 'pegawai') ? 'pegawai' : (str_contains($jenis, 'modal') ? 'modal' : 'barjas');
                 $bludCategoryTotals[$group]['total'] += $amount;
             }
         }

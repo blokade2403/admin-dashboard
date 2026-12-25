@@ -288,6 +288,7 @@
                                 <th>REKENING BELANJA</th>
                                 <th>SUMBER DANA</th>
                                 <th class="text-right">PAGU</th>
+                                <th class="text-right">PAGU SUB KATEGORI RKBU</th>
                                 <th class="text-right">NILAI RKBU APPROVED</th>
                                 <th class="text-right">SISA PAGU SETELAH APPROVED</th>
                             @elseif($config === 'pagu_subkategori')
@@ -357,6 +358,7 @@
                                         'id_kode_rekening_belanja' => $record->id_kode_rekening_belanja,
                                         'jenis_sumber_dana' => $record->jenis_sumber_dana,
                                         'jumlah_pagu' => $record->jumlah_pagu,
+                                        'pagu_subkategori' => $record->pagu_subkategori,
                                         'rkbu_terpakai' => $record->rkbu_terpakai,
                                         'rkbu_approved' => $record->rkbu_tervalidasi,
                                         'sisa_pagu_rkbu' => $record->sisa_pagu_rkbu,
@@ -368,6 +370,7 @@
                                                 ($record->rekeningBelanja->nama_rekening_belanja ?? '—'),
                                             'Sumber Dana' => $record->jenis_sumber_dana,
                                             'Pagu' => 'Rp ' . number_format((float) $record->jumlah_pagu, 0, ',', '.'),
+                                            'Pagu Subkategori RKBU' => $record->pagu_subkategori === null ? 'Belum terpetakan' : 'Rp ' . number_format((float) $record->pagu_subkategori, 0, ',', '.'),
                                             'RKBU Approved' => 'Rp ' . number_format((float) $record->rkbu_tervalidasi, 0, ',', '.'),
                                             'Selisih Pagu' => 'Rp ' . number_format((float) $record->sisa_pagu_rkbu, 0, ',', '.'),
                                         ],
@@ -467,6 +470,13 @@
                                     <td><span class="role-scope-chip">{{ $record->jenis_sumber_dana }}</span></td>
                                     <td class="text-right"><strong>Rp
                                             {{ number_format((float) $record->jumlah_pagu, 0, ',', '.') }}</strong></td>
+                                    <td class="text-right">
+                                        @if ($record->pagu_subkategori === null)
+                                            <span class="table-subtext">Belum terpetakan</span>
+                                        @else
+                                            <strong>Rp {{ number_format((float) $record->pagu_subkategori, 0, ',', '.') }}</strong>
+                                        @endif
+                                    </td>
                                     <td class="text-right">Rp {{ number_format((float) $record->rkbu_tervalidasi, 0, ',', '.') }}</td>
                                     <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format((float) $record->sisa_pagu_rkbu, 0, ',', '.') }}</strong></td>
                                 @elseif($config === 'pagu_subkategori')

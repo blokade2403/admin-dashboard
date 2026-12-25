@@ -19,13 +19,13 @@
     @if(auth()->user()->hasRole('Administrator') || auth()->user()->hasRole('Super Admin'))
     @php
         $approvedSummaryCards = [
-            ['label' => 'Total Anggaran', 'amount' => $approvedRkbuBudget, 'icon' => 'icon-landmark'],
+            ['label' => 'Total RKBU Disetujui', 'amount' => $approvedRkbuBudget, 'icon' => 'icon-landmark'],
             ['label' => 'Belanja Pegawai', 'amount' => $approvedCategoryTotals['pegawai']['total'], 'icon' => 'icon-users'],
             ['label' => 'Belanja Barang Jasa', 'amount' => $approvedCategoryTotals['barjas']['total'], 'icon' => 'icon-chart'],
             ['label' => 'Belanja Modal', 'amount' => $approvedCategoryTotals['modal']['total'], 'icon' => 'icon-bag'],
         ];
         $bludCardDefinitions = [
-            ['key' => 'total', 'label' => 'Total Belanja', 'paguLabel' => 'Belanja', 'approved' => $bludSummaryTotal['approved'], 'pagu' => $bludSummaryTotal['pagu'], 'selisih' => $bludSummaryTotal['selisih'], 'icon' => 'icon-landmark'],
+            ['key' => 'total', 'label' => 'Total RKBU Disetujui', 'paguLabel' => 'Belanja', 'approved' => $bludSummaryTotal['approved'], 'pagu' => $bludSummaryTotal['pagu'], 'selisih' => $bludSummaryTotal['selisih'], 'icon' => 'icon-landmark'],
             ['key' => 'pegawai', 'label' => 'Belanja Pegawai', 'paguLabel' => 'Belanja Pegawai', 'approved' => $bludSummaryCategories->get('pegawai')['approved'] ?? 0, 'pagu' => $bludSummaryCategories->get('pegawai')['pagu'] ?? 0, 'selisih' => $bludSummaryCategories->get('pegawai')['selisih'] ?? 0, 'icon' => 'icon-users'],
             ['key' => 'barjas', 'label' => 'Belanja Barang Jasa', 'paguLabel' => 'Belanja Barang Jasa', 'approved' => $bludSummaryCategories->get('barjas')['approved'] ?? 0, 'pagu' => $bludSummaryCategories->get('barjas')['pagu'] ?? 0, 'selisih' => $bludSummaryCategories->get('barjas')['selisih'] ?? 0, 'icon' => 'icon-chart'],
             ['key' => 'modal', 'label' => 'Belanja Modal', 'paguLabel' => 'Belanja Modal', 'approved' => $bludSummaryCategories->get('modal')['approved'] ?? 0, 'pagu' => $bludSummaryCategories->get('modal')['pagu'] ?? 0, 'selisih' => $bludSummaryCategories->get('modal')['selisih'] ?? 0, 'icon' => 'icon-bag'],
