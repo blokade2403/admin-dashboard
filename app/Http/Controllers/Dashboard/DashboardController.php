@@ -260,6 +260,7 @@ class DashboardController extends Controller
             ->get();
 
         $rkbuTotalsByUnit = [];
+        $rkbuStatusValuesByUnit = [];
         foreach (self::RKBU_DETAIL_TABLES as $table) {
             $rkbuUnitTotals = DB::table($table . ' as detail')
                 ->join('rkbus', 'rkbus.id', '=', 'detail.rkbu_id')
@@ -269,6 +270,7 @@ class DashboardController extends Controller
                 ->selectRaw("rkbus.unit_id,
                     SUM(CASE WHEN rkbus.status = 'proses' THEN COALESCE(detail.total_anggaran, 0) ELSE 0 END) as total_diajukan,
                     SUM(CASE WHEN rkbus.status = 'draft' THEN COALESCE(detail.total_anggaran, 0) ELSE 0 END) as draft,
+                    SUM(CASE WHEN rkbus.status IN ('draft', 'proses', 'revision') THEN COALESCE(detail.total_anggaran, 0) ELSE 0 END) as belum_approved,
                     SUM(CASE WHEN rkbus.status = 'approved' THEN COALESCE(detail.total_anggaran, 0) ELSE 0 END) as tervalidasi_akhir,
                     SUM(CASE WHEN rkbus.status = 'rejected' THEN COALESCE(detail.total_anggaran, 0) ELSE 0 END) as ditolak")
                 ->get();
@@ -288,15 +290,19 @@ class DashboardController extends Controller
                 $rkbuTotalsByUnit[$totals->unit_id]['draft'] += (float) $totals->draft;
                 $rkbuTotalsByUnit[$totals->unit_id]['tervalidasi_akhir'] += (float) $totals->tervalidasi_akhir;
                 $rkbuTotalsByUnit[$totals->unit_id]['ditolak'] += (float) $totals->ditolak;
+                $rkbuStatusValuesByUnit[$totals->unit_id] ??= ['belum_approved' => 0.0, 'sudah_approved' => 0.0];
+                $rkbuStatusValuesByUnit[$totals->unit_id]['belum_approved'] += (float) $totals->belum_approved;
+                $rkbuStatusValuesByUnit[$totals->unit_id]['sudah_approved'] += (float) $totals->tervalidasi_akhir;
             }
         }
 
         $usulanByUnit = $unitInputan->keyBy('unit_id');
         $unitIds = $usulanByUnit->keys()->merge(array_keys($rkbuTotalsByUnit))->unique()->values();
         $unitNames = DB::table('units')->whereIn('id', $unitIds)->pluck('nama_unit', 'id');
-        $unitInputan = $unitIds->map(function ($unitId) use ($usulanByUnit, $unitNames, $rkbuTotalsByUnit) {
+        $unitInputan = $unitIds->map(function ($unitId) use ($usulanByUnit, $unitNames, $rkbuTotalsByUnit, $rkbuStatusValuesByUnit) {
             $usulan = $usulanByUnit->get($unitId);
             $rkbu = $rkbuTotalsByUnit[$unitId] ?? [];
+            $rkbuStatusValues = $rkbuStatusValuesByUnit[$unitId] ?? [];
 
             return (object) [
                 'unit_id' => $unitId,
@@ -311,6 +317,8 @@ class DashboardController extends Controller
                 'rkbu_draft' => (float) ($rkbu['draft'] ?? 0),
                 'rkbu_tervalidasi_akhir' => (float) ($rkbu['tervalidasi_akhir'] ?? 0),
                 'rkbu_ditolak' => (float) ($rkbu['ditolak'] ?? 0),
+                'rkbu_belum_approved' => (float) ($rkbuStatusValues['belum_approved'] ?? 0),
+                'rkbu_sudah_approved' => (float) ($rkbuStatusValues['sudah_approved'] ?? 0),
             ];
         })->sortBy('nama_unit')->values();
 
