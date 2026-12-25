@@ -171,7 +171,7 @@
                     <h2 id="paguSourceSummaryTitle">Ringkasan per Sumber Dana</h2>
                     <div class="pagu-summary-actions">
                         <a class="pagu-pdf-btn is-blud"
-                           href="{{ route('pagu_subkategori.print_pdf', ['source' => 'BLUD', 'tahun_anggaran_id' => $yearId]) }}"
+                           href="{{ route('pagu_subkategori.print_pdf', ['source' => 'BLUD', 'tahun_anggaran_id' => $yearId], false) }}"
                            target="_blank" rel="noopener">
                             <svg viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
@@ -181,7 +181,7 @@
                             <span>Print PDF BLUD</span>
                         </a>
                         <a class="pagu-pdf-btn is-non-blud"
-                           href="{{ route('pagu_subkategori.print_pdf', ['source' => 'Non BLUD', 'tahun_anggaran_id' => $yearId]) }}"
+                           href="{{ route('pagu_subkategori.print_pdf', ['source' => 'Non BLUD', 'tahun_anggaran_id' => $yearId], false) }}"
                            target="_blank" rel="noopener">
                             <svg viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
@@ -913,6 +913,14 @@
     @endif
     @if ($config === 'pagu_subkategori')
         <style>
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 24px;border-bottom:1px solid #edf1f6}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading h2{margin:0;color:#14233c;font-size:20px;font-weight:700}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto;width:auto;flex-wrap:wrap}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid;border-radius:10px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn svg{display:block;width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn.is-blud{border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn.is-non-blud{border-color:#fde68a;background:#fffbeb;color:#b45309}
+            @media(max-width:760px){.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading{padding:16px}.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading h2{font-size:17px}.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-actions{width:100%;justify-content:flex-start}.user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn{flex:1}}
             @media print {
                 @page { size: A4 landscape; margin: 10mm; }
                 html, body { background: #fff !important; color: #111827 !important; }

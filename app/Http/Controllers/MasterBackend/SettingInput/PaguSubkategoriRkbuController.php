@@ -263,11 +263,50 @@ class PaguSubkategoriRkbuController extends Controller
             ->get()
             ->keyBy('id_sub_kategori_rkbu');
 
+        $defaultSumberDanaId = DB::table('sumber_danas')
+            ->get(['id_sumber_dana', 'nama_sumber_dana'])
+            ->first(function ($sd) use ($source) {
+                $name = mb_strtolower(trim((string) $sd->nama_sumber_dana));
+                $rowIsBlud = str_contains($name, 'blud') && ! str_contains($name, 'non blud');
+                return $source === 'BLUD' ? $rowIsBlud : ! $rowIsBlud;
+            })?->id_sumber_dana;
+
+        $samplesBySubcategory = [];
+        $accountIdsBySubcategory = [];
+        $neededAccountIds = collect();
+        $neededSubKegiatanIds = collect();
+        foreach ($subIds as $subId) {
+            $subcategory = $subcategories->get($subId);
+            if (! $subcategory) continue;
+
+            $sample = $approvedRkbus->firstWhere('sub_kategori_rkbu_id', $subId)
+                ?? $matchingRkbus->firstWhere('sub_kategori_rkbu_id', $subId);
+            if (! $sample) {
+                $sample = new Rkbu([
+                    'tahun_anggaran_id' => $yearId,
+                    'sub_kategori_rkbu_id' => $subId,
+                    'sumber_dana_id' => $defaultSumberDanaId,
+                    'jenis_belanja_id' => $subcategory->kategori?->jenis_kategori_rkbu?->id_jenis_belanja,
+                ]);
+                $sample->setRelation('subKategoriRkbu', $subcategory);
+                $sample->setRelation('jenisBelanja', $subcategory->kategori?->jenis_kategori_rkbu?->jenis_belanja);
+            }
+
+            $samplesBySubcategory[$subId] = $sample;
+            $accountId = $service->resolveAccountId($sample);
+            $accountIdsBySubcategory[$subId] = $accountId;
+            if ($accountId) $neededAccountIds->push($accountId);
+            if ($sample->sub_kegiatan_id) $neededSubKegiatanIds->push($sample->sub_kegiatan_id);
+        }
+        $neededAccountIds = $neededAccountIds->unique()->values();
+        $neededSubKegiatanIds = $neededSubKegiatanIds->unique()->values();
+
         $accountHierarchyMap = DB::table('rekening_belanjas as rb')
             ->join('aktivitas as a', 'a.id_aktivitas', '=', 'rb.id_aktivitas')
             ->join('programs as pr', 'pr.id_program', '=', 'a.id_program')
             ->join('sub_kegiatans as sk', 'sk.id_sub_kegiatan', '=', 'a.id_sub_kegiatan')
             ->join('kegiatans as k', 'k.id_kegiatan', '=', 'sk.id_kegiatan')
+            ->whereIn('rb.id_kode_rekening_belanja', $neededAccountIds)
             ->get([
                 'rb.id_kode_rekening_belanja',
                 'pr.id_program', 'pr.kode_program', 'pr.nama_program',
@@ -281,6 +320,7 @@ class PaguSubkategoriRkbuController extends Controller
             ->join('kegiatans as k', 'k.id_kegiatan', '=', 'sk.id_kegiatan')
             ->join('programs as pr', 'pr.id_program', '=', 'k.id_program')
             ->leftJoin('aktivitas as a', 'a.id_sub_kegiatan', '=', 'sk.id_sub_kegiatan')
+            ->whereIn('sk.id_sub_kegiatan', $neededSubKegiatanIds)
             ->orderBy('a.kode_aktivitas')
             ->get([
                 'sk.id_sub_kegiatan', 'sk.kode_sub_kegiatan', 'sk.nama_sub_kegiatan',
@@ -291,15 +331,6 @@ class PaguSubkategoriRkbuController extends Controller
             ->groupBy('id_sub_kegiatan')
             ->map(fn ($group) => $group->first());
 
-        $isBludSource = $source === 'BLUD';
-        $defaultSumberDanaId = DB::table('sumber_danas')
-            ->get(['id_sumber_dana', 'nama_sumber_dana'])
-            ->first(function ($sd) use ($isBludSource) {
-                $name = mb_strtolower(trim((string) $sd->nama_sumber_dana));
-                $rowIsBlud = str_contains($name, 'blud') && ! str_contains($name, 'non blud');
-                return $isBludSource ? $rowIsBlud : ! $rowIsBlud;
-            })?->id_sumber_dana;
-
         $nodes = [];
         foreach ($subIds as $subId) {
             $subcategory = $subcategories->get($subId);
@@ -307,21 +338,8 @@ class PaguSubkategoriRkbuController extends Controller
                 continue;
             }
 
-            $sample = $approvedRkbus->firstWhere('sub_kategori_rkbu_id', $subId)
-                ?? $matchingRkbus->firstWhere('sub_kategori_rkbu_id', $subId);
-
-            if (! $sample) {
-                $sample = new Rkbu([
-                    'tahun_anggaran_id' => $yearId,
-                    'sub_kategori_rkbu_id' => $subId,
-                    'sumber_dana_id' => $defaultSumberDanaId,
-                    'jenis_belanja_id' => $subcategory->kategori?->jenis_kategori_rkbu?->id_jenis_belanja,
-                ]);
-                $sample->setRelation('subKategoriRkbu', $subcategory);
-                $sample->setRelation('jenisBelanja', $subcategory->kategori?->jenis_kategori_rkbu?->jenis_belanja);
-            }
-
-            $accountId = $service->resolveAccountId($sample);
+            $sample = $samplesBySubcategory[$subId];
+            $accountId = $accountIdsBySubcategory[$subId] ?? null;
             $hierarchy = $accountId ? $accountHierarchyMap->get($accountId) : null;
 
             if (! $hierarchy && $sample->sub_kegiatan_id) {
