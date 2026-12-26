@@ -9,30 +9,47 @@ document.addEventListener('DOMContentLoaded', () => {
         Object.entries(views).forEach(([key, view]) => { view.hidden = key !== button.dataset.budgetView; });
     }));
 
-    const panel = dashboard.querySelector('.dash-units-panel');
     const list = document.querySelector('#unitList');
+    if (!list) return;
     const rows = [...list.querySelectorAll('.dash-unit-row')];
     const search = document.querySelector('#unitSearch');
-    const toggle = document.querySelector('#toggleUnits');
     const count = document.querySelector('#unitCountLabel');
     const sort = document.querySelector('#sortUnits');
-    const initialLimit = 5;
-    let expanded = false;
+    const pagination = document.querySelector('#unitPagination');
+    const pageLabel = document.querySelector('#unitPageLabel');
+    const pageSizeSelect = document.querySelector('#unitPageSize');
+    const previousPage = document.querySelector('#unitPrev');
+    const nextPage = document.querySelector('#unitNext');
+    let pageSize = Number(pageSizeSelect.value) || 5;
+    let currentPage = 1;
     let descending = true;
 
     const refreshUnits = () => {
         const term = search.value.trim().toLocaleLowerCase();
         const visibleRows = rows.filter(row => row.dataset.unitName.includes(term));
-        panel.classList.toggle('is-expanded', expanded || Boolean(term));
-        rows.forEach(row => { row.hidden = !visibleRows.includes(row); });
-        const shown = term || expanded ? visibleRows.length : Math.min(initialLimit, visibleRows.length);
-        count.textContent = `Menampilkan ${shown} dari ${visibleRows.length} unit`;
-        toggle.hidden = Boolean(term) || visibleRows.length <= initialLimit;
-        toggle.textContent = expanded ? `Tampilkan lebih sedikit (${visibleRows.length})⌃` : `Lihat semua unit (${visibleRows.length})⌄`;
+        const pageCount = Math.max(1, Math.ceil(visibleRows.length / pageSize));
+        currentPage = Math.min(currentPage, pageCount);
+        const start = (currentPage - 1) * pageSize;
+        const pageRows = visibleRows.slice(start, start + pageSize);
+
+        rows.forEach(row => { row.hidden = !pageRows.includes(row); });
+        count.textContent = visibleRows.length
+            ? `Menampilkan ${start + 1}–${Math.min(start + pageSize, visibleRows.length)} dari ${visibleRows.length} unit`
+            : 'Menampilkan 0 unit';
+        pageLabel.textContent = `${currentPage} / ${pageCount}`;
+        pagination.hidden = visibleRows.length <= pageSize;
+        previousPage.disabled = currentPage <= 1;
+        nextPage.disabled = currentPage >= pageCount;
     };
 
-    search.addEventListener('input', refreshUnits);
-    toggle.addEventListener('click', () => { expanded = !expanded; refreshUnits(); });
+    search.addEventListener('input', () => { currentPage = 1; refreshUnits(); });
+    pageSizeSelect.addEventListener('change', () => {
+        pageSize = Number(pageSizeSelect.value) || 5;
+        currentPage = 1;
+        refreshUnits();
+    });
+    previousPage.addEventListener('click', () => { currentPage -= 1; refreshUnits(); });
+    nextPage.addEventListener('click', () => { currentPage += 1; refreshUnits(); });
     sort.addEventListener('click', () => {
         descending = !descending;
         rows.sort((a, b) => {
@@ -41,6 +58,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return descending ? amountB - amountA : amountA - amountB;
         }).forEach(row => list.append(row));
         sort.setAttribute('aria-label', descending ? 'Urutkan nilai tertinggi ke terendah' : 'Urutkan nilai terendah ke tertinggi');
+        currentPage = 1;
+        refreshUnits();
     });
     refreshUnits();
 });

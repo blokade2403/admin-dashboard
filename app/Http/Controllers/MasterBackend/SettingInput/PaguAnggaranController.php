@@ -5,11 +5,14 @@ namespace App\Http\Controllers\MasterBackend\SettingInput;
 use App\Http\Controllers\Controller;
 use App\Models\MasterBackend\SettingInput\PaguAnggaran;
 use App\Models\MasterBackend\SettingInput\PaguAnggaranHistory;
+use App\Models\MasterBackend\SettingInput\PaguSubkategoriRkbu;
 use App\Models\MasterBackend\SettingInput\TahunAnggaran;
 use App\Models\MasterBackend\SettingRkbu\RekeningBelanja;
+use App\Models\Rkbu\Rkbu;
 use App\Services\Workflow\PaguAnggaranService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 
 class PaguAnggaranController extends Controller
 {
@@ -64,6 +67,70 @@ class PaguAnggaranController extends Controller
 
                 return $pagu;
             });
+
+        $paguSubkategoriByAccount = $pagus->mapWithKeys(fn (PaguAnggaran $pagu) => [$pagu->id => null])->all();
+        if ($tahunAnggaranId) {
+            $accountCodes = DB::table('rekening_belanjas')->pluck('kode_rekening_belanja', 'id_kode_rekening_belanja');
+            $rkbusBySubkategori = Rkbu::query()
+                ->where('tahun_anggaran_id', $tahunAnggaranId)
+                ->whereNotNull('sub_kategori_rkbu_id')
+                ->with(['sumberDana', 'subKegiatan.sumber_danas', 'subKategoriRkbu.sub_kategori_rekening', 'rekeningBelanja.aktivitas.sub_kegiatan.sumber_danas', 'jenisBelanja'])
+                ->get()
+                ->groupBy('sub_kategori_rkbu_id');
+            $subcategoryPagus = PaguSubkategoriRkbu::query()
+                ->where('tahun_anggaran_id', $tahunAnggaranId)
+                ->with('subKategoriRkbu.sub_kategori_rekening')
+                ->get();
+
+            foreach ($subcategoryPagus as $subcategoryPagu) {
+                $rkbus = $rkbusBySubkategori->get($subcategoryPagu->sub_kategori_rkbu_id, collect())
+                    ->filter(fn (Rkbu $rkbu) => $paguService->rkbuMatchesFundingSource($rkbu, $subcategoryPagu->jenis_sumber_dana));
+                $resolvedAccountIds = $rkbus
+                    ->map(fn (Rkbu $rkbu) => $paguService->resolveAccountId($rkbu))
+                    ->filter()
+                    ->unique()
+                    ->values();
+
+                $parentPaguIds = $resolvedAccountIds->map(function ($accountId) use ($pagus, $accountCodes, $subcategoryPagu) {
+                    $accountCode = trim((string) $accountCodes->get($accountId), '.');
+                    return $pagus
+                        ->filter(function (PaguAnggaran $pagu) use ($accountId, $accountCode, $subcategoryPagu) {
+                            if ($pagu->jenis_sumber_dana !== $subcategoryPagu->jenis_sumber_dana) return false;
+                            $paguCode = trim((string) $pagu->rekeningBelanja?->kode_rekening_belanja, '.');
+                            return $pagu->id_kode_rekening_belanja === $accountId
+                                || ($paguCode !== '' && $accountCode !== '' && str_starts_with($accountCode, $paguCode . '.'));
+                        })
+                        ->sortByDesc(fn (PaguAnggaran $pagu) => strlen(trim((string) $pagu->rekeningBelanja?->kode_rekening_belanja, '.')))
+                        ->first()?->id;
+                })->filter()->unique()->values();
+
+                // When no existing RKBU provides a resolved account, use the
+                // subcategory's linked ledger code if it identifies one parent.
+                if ($parentPaguIds->count() !== 1) {
+                    $mappedCode = trim((string) (
+                        $subcategoryPagu->subKategoriRkbu?->sub_kategori_rekening?->kode_sub_kategori_rekening
+                        ?: $subcategoryPagu->subKategoriRkbu?->kode_sub_kategori_rkbu
+                    ), '.');
+                    $staticMatches = $pagus->filter(function (PaguAnggaran $pagu) use ($subcategoryPagu, $mappedCode) {
+                        if ($pagu->jenis_sumber_dana !== $subcategoryPagu->jenis_sumber_dana || $mappedCode === '') return false;
+                        $paguCode = trim((string) $pagu->rekeningBelanja?->kode_rekening_belanja, '.');
+                        return $paguCode === $mappedCode
+                            || str_starts_with($mappedCode, $paguCode . '.')
+                            || str_starts_with($paguCode, $mappedCode . '.');
+                    });
+                    if ($staticMatches->count() === 1) $parentPaguIds = collect([$staticMatches->first()->id]);
+                }
+
+                if ($parentPaguIds->count() === 1) {
+                    $parentPaguId = $parentPaguIds->first();
+                    $paguSubkategoriByAccount[$parentPaguId] = ($paguSubkategoriByAccount[$parentPaguId] ?? 0)
+                        + (float) $subcategoryPagu->jumlah_pagu;
+                }
+            }
+        }
+        $pagus->each(function (PaguAnggaran $pagu) use ($paguSubkategoriByAccount) {
+            $pagu->pagu_subkategori = $paguSubkategoriByAccount[$pagu->id] ?? null;
+        });
 
         $summary = [
             'pagu' => (float) $pagus->sum('jumlah_pagu'),

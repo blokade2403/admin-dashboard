@@ -27,8 +27,8 @@
             <header class="cr-form-heading">
                 <div class="cr-heading-copy">
                     <span class="cr-eyebrow">Perencanaan RKBU</span>
-                    <h1>Ajukan Paket Pergeseran RKBU</h1>
-                    <p>Pengurangan dan penambahan diajukan serta diterapkan sebagai satu paket perubahan anggaran yang seimbang.</p>
+                    <h1>{{ $packageMode === 'lintas_unit' ? 'Ajukan Paket Lintas Unit' : 'Ajukan Paket Pergeseran RKBU' }}</h1>
+                    <p>{{ $packageMode === 'lintas_unit' ? 'Sumber tetap dibatasi pada cakupan KSP/Ka.Ins aktif; tujuan dapat dipilih dari unit lain.' : 'Sumber dan tujuan dipilih dari detail RKBU dalam cakupan KSP/Ka.Ins aktif.' }}</p>
                 </div>
             </header>
         </section>
@@ -72,6 +72,7 @@
 
         <form class="rb-form-card cr-create-form" method="post" action="{{ route('rkbu.change-requests.package.store') }}" enctype="multipart/form-data" id="transferPackageForm">
             @csrf
+            <input type="hidden" name="package_mode" value="{{ $packageMode }}">
 
             <!-- LANGKAH 1: INFORMASI PAKET -->
             <section class="cr-section-card">
@@ -100,8 +101,8 @@
                             </select>
                         </label>
                     </div>
-                    @if($records->isEmpty())
-                        <div class="rm-alert error" role="status" style="margin-top:14px"><strong>Detail sumber belum tersedia.</strong> Belum ada detail RKBU berstatus approved untuk modul dan Tahun Anggaran {{ session('tahun_anggaran', 'aktif') }}. Pastikan RKBU sudah disetujui pada workflow dan tahun anggaran yang aktif sudah benar.</div>
+                    @if($sourceRecords->isEmpty())
+                        <div class="rm-alert error" role="status" style="margin-top:14px"><strong>Detail sumber dalam cakupan belum tersedia.</strong> Tidak ada detail RKBU approved pada unit-unit dalam cakupan assignment KSP/Ka.Ins Anda untuk Tahun Anggaran {{ session('tahun_anggaran', 'aktif') }}. Jika sumber berada di luar cakupan tersebut, minta KSP/Ka.Ins yang menaungi unit sumber mengajukan paket.</div>
                     @endif
                     <div class="cr-transfer-account-note" role="note">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
@@ -140,9 +141,9 @@
                                             <span>Detail RKBU Sumber (Formula, Total &amp; Sisa)</span>
                                             <select name="source_lines[{{ $index }}][detail_id]" required data-module-record data-source-select>
                                                 <option value="">Pilih detail RKBU sumber</option>
-                                                @foreach($records as $record)
+                                                @foreach($sourceRecords as $record)
                                                     <option value="{{ $record->id }}" data-rkbu="{{ $record->rkbu_id }}" data-module="{{ $record->request_module }}" data-name="{{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}" data-total="{{ (float) $record->total_anggaran }}" data-available="{{ (float) $record->sisa_anggaran_rkbu }}" data-available-quantity="{{ (float) $record->sisa_vol_rkbu }}" data-shift-reduction="{{ $record->request_shift_reduction }}" data-quantity="{{ $record->request_quantity }}" data-volume1="{{ $record->request_volume_1 }}" data-volume2="{{ $record->request_volume_2 }}" data-unit1="{{ $record->request_unit_1 }}" data-unit2="{{ $record->request_unit_2 }}" data-price="{{ $record->request_price }}" data-ppn="{{ $record->request_ppn }}" data-salary="{{ $record->request_salary }}" data-salary-coefficient="{{ $record->request_salary_coefficient }}" data-remuneration="{{ $record->request_remuneration }}" data-remuneration-coefficient="{{ $record->request_remuneration_coefficient }}" data-bpjs-rate="{{ $record->request_bpjs_rate }}" @selected(($line['detail_id'] ?? '') === $record->id)>
-                                                        {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}
+                                                        {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }} - {{ $record->rkbu?->unit?->nama_unit ?? 'Unit tidak tersedia' }}
                                                     </option>
                                                 @endforeach
                                             </select>
@@ -226,9 +227,9 @@
                                             <span>Detail RKBU Tujuan</span>
                                             <select name="destination_lines[{{ $index }}][detail_id]" data-existing-target data-module-record>
                                                 <option value="">Pilih detail RKBU tujuan</option>
-                                                @foreach($records as $record)
+                                                @foreach($destinationRecords as $record)
                                                     <option value="{{ $record->id }}" data-module="{{ $record->request_module }}" data-name="{{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}" data-total="{{ (float) $record->total_anggaran }}" data-quantity="{{ $record->request_quantity }}" data-volume1="{{ $record->request_volume_1 }}" data-volume2="{{ $record->request_volume_2 }}" data-unit1="{{ $record->request_unit_1 }}" data-unit2="{{ $record->request_unit_2 }}" data-price="{{ $record->request_price }}" data-ppn="{{ $record->request_ppn }}" data-salary="{{ $record->request_salary }}" data-salary-coefficient="{{ $record->request_salary_coefficient }}" data-remuneration="{{ $record->request_remuneration }}" data-remuneration-coefficient="{{ $record->request_remuneration_coefficient }}" data-bpjs-rate="{{ $record->request_bpjs_rate }}" @selected(($line['detail_id'] ?? '') === $record->id)>
-                                                        {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}
+                                                        {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }} — {{ $record->rkbu?->unit?->nama_unit ?? 'Unit tidak diketahui' }}
                                                     </option>
                                                 @endforeach
                                             </select>
@@ -385,9 +386,9 @@
                     <span>Detail RKBU Sumber (Formula, Total &amp; Sisa)</span>
                     <select data-name="detail_id" required data-module-record data-source-select>
                         <option value="">Pilih detail RKBU sumber</option>
-                        @foreach($records as $record)
+                        @foreach($sourceRecords as $record)
                             <option value="{{ $record->id }}" data-rkbu="{{ $record->rkbu_id }}" data-module="{{ $record->request_module }}" data-name="{{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}" data-total="{{ (float) $record->total_anggaran }}" data-available="{{ (float) $record->sisa_anggaran_rkbu }}" data-available-quantity="{{ (float) $record->sisa_vol_rkbu }}" data-shift-reduction="{{ $record->request_shift_reduction }}" data-quantity="{{ $record->request_quantity }}" data-volume1="{{ $record->request_volume_1 }}" data-volume2="{{ $record->request_volume_2 }}" data-unit1="{{ $record->request_unit_1 }}" data-unit2="{{ $record->request_unit_2 }}" data-price="{{ $record->request_price }}" data-ppn="{{ $record->request_ppn }}" data-salary="{{ $record->request_salary }}" data-salary-coefficient="{{ $record->request_salary_coefficient }}" data-remuneration="{{ $record->request_remuneration }}" data-remuneration-coefficient="{{ $record->request_remuneration_coefficient }}" data-bpjs-rate="{{ $record->request_bpjs_rate }}">
-                                {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}
+                                {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }} - {{ $record->rkbu?->unit?->nama_unit ?? 'Unit tidak tersedia' }}
                             </option>
                         @endforeach
                     </select>
@@ -453,9 +454,9 @@
                     <span>Detail RKBU Tujuan</span>
                     <select data-name="detail_id" data-existing-target data-module-record>
                         <option value="">Pilih detail RKBU tujuan</option>
-                        @foreach($records as $record)
+                        @foreach($destinationRecords as $record)
                             <option value="{{ $record->id }}" data-module="{{ $record->request_module }}" data-name="{{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}" data-total="{{ (float) $record->total_anggaran }}" data-quantity="{{ $record->request_quantity }}" data-volume1="{{ $record->request_volume_1 }}" data-volume2="{{ $record->request_volume_2 }}" data-unit1="{{ $record->request_unit_1 }}" data-unit2="{{ $record->request_unit_2 }}" data-price="{{ $record->request_price }}" data-ppn="{{ $record->request_ppn }}" data-salary="{{ $record->request_salary }}" data-salary-coefficient="{{ $record->request_salary_coefficient }}" data-remuneration="{{ $record->request_remuneration }}" data-remuneration-coefficient="{{ $record->request_remuneration_coefficient }}" data-bpjs-rate="{{ $record->request_bpjs_rate }}">
-                                {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }}
+                                {{ $record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu }} {{ $record->rkbu?->subKategoriRkbu?->nama_sub_kategori_rkbu }} - {{ $record->rkbu?->nomor_rkbu }} - {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }} — {{ $record->rkbu?->unit?->nama_unit ?? 'Unit tidak diketahui' }}
                             </option>
                         @endforeach
                     </select>

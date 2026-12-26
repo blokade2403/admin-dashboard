@@ -17,6 +17,7 @@
             <div class="cr-heading-actions">
                 <a class="cr-button cr-button-primary" href="{{ route('rkbu.change-requests.create') }}"><span aria-hidden="true">＋</span> Ajukan Penambahan / Pengurangan</a>
                 <a class="cr-button cr-button-secondary" href="{{ route('rkbu.change-requests.package.create') }}">＋ Ajukan Paket Pergeseran</a>
+                <a class="cr-button cr-button-secondary" href="{{ route('rkbu.change-requests.package.create', ['mode' => 'lintas-unit']) }}">+ Ajukan Paket Lintas Unit</a>
             </div>
         @endif
     </header>

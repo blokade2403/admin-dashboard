@@ -38,44 +38,75 @@ Setelah paket final disetujui, sistem memperbarui detail RKBU existing yang dipi
 
 Penolakan atau permintaan revisi di tahap mana pun menghentikan seluruh paket, menutup approval paralel lain yang masih menunggu, dan tidak mengubah RKBU. Paket yang dihentikan tidak dibuka kembali; pengaju mengirim paket baru setelah memperbaiki usulan.
 
-## Skenario A: sumber dan tujuan di bawah Kabag/Kabid yang sama
+## Cakupan RKBU sumber dan pembatasan kepemilikan
 
-Contoh: Unit 1 di bawah Kabag 1 mengurangi Item B sebesar 10 dan menambah Item A sebesar 10. Kabag 1 menerima satu pekerjaan yang merangkum kedua sisi, lalu Direktur menerima paket setelah Kabag 1 menyetujui.
+> **Status: diterapkan.** Daftar detail sumber dan validasi saat pengiriman membatasi RKBU sumber ke cakupan organisasi pada assignment KSP/Ka.Ins aktif pengaju. Cakupan meliputi unit pada posisi assignment dan unit yang terhubung ke posisi turunannya. Urutan approval paket tidak berubah.
+
+- Daftar RKBU sumber hanya menampilkan detail berstatus approved yang `unit_id` RKBU-nya termasuk dalam unit pada posisi assignment KSP/Ka.Ins aktif atau unit yang terhubung ke posisi turunannya.
+- Server memeriksa ulang kepemilikan unit saat paket dikirim. Penyaringan dropdown saja tidak cukup karena nilai form dapat diubah sebelum dikirim.
+- Mode **Ajukan Paket Pergeseran** membatasi pilihan sumber dan tujuan existing ke unit-unit dalam cakupan KSP/Ka.Ins aktif pengaju. Mode **Ajukan Paket Lintas Unit** tetap membatasi sumber ke cakupan itu, tetapi membuka pilihan tujuan existing dari unit lain dan menampilkan unit pemiliknya. Kabag/Kabid semua unit terdampak menyetujui secara paralel, lalu Direktur memberi persetujuan final seperti alur yang sudah ada.
+- Jika sumber berada di luar cakupan assignment aktif, paket harus diajukan oleh KSP/Ka.Ins yang menaungi unit sumber. Assignment aktif pada satu unit tidak otomatis memberi hak mengambil sumber dari cakupan KSP/Ka.Ins lain.
+- Label sumber menampilkan nama unit pemilik bersama nomor RKBU, subkategori, dan nama detail agar pemohon serta reviewer mudah memastikan dampaknya.
+
+Perubahan membatasi kepemilikan pada sisi sumber dan memvalidasinya di server. Step Perencana, approval paralel Kabag/Kabid unit terdampak, serta approval akhir Direktur tetap mengikuti konfigurasi workflow yang sama.
+
+## Tiga skenario unit dan alur persetujuan
+
+Semua skenario mengikuti syarat paket yang sama: sumber berasal dari unit dalam cakupan assignment aktif KSP/Ka.Ins pengaju; tahun, modul, rekening belanja, dan sumber dana konsisten; dan setiap sumber/tujuan existing berstatus approved. Jika sumber di luar cakupan, KSP/Ka.Ins yang menaungi unit sumber yang mengajukan. Tujuan existing boleh berada di unit lain. Tujuan berupa draft baru dibuat pada unit pengaju, sehingga tujuan baru tidak digunakan untuk mengirim alokasi ke unit lain.
+
+| Skenario | Pemohon dan baris paket | Validasi Kabag/Kabid | Tahap akhir |
+| --- | --- | --- | --- |
+| Unit sama | KSP/Ka.Ins unit A memilih sumber dan tujuan existing dari unit A. | Kabag/Kabid unit A menerima satu approval yang mencakup sisi kurang dan tambah. | Direktur menyetujui paket utuh. |
+| Unit berbeda, Kabag/Kabid sama | KSP/Ka.Ins unit A memilih sumber unit A dan tujuan existing unit B yang berada di bawah Kabag/Kabid yang sama. | Kabag/Kabid tersebut menerima satu approval dengan dampak kedua unit. | Direktur menyetujui paket utuh. |
+| Unit berbeda, Kabag/Kabid berbeda | KSP/Ka.Ins unit A memilih sumber unit A dan tujuan existing unit B di bawah Kabag/Kabid lain. | Kabag/Kabid unit A dan B menerima approval paralel; keduanya harus menyetujui. | Setelah semua setuju, Direktur menyetujui paket utuh. |
+
+Untuk ketiga skenario, **Perencana lebih dulu mengonfirmasi kelengkapan paket**. Setelah persetujuan Direktur, sistem memvalidasi ulang saldo dan pagu lalu menerapkan semua perubahan dalam satu transaksi. Jika satu approver menolak, tidak ada baris paket yang diterapkan.
+
+### Skenario 1: pergeseran dalam unit yang sama
+
+Contoh: Unit A mengurangi Item B sebesar 10 dan menambah 10 ke Item A existing pada unit yang sama. Pengaju adalah KSP/Ka.Ins unit A. Kabag/Kabid yang menaungi unit A menyetujui dampak kurang dan tambah satu kali, kemudian Direktur memberi persetujuan final.
 
 ```mermaid
 flowchart LR
-    A[KSP/Ka.Ins mengajukan paket] --> B[Perencana konfirmasi]
-    B --> C[Kabag/Kabid 1 validasi dampak sumber dan tujuan]
-    C --> D[Direktur menyetujui paket]
-    D --> E[Validasi final dan terapkan semua baris]
-    E --> F[Perbarui RKBU existing tanpa duplikasi]
+    A[KSP/Ka.Ins Unit A mengajukan] --> B[Perencana konfirmasi]
+    B --> C[Kabag/Kabid Unit A menyetujui]
+    C --> D[Direktur menyetujui]
+    D --> E[Validasi ulang dan terapkan paket]
 ```
 
-Persetujuan Kabag/Kabid hanya satu kali walaupun paket memuat banyak detail atau beberapa unit yang semuanya berada di bawah pejabat yang sama. Rincian dampak perlu memisahkan sisi tambah dan kurang agar pemeriksaan tidak hanya melihat total netral.
+Jika daftar sumber kosong untuk kasus ini, periksa tahun anggaran aktif, assignment KSP/Ka.Ins pengaju, unit pada RKBU, dan status approved. `unit_id` RKBU harus termasuk cakupan organisasi assignment tersebut; nilainya tidak harus sama dengan `unit_id` pada posisi KSP/Ka.Ins.
 
-## Skenario B: sumber dan tujuan melintasi Kabag/Kabid
+### Skenario 2: unit berbeda di bawah Kabag/Kabid yang sama
 
-Contoh: Kabag 1 tidak memiliki Item A atau saldo yang cukup untuk memenuhi kebutuhan unitnya. Paket mengurangi 10 dari Item B di unit/Kabag 2 dan menambah 10 pada Item A existing di unit/Kabag 1. Kabag 1 dan Kabag 2 sama-sama terdampak dan keduanya harus menyetujui.
+Contoh: Unit A dan Unit B berada di bawah Kabag 1. KSP/Ka.Ins Unit A mengajukan pengurangan dari sumber Unit A dan penambahan ke RKBU existing Unit B. Kabag 1 menerima satu approval yang memperlihatkan dampak kedua unit, lalu Direktur menyetujui paket.
+
+```mermaid
+flowchart LR
+    A[KSP/Ka.Ins Unit A mengajukan] --> B[Perencana konfirmasi]
+    B --> C[Kabag/Kabid 1 menyetujui dampak Unit A dan B]
+    C --> D[Direktur menyetujui]
+    D --> E[Validasi ulang dan terapkan paket]
+```
+
+KSP/Ka.Ins yang menaungi Unit A dapat memilih sumber dari unit-unit dalam cakupannya. Jika sumber Unit B berada dalam cakupan yang sama, pengaju yang sama dapat memilihnya. Jika Unit B berada di luar cakupan, paket harus diajukan oleh KSP/Ka.Ins yang menaungi Unit B.
+
+### Skenario 3: unit berada di bawah Kabag/Kabid yang berbeda
+
+Contoh: Unit A berada di bawah Kabag 1 dan Unit B di bawah Kabag 2. KSP/Ka.Ins Unit A mengajukan pengurangan dari RKBU Unit A dan penambahan ke RKBU existing Unit B. Perencana mengonfirmasi kelengkapan; Kabag 1 dan Kabag 2 memeriksa dampak pada unit masing-masing secara paralel. Direktur menyetujui setelah keduanya setuju.
 
 ```mermaid
 flowchart TD
-    A[KSP/Ka.Ins mengajukan satu paket lintas Kabag/Kabid] --> B[Perencana konfirmasi]
-    B --> C1[Kabag/Kabid 1 memeriksa penambahan pada unitnya]
-    B --> C2[Kabag/Kabid 2 memeriksa pengurangan dari unitnya]
-    C1 --> D{Semua Kabag/Kabid terdampak setuju?}
+    A[KSP/Ka.Ins Unit A mengajukan] --> B[Perencana konfirmasi]
+    B --> C1[Kabag/Kabid 1 memeriksa pengurangan Unit A]
+    B --> C2[Kabag/Kabid 2 memeriksa penambahan Unit B]
+    C1 --> D{Semua Kabag/Kabid setuju?}
     C2 --> D
-    D -->|Belum| C1
-    D -->|Ya| E[Direktur menyetujui paket utuh]
-    E --> F[Validasi ulang semua sumber, tujuan, dan pagu]
-    F --> G[Terapkan semua baris dalam satu transaksi]
-    G --> H[Perbarui record RKBU terpilih tanpa duplikasi]
+    D -->|Ya| E[Direktur menyetujui paket]
+    E --> F[Validasi ulang dan terapkan paket]
+    D -->|Tidak| G[Paket berhenti tanpa perubahan]
 ```
 
-Kabag/Kabid 1 melihat nilai sebelum, penambahan 10, nilai menjadi, alasan kebutuhan, dan identitas unit/pejabat sumber. Kabag/Kabid 2 melihat nilai sebelum, pengurangan 10, nilai menjadi, saldo yang tersisa, alasan, dan unit tujuan. Keduanya melihat ringkasan paket lengkap, tetapi fokus validasi dan unit tanggung jawabnya ditandai dengan jelas.
-
-Persetujuan satu Kabag/Kabid tidak membuat perubahan sementara. Jika salah satu menolak atau meminta revisi, paket berhenti dan tidak ada nilai yang diterapkan, termasuk pada unit yang pejabatnya sudah menyetujui.
-
-Jika paket melibatkan lebih dari dua Kabag/Kabid, sistem meminta persetujuan satu kali dari setiap pejabat unik yang menaungi unit-unit terdampak. Pejabat yang menaungi beberapa unit cukup menerima satu pekerjaan dengan rincian semua unit tersebut.
+Jika paket melibatkan lebih banyak unit, sistem meminta persetujuan satu kali dari setiap Kabag/Kabid unik yang terdampak. Setelah seluruh Kabag/Kabid setuju, Direktur yang sama-sama menaungi mereka memberi persetujuan final.
 
 ## Konfigurasi workflow step melalui database
 

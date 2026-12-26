@@ -167,14 +167,13 @@
 
         @if ($config === 'pagu_subkategori')
             <section class="pagu-source-summary" aria-labelledby="paguSourceSummaryTitle">
-                <div class="pagu-summary-heading" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 24px;border-bottom:1px solid #edf1f6">
+                <div class="pagu-summary-heading">
                     <h2 id="paguSourceSummaryTitle">Ringkasan per Sumber Dana</h2>
-                    <div class="pagu-summary-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <div class="pagu-summary-actions">
                         <a class="pagu-pdf-btn is-blud"
-                           style="display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid #bfdbfe;border-radius:10px;background:#eff6ff;color:#1d4ed8;font:700 12px Inter,'Segoe UI',sans-serif;text-decoration:none;white-space:nowrap"
-                           href="{{ route('pagu_subkategori.print_pdf', ['source' => 'BLUD', 'tahun_anggaran_id' => $yearId]) }}"
+                           href="{{ route('pagu_subkategori.print_pdf', ['source' => 'BLUD', 'tahun_anggaran_id' => $yearId], false) }}"
                            target="_blank" rel="noopener">
-                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="display:block;width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
                                 <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
                                 <rect x="6" y="14" width="12" height="8" rx="1"/>
@@ -182,10 +181,9 @@
                             <span>Print PDF BLUD</span>
                         </a>
                         <a class="pagu-pdf-btn is-non-blud"
-                           style="display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid #fde68a;border-radius:10px;background:#fffbeb;color:#b45309;font:700 12px Inter,'Segoe UI',sans-serif;text-decoration:none;white-space:nowrap"
-                           href="{{ route('pagu_subkategori.print_pdf', ['source' => 'Non BLUD', 'tahun_anggaran_id' => $yearId]) }}"
+                           href="{{ route('pagu_subkategori.print_pdf', ['source' => 'Non BLUD', 'tahun_anggaran_id' => $yearId], false) }}"
                            target="_blank" rel="noopener">
-                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="display:block;width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
                                 <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
                                 <rect x="6" y="14" width="12" height="8" rx="1"/>
@@ -290,6 +288,7 @@
                                 <th>REKENING BELANJA</th>
                                 <th>SUMBER DANA</th>
                                 <th class="text-right">PAGU</th>
+                                <th class="text-right">PAGU SUB KATEGORI RKBU</th>
                                 <th class="text-right">NILAI RKBU APPROVED</th>
                                 <th class="text-right">SISA PAGU SETELAH APPROVED</th>
                             @elseif($config === 'pagu_subkategori')
@@ -359,6 +358,7 @@
                                         'id_kode_rekening_belanja' => $record->id_kode_rekening_belanja,
                                         'jenis_sumber_dana' => $record->jenis_sumber_dana,
                                         'jumlah_pagu' => $record->jumlah_pagu,
+                                        'pagu_subkategori' => $record->pagu_subkategori,
                                         'rkbu_terpakai' => $record->rkbu_terpakai,
                                         'rkbu_approved' => $record->rkbu_tervalidasi,
                                         'sisa_pagu_rkbu' => $record->sisa_pagu_rkbu,
@@ -370,6 +370,7 @@
                                                 ($record->rekeningBelanja->nama_rekening_belanja ?? '—'),
                                             'Sumber Dana' => $record->jenis_sumber_dana,
                                             'Pagu' => 'Rp ' . number_format((float) $record->jumlah_pagu, 0, ',', '.'),
+                                            'Pagu Subkategori RKBU' => $record->pagu_subkategori === null ? 'Belum terpetakan' : 'Rp ' . number_format((float) $record->pagu_subkategori, 0, ',', '.'),
                                             'RKBU Approved' => 'Rp ' . number_format((float) $record->rkbu_tervalidasi, 0, ',', '.'),
                                             'Selisih Pagu' => 'Rp ' . number_format((float) $record->sisa_pagu_rkbu, 0, ',', '.'),
                                         ],
@@ -469,6 +470,13 @@
                                     <td><span class="role-scope-chip">{{ $record->jenis_sumber_dana }}</span></td>
                                     <td class="text-right"><strong>Rp
                                             {{ number_format((float) $record->jumlah_pagu, 0, ',', '.') }}</strong></td>
+                                    <td class="text-right">
+                                        @if ($record->pagu_subkategori === null)
+                                            <span class="table-subtext">Belum terpetakan</span>
+                                        @else
+                                            <strong>Rp {{ number_format((float) $record->pagu_subkategori, 0, ',', '.') }}</strong>
+                                        @endif
+                                    </td>
                                     <td class="text-right">Rp {{ number_format((float) $record->rkbu_tervalidasi, 0, ',', '.') }}</td>
                                     <td class="text-right"><strong class="pagu-balance-value">Rp {{ number_format((float) $record->sisa_pagu_rkbu, 0, ',', '.') }}</strong></td>
                                 @elseif($config === 'pagu_subkategori')
@@ -905,6 +913,14 @@
     @endif
     @if ($config === 'pagu_subkategori')
         <style>
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 24px;border-bottom:1px solid #edf1f6}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading h2{margin:0;color:#14233c;font-size:20px;font-weight:700}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto;width:auto;flex-wrap:wrap}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid;border-radius:10px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn svg{display:block;width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn.is-blud{border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8}
+            .user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn.is-non-blud{border-color:#fde68a;background:#fffbeb;color:#b45309}
+            @media(max-width:760px){.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading{padding:16px}.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading h2{font-size:17px}.user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-actions{width:100%;justify-content:flex-start}.user-admin-page[data-page-type="pagu_subkategori"] .pagu-pdf-btn{flex:1}}
             @media print {
                 @page { size: A4 landscape; margin: 10mm; }
                 html, body { background: #fff !important; color: #111827 !important; }
