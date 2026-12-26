@@ -10,6 +10,7 @@ use App\Models\MasterBackend\SettingInput\UraianDua;
 use App\Models\MasterBackend\SettingInput\UraianSatu;
 use App\Models\Rkbu\Rkbu;
 use App\Models\Rkbu\RkbuChangeRequest;
+use App\Models\Rkbu\RkbuChangeRequestLine;
 use App\Models\Rkbu\RkbuDetailBarjas;
 use App\Models\Rkbu\RkbuDetailModal;
 use App\Models\Rkbu\RkbuDetailModalAlkes;
@@ -40,8 +41,23 @@ class RkbuChangeRequestController extends Controller
         $canReview = $this->canReview($user);
         $canConfirmTransfer = app(RkbuTransferPackageService::class)->canConfirm($user);
         $canSubmitTransferPackage = $this->isTransferRequester($user);
-        $canViewAll = $canReview || $canConfirmTransfer;
+        $canViewTransferTotals = $user->hasRole('Administrator') || $user->hasRole('Super Admin');
+        $canViewAll = $canReview || $canConfirmTransfer || $canViewTransferTotals;
         abort_unless($canViewAll || $canSubmitTransferPackage, 403);
+
+        $transferTotals = ['reduction' => 0.0, 'addition' => 0.0, 'net_reduction' => 0.0];
+        if ($canViewTransferTotals) {
+            $totals = RkbuChangeRequestLine::query()
+                ->join('rkbu_change_requests as change_requests', 'change_requests.id', '=', 'rkbu_change_request_lines.rkbu_change_request_id')
+                ->where('change_requests.tahun_anggaran_id', session('tahun_anggaran_id'))
+                ->where('change_requests.jenis_permintaan', 'paket_pergeseran')
+                ->selectRaw("COALESCE(SUM(CASE WHEN rkbu_change_request_lines.line_type = 'source' THEN rkbu_change_request_lines.amount ELSE 0 END), 0) as total_reduction")
+                ->selectRaw("COALESCE(SUM(CASE WHEN rkbu_change_request_lines.line_type = 'destination' THEN rkbu_change_request_lines.amount ELSE 0 END), 0) as total_addition")
+                ->first();
+            $transferTotals['reduction'] = (float) ($totals?->total_reduction ?? 0);
+            $transferTotals['addition'] = (float) ($totals?->total_addition ?? 0);
+            $transferTotals['net_reduction'] = max(0, $transferTotals['reduction'] - $transferTotals['addition']);
+        }
 
         $baseQuery = RkbuChangeRequest::query()
             ->with([
@@ -99,7 +115,7 @@ class RkbuChangeRequestController extends Controller
             if ($detail) $changeRequest->execution_url = route('rkbu.' . $changeRequest->module . '.edit', [$detail->id, 'change_request_id' => $changeRequest->id]);
         });
 
-        return view('rkbu.change-requests.index', ['requests' => $requests, 'canReview' => $canViewAll, 'canReviewRegular' => $canReview, 'canConfirmTransfer' => $canConfirmTransfer, 'canSubmitTransferPackage' => $canSubmitTransferPackage, 'modules' => self::MODULES, 'counts' => $counts, 'filters' => $request->only('q', 'status')]);
+        return view('rkbu.change-requests.index', ['requests' => $requests, 'canReview' => $canViewAll, 'canReviewRegular' => $canReview, 'canConfirmTransfer' => $canConfirmTransfer, 'canSubmitTransferPackage' => $canSubmitTransferPackage, 'canViewTransferTotals' => $canViewTransferTotals, 'transferTotals' => $transferTotals, 'modules' => self::MODULES, 'counts' => $counts, 'filters' => $request->only('q', 'status')]);
     }
 
     public function transferHistory(Request $request)

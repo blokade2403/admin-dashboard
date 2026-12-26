@@ -3,7 +3,7 @@
 @section('breadcrumb', 'Perencanaan / Permintaan Perubahan RKBU')
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests.css') }}?v=20261217-1">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests.css') }}?v=20261226-1">
 @endpush
 @section('content')
 <main class="rkbu-management cr-page cr-list-page">
@@ -31,6 +31,20 @@
         <article class="cr-stat-card"><div class="cr-stat-top"><span>DISETUJUI / DALAM APPROVAL</span><i class="cr-stat-icon green">✓</i></div><div class="cr-stat-value">{{ $counts->get('confirmed', 0) + $counts->get('processed', 0) }} <small class="green-text">terkonfirmasi</small></div></article>
         <article class="cr-stat-card"><div class="cr-stat-top"><span>DITOLAK / REVISI</span><i class="cr-stat-icon red">×</i></div><div class="cr-stat-value">{{ $counts->get('rejected', 0) + $counts->get('revision', 0) }} <small>berkas</small></div></article>
     </section>
+
+    @if($canViewTransferTotals ?? false)
+        <section class="cr-transfer-overview" aria-label="Ringkasan total paket pergeseran">
+            <header class="cr-transfer-overview-heading">
+                <div><span class="cr-overview-eyebrow">MONITORING PERGESERAN</span><h2>Ringkasan Nilai Pergeseran</h2><p>Akumulasi seluruh paket pada TA {{ session('tahun_anggaran', 'Aktif') }}, termasuk semua status.</p></div>
+                <span class="cr-overview-scope">Tahun Anggaran Aktif</span>
+            </header>
+            <div class="cr-transfer-overview-grid">
+                <article class="cr-overview-card is-reduction"><span class="cr-overview-icon" aria-hidden="true">↘</span><div><small>Total Pengurangan</small><strong>Rp {{ number_format($transferTotals['reduction'] ?? 0, 0, ',', '.') }}</strong><span>Nilai yang diambil dari RKBU sumber</span></div></article>
+                <article class="cr-overview-card is-addition"><span class="cr-overview-icon" aria-hidden="true">↗</span><div><small>Total Penambahan</small><strong>Rp {{ number_format($transferTotals['addition'] ?? 0, 0, ',', '.') }}</strong><span>Nilai yang dialihkan ke RKBU tujuan</span></div></article>
+                <article class="cr-overview-card is-net"><span class="cr-overview-icon" aria-hidden="true">−</span><div><small>Pengurangan Bersih</small><strong>Rp {{ number_format($transferTotals['net_reduction'] ?? 0, 0, ',', '.') }}</strong><span>Pengurangan dikurangi penambahan</span></div></article>
+            </div>
+        </section>
+    @endif
 
     <section class="cr-list-panel">
         <form class="cr-list-filters" method="get" action="{{ route('rkbu.change-requests.index') }}">
