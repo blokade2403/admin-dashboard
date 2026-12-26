@@ -395,6 +395,10 @@ class RkbuTransferPackageService
         $lineRows = $changeRequest->lines()->with(['rkbu.creator', 'createdRkbu.creator'])->get();
         $assignments = collect();
         foreach ($lineRows as $line) {
+            if (! empty($changeRequest->detail_payload['net_pool_allocation'])
+                && ! empty(($line->detail_payload ?? [])['net_pool_source'])) {
+                continue;
+            }
             $isNewDestination = $line->line_type === 'destination' && $line->destination_type === 'new';
             $rkbu = $line->rkbu ?? $line->createdRkbu;
             if (! $isNewDestination && ! $rkbu && $line->line_type === 'destination') $rkbu = $lineRows->firstWhere('line_type', 'source')?->rkbu;
@@ -486,6 +490,16 @@ class RkbuTransferPackageService
             ->lockForUpdate()
             ->find($line->rkbu_id);
         $payload = $line->detail_payload ?? [];
+        if (! empty($payload['net_pool_source'])) {
+            if (! $source
+                || (string) $source->tahun_anggaran_id !== (string) $changeRequest->tahun_anggaran_id
+                || (string) app(PaguAnggaranService::class)->resolveAccountId($source) !== (string) $changeRequest->rekening_belanja_asal_id
+                || mb_strtolower((string) $source->sumberDana?->nama_sumber_dana) !== mb_strtolower((string) $changeRequest->jenis_sumber_dana)) {
+                throw ValidationException::withMessages(['source_lines' => 'Rekening atau sumber dana Pengurangan Bersih berubah. Muat ulang data sebelum melanjutkan.']);
+            }
+
+            return $source;
+        }
         $detailQuery = $this->detailModel($line->module)::query()->where('rkbu_id', $line->rkbu_id);
         if (! empty($payload['source_detail_id'])) {
             $detailQuery->whereKey($payload['source_detail_id']);
@@ -579,6 +593,11 @@ class RkbuTransferPackageService
         foreach ($sources as $line) {
             $source = $this->assertSourceMatchesRequest($changeRequest, $line);
             $payload = $line->detail_payload ?? [];
+            if (! empty($payload['net_pool_source'])) {
+                $source->update(['status' => 'approved']);
+                $sourceContext ??= $source;
+                continue;
+            }
             $detailQuery = $this->detailModel($line->module)::query()->where('rkbu_id', $source->id);
             if (! empty($payload['source_detail_id'])) {
                 $detailQuery->whereKey($payload['source_detail_id']);

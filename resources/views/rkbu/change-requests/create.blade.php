@@ -3,14 +3,15 @@
 @section('breadcrumb', 'Perencanaan / Permintaan Perubahan RKBU')
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261213-1">
-    <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests-form.css') }}?v=20261216-1">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests-form.css') }}?v=20261226-1">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests-create.css') }}{{ is_file(public_path('css/rkbu-change-requests-create.css')) ? '?v=' . filemtime(public_path('css/rkbu-change-requests-create.css')) : '' }}">
 @endpush
 @section('content')
 @php
     $activeRequestType = old('jenis_permintaan', $requestType);
     $activeModule = old('module', $module);
 @endphp
-<main class="rkbu-management cr-page cr-form-page">
+<main class="rkbu-management cr-page cr-form-page cr-modern-form">
     <div class="cr-form-nav">
         <a class="cr-back-link" href="{{ route('rkbu.change-requests.index') }}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
@@ -100,6 +101,42 @@
                                 <option value="Non BLUD" @selected(old('jenis_sumber_dana') === 'Non BLUD')>Non BLUD</option>
                             </select>
                         </label>
+                        <label class="rb-field cr-allocation-source-field" id="allocationSourceField">
+                            <span>Sumber Alokasi <b>*</b></span>
+                            <select name="allocation_source" id="allocationSource">
+                                <option value="pagu" @selected(old('allocation_source', 'pagu') === 'pagu')>Sisa Anggaran RKBU / Pagu</option>
+                                @if($canUseNetReduction ?? false)<option value="net_reduction" @selected(old('allocation_source') === 'net_reduction')>Pengurangan Bersih</option>@endif
+                            </select>
+                            <small>Pilih sumber dana untuk RKBU baru. Pengurangan Bersih hanya tersedia jika saldo per rekening dan sumber dana mencukupi.</small>
+                        </label>
+                        <div class="rb-field rb-wide cr-net-pool-field" id="netPoolField" hidden>
+                            <div class="cr-net-pool-head">
+                                <span>RKBU Sumber Pengurangan Bersih <b>*</b></span>
+                                <span class="cr-saldo-pill" id="netPoolBalanceBadge">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+                                    <span id="netPoolBalanceText">Saldo Tersedia: Rp 0</span>
+                                </span>
+                            </div>
+                            <select name="allocation_source_rkbu_id" id="netPoolSource" disabled>
+                                <option value="">Pilih sumber saldo</option>
+                                @foreach($netReductionPools as $pool)
+                                    <option value="{{ $pool['source_rkbu_id'] }}" data-account="{{ $pool['account_id'] }}" data-funding="{{ $pool['funding_source'] }}" data-available="{{ $pool['available'] }}" @selected(old('allocation_source_rkbu_id') === $pool['source_rkbu_id'])>
+                                        {{ $pool['source_name'] }} · {{ $pool['source_unit'] }} · {{ $pool['funding_source'] }} · Tersedia Rp {{ number_format($pool['available'], 0, ',', '.') }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <input type="hidden" name="allocation_account_id" id="allocationAccountId" value="{{ old('allocation_account_id') }}" disabled>
+                            <small id="netPoolHint">Pilih rekening sumber untuk melihat nilai yang dapat dialokasikan.</small>
+                        </div>
+                        <label class="rb-field cr-net-target-unit" id="netTargetUnitField" hidden>
+                            <span>Unit Tujuan <b>*</b></span>
+                            <select name="target_unit_id" id="netTargetUnit" disabled>
+                                @foreach($targetUnits as $unit)
+                                    <option value="{{ $unit->id }}" @selected(old('target_unit_id', $defaultTargetUnitId) === $unit->id)>{{ $unit->nama_unit }}</option>
+                                @endforeach
+                            </select>
+                            <small>Dapat berbeda dari unit RKBU sumber.</small>
+                        </label>
                         <label class="rb-field rb-wide cr-source-record" id="sourceRecordField" @if($activeRequestType !== 'pergeseran') hidden @endif>
                             <span>RKBU Asal <b>* wajib untuk pergeseran</b></span>
                             <select name="rkbu_id" data-searchable id="sourceRecord">
@@ -149,6 +186,8 @@
                                 @foreach($subcategories as $item)
                                     <option value="{{ $item->id_sub_kategori_rkbu }}"
                                             data-modules="{{ $item->request_modules }}"
+                                            data-account-blud="{{ $item->request_account_blud }}"
+                                            data-account-non-blud="{{ $item->request_account_non_blud }}"
                                             @selected(old('sub_kategori_rkbu_id') === $item->id_sub_kategori_rkbu)>
                                         {{ $item->kode_sub_kategori_rkbu }} — {{ $item->nama_sub_kategori_rkbu }}
                                     </option>
@@ -305,11 +344,112 @@
                         <span class="cr-step-badge">2</span>
                         <div>
                             <h2>Rincian Pergeseran / Pengurangan</h2>
-                            <p>Jelaskan item atau kebutuhan yang diajukan pada permintaan pergeseran atau pengurangan anggaran.</p>
+                            <p>Tambahkan satu atau lebih baris tujuan untuk mengalokasikan anggaran.</p>
                         </div>
-                        <b class="cr-section-pill is-amber">Pergeseran</b>
+                        <b class="cr-section-pill is-indigo">Pergeseran</b>
                     </header>
-                    <div class="rb-form-grid cr-shift-grid">
+                    <div class="cr-net-shift-target" id="netShiftTargetPanel" hidden>
+                        <div class="cr-net-shift-intro">
+                            <div>
+                                <span class="cr-overview-eyebrow">TUJUAN ALOKASI</span>
+                                <strong>Baris Penambahan</strong>
+                            </div>
+                            <button type="button" class="cr-net-add-destination" id="addNetDestination">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                                <span>Tambah tujuan</span>
+                            </button>
+                        </div>
+                        <div class="cr-net-destination-list" id="netDestinationRows">
+                            <article class="cr-net-destination-row" data-net-destination data-row-index="0">
+                                <header>
+                                    <span class="cr-net-row-badge">TUJUAN #1</span>
+                                    <button type="button" data-remove-net-destination title="Hapus baris" aria-label="Hapus baris tujuan" disabled>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 5v6m4-6v6"/></svg>
+                                    </button>
+                                </header>
+                                <div class="cr-net-destination-grid">
+                                    <label class="rb-field cr-net-type-col">
+                                        <span>Jenis Tujuan</span>
+                                        <select name="destination_lines[0][type]" data-net-destination-type disabled>
+                                            <option value="existing">RKBU yang ada</option>
+                                            <option value="new">Draft baru</option>
+                                        </select>
+                                    </label>
+                                    <div class="cr-net-existing-fields">
+                                        <label class="rb-field cr-net-detail-col">
+                                            <span>Detail RKBU Tujuan <b>*</b></span>
+                                            <select name="destination_lines[0][detail_id]" data-net-destination-detail disabled>
+                                                <option value="">Pilih detail RKBU tujuan</option>
+                                                @foreach($destinationRecords as $record)
+                                                    <option value="{{ $record->id }}" data-module="{{ $record->request_module }}" data-rkbu="{{ $record->rkbu_id }}" data-subcategory="{{ $record->rkbu?->sub_kategori_rkbu_id }}" data-account="{{ $record->request_account_id }}" data-funding="{{ $record->rkbu?->sumberDana?->nama_sumber_dana }}" data-quantity="{{ $record->request_quantity }}" data-volume1="{{ $record->request_volume_1 }}" data-volume2="{{ $record->request_volume_2 }}" data-unit1="{{ $record->request_unit_1 }}" data-unit2="{{ $record->request_unit_2 }}" data-price="{{ $record->request_price }}" data-ppn="{{ $record->request_ppn }}" data-salary="{{ $record->request_salary }}" data-salary-coefficient="{{ $record->request_salary_coefficient }}" data-remuneration="{{ $record->request_remuneration }}" data-remuneration-coefficient="{{ $record->request_remuneration_coefficient }}" data-bpjs-rate="{{ $record->request_bpjs_rate }}" data-total="{{ $record->total_anggaran }}" data-unit="{{ $record->rkbu?->unit_id }}">{{ $record->rkbu?->nomor_rkbu }} · {{ $record->nama_barang ?? $record->nama_pegawai ?? 'Item RKBU' }} · {{ $record->rkbu?->unit?->nama_unit }} · Rp {{ number_format((float) $record->total_anggaran, 0, ',', '.') }}</option>
+                                                @endforeach
+                                            </select>
+                                        </label>
+                                        <div class="cr-net-row-total">
+                                            <small>Nominal Penambahan</small>
+                                            <strong data-net-row-amount>Rp 0</strong>
+                                        </div>
+                                        <label class="rb-field cr-net-qty-col">
+                                            <span>Volume Tambahan <b>*</b></span>
+                                            <input type="number" name="destination_lines[0][additional_quantity]" min="0.01" step="0.01" placeholder="0" data-net-destination-quantity disabled>
+                                        </label>
+                                        <div class="cr-net-formula-wrap">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h2m4 0h2M8 14h2m4 0h2M8 18h2m4 0h2"/></svg>
+                                            <div class="cr-net-formula-preview" data-net-formula-preview>Pilih detail RKBU untuk melihat formula tersimpan.</div>
+                                        </div>
+                                    </div>
+                                    <div class="cr-net-new-fields" hidden>
+                                        <div class="cr-net-row-total">
+                                            <small>Nominal Penambahan</small>
+                                            <strong data-net-row-amount-new>Rp 0</strong>
+                                        </div>
+                                        <label class="rb-field cr-net-new-subcat">
+                                            <span>Subkategori Draft Baru <b>*</b></span>
+                                            <select name="destination_lines[0][sub_kategori_rkbu_id]" data-net-new-subcategory disabled>
+                                                <option value="">Pilih subkategori</option>
+                                                @foreach($subcategories as $subcategory)
+                                                    <option value="{{ $subcategory->id_sub_kategori_rkbu }}" data-modules="{{ $subcategory->request_modules }}" data-account-blud="{{ $subcategory->request_account_blud }}" data-account-non-blud="{{ $subcategory->request_account_non_blud }}">{{ $subcategory->kode_sub_kategori_rkbu }} — {{ $subcategory->nama_sub_kategori_rkbu }}</option>
+                                                @endforeach
+                                            </select>
+                                        </label>
+                                        <label class="rb-field cr-net-new-name">
+                                            <span>Nama Item <b>*</b></span>
+                                            <input name="destination_lines[0][nama_barang]" maxlength="255" placeholder="Masukkan nama item" data-net-new-name disabled>
+                                        </label>
+                                        <label class="rb-field cr-net-new-spec">
+                                            <span>Spesifikasi</span>
+                                            <textarea name="destination_lines[0][spesifikasi]" rows="2" maxlength="5000" placeholder="Tuliskan spesifikasi item" data-net-new-spec disabled></textarea>
+                                        </label>
+                                        <label class="rb-field cr-net-new-unit">
+                                            <span>Unit Tujuan <b>*</b></span>
+                                            <select name="destination_lines[0][target_unit_id]" data-net-new-unit disabled>
+                                                @foreach($targetUnits as $unit)
+                                                    <option value="{{ $unit->id }}" @selected($unit->id === $defaultTargetUnitId)>{{ $unit->nama_unit }}</option>
+                                                @endforeach
+                                            </select>
+                                        </label>
+                                        <label class="rb-field cr-net-new-amount">
+                                            <span>Nilai Tambah (Rp) <b>*</b></span>
+                                            <input type="number" name="destination_lines[0][amount]" min="0.01" step="0.01" placeholder="0" data-net-new-amount disabled>
+                                        </label>
+                                    </div>
+                                </div>
+                            </article>
+                        </div>
+                        <div class="cr-net-total-summary">
+                            <div class="cr-net-total-head">
+                                <span>Total Alokasi Penambahan</span>
+                                <strong id="netTotalAllocation">Rp 0</strong>
+                            </div>
+                            <div class="cr-progress-track" aria-hidden="true">
+                                <div class="cr-progress-fill" id="allocationProgressBar"></div>
+                            </div>
+                            <div class="cr-net-total-meta">
+                                <small id="netTotalAvailable">Pemakaian dari Saldo Bersih Rp 0 (0%)</small>
+                                <strong id="netRemainingLabel">Sisa: Rp 0</strong>
+                            </div>
+                        </div>
+                    </div>                    <div class="rb-form-grid cr-shift-grid">
                         <label class="rb-field rb-wide" data-shift-field>
                             <span>Nama Barang / Kebutuhan <b>*</b></span>
                             <input name="nama_barang" maxlength="255" placeholder="Masukkan nama barang atau kebutuhan" value="{{ old('nama_barang') }}">
@@ -326,25 +466,46 @@
                         <span class="cr-step-badge">3</span>
                         <div>
                             <h2>Justifikasi &amp; Surat Usulan Resmi</h2>
-                            <p>Jelaskan alasan kebutuhan dan lampirkan surat usulan resmi dalam format PDF.</p>
+                            <p>Berikan alasan yang jelas dan unggah surat usulan resmi berformat PDF.</p>
                         </div>
-                        <b class="cr-section-pill">Dokumen Wajib</b>
+                        <b class="cr-section-pill is-amber">Dokumen Wajib</b>
                     </header>
                     <div class="rb-form-grid cr-justification-grid">
                         <label class="rb-field cr-reason-field">
                             <span>Alasan Permintaan <b>*</b></span>
-                            <textarea name="alasan" id="reasonInput" rows="5" maxlength="5000" placeholder="Jelaskan urgensi, dasar kebutuhan, dan dampak pelayanan dari permintaan perubahan ini..." required>{{ old('alasan') }}</textarea>
-                            <small class="cr-char-hint"><span id="reasonCount">0</span> / 5000 karakter</small>
+                            <textarea name="alasan" id="reasonInput" rows="5" maxlength="5000" placeholder="Jelaskan alasan kebutuhan, urgensi, dan dasar pertimbangan pergeseran/penambahan anggaran..." required>{{ old('alasan') }}</textarea>
+                            <div class="cr-reason-meta">
+                                <span>Minimal 10 karakter direkomendasikan</span>
+                                <span><span id="reasonCount">0</span>/5000 karakter</span>
+                            </div>
                         </label>
                         <div class="rb-field cr-letter-field">
                             <span>Surat Usulan Pergeseran / Penambahan (PDF) <b>*</b></span>
-                            <label class="cr-pdf-dropzone" data-file-card>
+                            <label class="cr-pdf-dropzone" id="letterDropzone" data-file-card>
                                 <input type="file" name="surat_usulan" id="letterInput" accept="application/pdf,.pdf" required data-file-input>
-                                <span class="cr-pdf-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6M12 12v6"/></svg>
-                                </span>
-                                <strong data-file-title>Klik atau seret file PDF ke sini</strong>
-                                <small data-file-status>Format wajib PDF · Maksimum 10 MB · Disimpan sebagai dokumen KAP</small>
+                                <div class="cr-pdf-empty-state">
+                                    <span class="cr-pdf-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+                                    </span>
+                                    <strong data-file-title>Klik atau seret file PDF ke sini</strong>
+                                    <small data-file-status>Maks. ukuran file 10 MB · Format .PDF resmi</small>
+                                </div>
+                                <div class="cr-pdf-filled-state">
+                                    <span class="cr-pdf-filled-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6m-7 6-2 2-1-1m3 1 3-3"/></svg>
+                                    </span>
+                                    <div class="cr-pdf-filled-copy">
+                                        <strong data-file-filled-name>surat-usulan.pdf</strong>
+                                        <small data-file-filled-size>PDF Terverifikasi</small>
+                                        <span class="cr-pdf-ready-pill">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                                            Siap diunggah
+                                        </span>
+                                    </div>
+                                    <button type="button" class="cr-pdf-remove" id="removeLetterBtn" title="Hapus file" aria-label="Hapus file PDF">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 5v6m4-6v6"/></svg>
+                                    </button>
+                                </div>
                             </label>
                             @error('surat_usulan')<small class="rm-error">{{ $message }}</small>@enderror
                         </div>
@@ -360,7 +521,20 @@
                     </div>
                     <strong id="requestItemName">{{ $activeRequestType === 'pergeseran' ? 'Pergeseran / Pengurangan RKBU' : 'Permintaan RKBU Baru' }}</strong>
                     <p id="requestModuleName">{{ $modules[$activeModule]['label'] ?? 'Pilih modul RKBU' }} · {{ old('jenis_sumber_dana', 'BLUD') }}</p>
-                    <span class="cr-summary-subcat" id="requestSubcategoryName">Subkategori belum dipilih</span>
+                    <div class="cr-summary-account-box">
+                        <small>Rekening Tujuan</small>
+                        <span class="cr-summary-subcat" id="requestSubcategoryName">Subkategori belum dipilih</span>
+                    </div>
+                    <div class="cr-summary-kpis" id="summaryNetKpis" hidden>
+                        <div>
+                            <small id="summaryKpiLeftLabel">Total Alokasi</small>
+                            <strong id="summaryKpiLeftValue">Rp 0</strong>
+                        </div>
+                        <div>
+                            <small id="summaryKpiRightLabel">Sisa Saldo Bersih</small>
+                            <strong id="summaryKpiRightValue" class="is-emerald">Rp 0</strong>
+                        </div>
+                    </div>
                 </header>
 
                 <div class="rb-summary-content">
@@ -433,6 +607,28 @@
     const moduleSelect = document.getElementById('changeModule');
     const typeSelect = document.getElementById('changeType');
     const fundingSelect = document.getElementById('fundingSource');
+    const allocationSource = document.getElementById('allocationSource');
+    const netPoolField = document.getElementById('netPoolField');
+    const netPoolSource = document.getElementById('netPoolSource');
+    const allocationAccountId = document.getElementById('allocationAccountId');
+    const netPoolHint = document.getElementById('netPoolHint');
+    const netTargetUnitField = document.getElementById('netTargetUnitField');
+    const netTargetUnit = document.getElementById('netTargetUnit');
+    const netShiftTargetPanel = document.getElementById('netShiftTargetPanel');
+    const netDestinationRows = document.getElementById('netDestinationRows');
+    const netTotalAllocation = document.getElementById('netTotalAllocation');
+    const netTotalAvailable = document.getElementById('netTotalAvailable');
+    const netRemainingLabel = document.getElementById('netRemainingLabel');
+    const allocationProgressBar = document.getElementById('allocationProgressBar');
+    const netPoolBalanceText = document.getElementById('netPoolBalanceText');
+    const summaryNetKpis = document.getElementById('summaryNetKpis');
+    const summaryKpiLeftLabel = document.getElementById('summaryKpiLeftLabel');
+    const summaryKpiLeftValue = document.getElementById('summaryKpiLeftValue');
+    const summaryKpiRightLabel = document.getElementById('summaryKpiRightLabel');
+    const summaryKpiRightValue = document.getElementById('summaryKpiRightValue');
+    const letterDropzone = document.getElementById('letterDropzone');
+    const removeLetterBtn = document.getElementById('removeLetterBtn');
+    const addNetDestination = document.getElementById('addNetDestination');
     const typeButtons = document.querySelectorAll('.cr-mode-switch [data-change-type]');
     const recordField = document.getElementById('sourceRecordField');
     const recordSelect = document.getElementById('sourceRecord');
@@ -471,14 +667,105 @@
     const val = (name, fallback = 0) => Number(detailField(name)?.value || fallback);
     const checked = (name) => Boolean(detailField(name)?.checked);
 
-    const setStatus = (element, ok, okText, pendingText) => {
+    const netRows = () => [...netDestinationRows.querySelectorAll('[data-net-destination]')];
+    const amountForNetRow = (row) => {
+        const type = row.querySelector('[data-net-destination-type]').value;
+        if (type === 'new') return Number(row.querySelector('[data-net-new-amount]').value || 0);
+        const select = row.querySelector('[data-net-destination-detail]');
+        const option = select.options[select.selectedIndex];
+        const quantity = Number(row.querySelector('[data-net-destination-quantity]').value || 0);
+        if (!option?.value || quantity <= 0) return 0;
+        const ppn = Number(option.dataset.ppn || 0);
+        if (moduleSelect.value === 'pegawai') {
+            return quantity * (Number(option.dataset.salary || 0) * Number(option.dataset.salaryCoefficient || 0) * (1 + Number(option.dataset.bpjsRate || 0) / 100)
+                + Number(option.dataset.remuneration || 0) * Number(option.dataset.remunerationCoefficient || 0));
+        }
+        if (moduleSelect.value === 'persediaan') return quantity * Number(option.dataset.price || 0) * (1 + ppn / 100);
+        return quantity * Number(option.dataset.volume2 || 1) * Number(option.dataset.price || 0) * (1 + ppn / 100);
+    };
+
+    const syncNetRows = (active) => {
+        const pool = netPoolSource.options[netPoolSource.selectedIndex];
+        const available = Number(pool?.dataset.available || 0);
+        let total = 0;
+        netRows().forEach((row, index) => {
+            row.dataset.rowIndex = String(index);
+            row.querySelector('.cr-net-row-badge').textContent = `TUJUAN #${index + 1}`;
+            row.querySelector('[data-remove-net-destination]').disabled = netRows().length <= 1;
+            const typeSelect = row.querySelector('[data-net-destination-type]');
+            const existing = typeSelect.value === 'existing';
+            row.querySelector('.cr-net-existing-fields').hidden = !existing;
+            row.querySelector('.cr-net-new-fields').hidden = existing;
+            row.querySelectorAll('.cr-net-existing-fields input,.cr-net-existing-fields select').forEach((input) => {
+                input.disabled = !active || !existing;
+                input.required = active && existing && input.matches('[data-net-destination-detail],[data-net-destination-quantity]');
+            });
+            row.querySelectorAll('.cr-net-new-fields input,.cr-net-new-fields select,.cr-net-new-fields textarea').forEach((input) => {
+                input.disabled = !active || existing;
+                input.required = active && !existing && input.matches('[data-net-new-subcategory],[data-net-new-name],[data-net-new-unit],[data-net-new-amount]');
+            });
+            typeSelect.disabled = !active;
+            const detailSelect = row.querySelector('[data-net-destination-detail]');
+            [...detailSelect.options].forEach((option) => {
+                if (!option.dataset.module) return;
+                const mismatch = option.dataset.module !== moduleSelect.value
+                    || option.dataset.account !== (pool?.dataset.account || '')
+                    || option.dataset.funding?.toLowerCase() !== (pool?.dataset.funding || '').toLowerCase();
+                option.hidden = mismatch;
+                option.disabled = mismatch;
+                if (mismatch && option.selected) detailSelect.value = '';
+            });
+            const subcategorySelect = row.querySelector('[data-net-new-subcategory]');
+            [...subcategorySelect.options].forEach((option) => {
+                if (!option.dataset.modules) return;
+                const expectedAccount = pool?.dataset.funding === 'Non BLUD' ? option.dataset.accountNonBlud : option.dataset.accountBlud;
+                const mismatch = !option.dataset.modules.split(',').includes(moduleSelect.value)
+                    || String(expectedAccount || '') !== String(pool?.dataset.account || '');
+                option.hidden = mismatch;
+                option.disabled = mismatch;
+                if (mismatch && option.selected) subcategorySelect.value = '';
+            });
+            const amount = amountForNetRow(row);
+            const existingAmountNode = row.querySelector('[data-net-row-amount]');
+            const newAmountNode = row.querySelector('[data-net-row-amount-new]');
+            if (existingAmountNode) existingAmountNode.textContent = money.format(amount);
+            if (newAmountNode) newAmountNode.textContent = money.format(amount);
+            const formulaPreview = row.querySelector('[data-net-formula-preview]');
+            const selected = detailSelect.options[detailSelect.selectedIndex];
+            if (formulaPreview) formulaPreview.textContent = selected?.value
+                ? `Formula tersimpan: volume ${selected.dataset.quantity || 0} × harga ${money.format(Number(selected.dataset.price || 0))} · Total saat ini ${money.format(Number(selected.dataset.total || 0))}. Isi volume tambahan untuk menghitung alokasi.`
+                : 'Pilih detail RKBU untuk melihat formula tersimpan.';
+            total += amount;
+        });
+        const remaining = available - total;
+        const pct = available > 0 ? Math.min(100, (total / available) * 100) : 0;
+        const isOver = remaining < -0.005;
+        netTotalAllocation.textContent = money.format(total);
+        netTotalAvailable.textContent = `Pemakaian dari Saldo Bersih ${money.format(available)} (${pct.toFixed(1).replace('.', ',')}%)`;
+        if (netPoolBalanceText) netPoolBalanceText.textContent = `Saldo Tersedia: ${money.format(available)}`;
+        if (allocationProgressBar) {
+            allocationProgressBar.style.width = `${pct}%`;
+            allocationProgressBar.classList.toggle('is-over', isOver);
+        }
+        if (netRemainingLabel) {
+            netRemainingLabel.textContent = isOver
+                ? `Melebihi saldo: ${money.format(Math.abs(remaining))}`
+                : `Sisa: ${money.format(Math.max(0, remaining))}`;
+            netRemainingLabel.classList.toggle('is-over', isOver);
+        }
+        return {total, available, remaining, isOver};
+    };
+
+    const setStatus = (element, ok, okText, pendingText, isError = false) => {
         if (!element) return;
-        element.textContent = ok ? okText : pendingText;
-        element.classList.toggle('pending', !ok);
+        element.textContent = isError ? pendingText : (ok ? okText : pendingText);
+        element.classList.toggle('pending', !ok && !isError);
+        element.classList.toggle('is-error', isError);
     };
 
     const shiftingItemName = () => {
         if (typeSelect.value === 'pergeseran') {
+            if (allocationSource?.value === 'net_reduction') return netRows().length ? 'Alokasi Pengurangan Bersih' : '';
             return shiftDetails.querySelector('[data-shift-field] input')?.value.trim() || '';
         }
         return activeDetailSection()?.querySelector('[name="detail[nama_barang]"], [name="detail[nama_pegawai]"]')?.value.trim() || '';
@@ -496,15 +783,19 @@
             const file = input.files?.[0];
             const status = card?.querySelector('[data-file-status]');
             const title = card?.querySelector('[data-file-title]');
+            const filledName = card?.querySelector('[data-file-filled-name]');
+            const filledSize = card?.querySelector('[data-file-filled-size]');
             card?.classList.toggle('has-file', Boolean(file));
             if (file) {
                 if (title) title.textContent = file.name;
                 if (status) status.textContent = `${file.name} · ${formatFileSize(file.size)}`;
+                if (filledName) filledName.textContent = file.name;
+                if (filledSize) filledSize.textContent = `${formatFileSize(file.size)} · PDF Terverifikasi`;
             } else {
                 if (title) title.textContent = 'Klik atau seret file PDF ke sini';
                 if (status) {
                     status.textContent = input.id === 'letterInput'
-                        ? 'Format wajib PDF · Maksimum 10 MB · Disimpan sebagai dokumen KAP'
+                        ? 'Maks. ukuran file 10 MB · Format .PDF resmi'
                         : 'PDF, Gambar, Office · Maks 5 MB';
                 }
             }
@@ -530,6 +821,8 @@
     const calculate = () => {
         const module = moduleSelect.value;
         const shifting = typeSelect.value === 'pergeseran';
+        const usingNetReduction = allocationSource?.value === 'net_reduction';
+        const netShift = shifting && usingNetReduction;
         let subtotal = 0;
         let taxAmount = 0;
         let taxRate = 0;
@@ -552,6 +845,9 @@
         const safeSubtotal = Number.isFinite(subtotal) ? subtotal : 0;
         const safeTax = Number.isFinite(taxAmount) ? taxAmount : 0;
 
+        const netTotals = syncNetRows(netShift);
+        const targetAmount = netTotals.total;
+
         additionAmount.value = safeTotal.toFixed(2);
         amountPreview.value = money.format(safeTotal);
         if (subtotalPreview) subtotalPreview.textContent = money.format(safeSubtotal);
@@ -572,7 +868,7 @@
         // Shifting origin & delta calculation
         const selectedRecordOption = recordSelect.options[recordSelect.selectedIndex];
         const originBudget = Number(selectedRecordOption?.dataset.total || 0);
-        const hasOrigin = shifting && Boolean(recordSelect.value);
+        const hasOrigin = shifting && !netShift && Boolean(recordSelect.value);
         if (sourceFormulaPanel) {
             sourceFormulaPanel.hidden = !hasOrigin;
             if (hasOrigin) {
@@ -678,30 +974,66 @@
         // Mobile bar sync
         if (mobileTotalLabel) mobileTotalLabel.textContent = shifting ? 'Anggaran Setelah Perubahan' : 'Estimasi Usulan';
         if (mobileTotalValue) {
-            const displayAmount = shifting ? (shiftTargetVal ?? 0) : safeTotal;
+            const displayAmount = netShift ? targetAmount : (shifting ? (shiftTargetVal ?? 0) : safeTotal);
             mobileTotalValue.textContent = money.format(Number.isFinite(displayAmount) ? displayAmount : 0);
         }
 
         // Character counter & live completeness
         if (reasonCount && reasonInput) reasonCount.textContent = String(reasonInput.value.length);
-        const generalReady = Boolean(targetSubcategory.value) && (!shifting || Boolean(recordSelect.value));
-        const detailReady = shifting
+        const poolAvailable = Number(netPoolSource?.options[netPoolSource.selectedIndex]?.dataset.available || 0);
+        const netRowsReady = netRows().every((row) => {
+            const isNew = row.querySelector('[data-net-destination-type]').value === 'new';
+            return isNew
+                ? Boolean(row.querySelector('[data-net-new-subcategory]').value && row.querySelector('[data-net-new-name]').value.trim() && row.querySelector('[data-net-new-unit]').value && amountForNetRow(row) > 0)
+                : Boolean(row.querySelector('[data-net-destination-detail]').value && Number(row.querySelector('[data-net-destination-quantity]').value || 0) > 0 && amountForNetRow(row) > 0);
+        });
+        const generalReady = (netShift ? Boolean(netPoolSource?.value) : Boolean(targetSubcategory.value) && (!shifting || Boolean(recordSelect.value))) && (!usingNetReduction || Boolean(netPoolSource?.value));
+        const detailReady = netShift
+            ? netRowsReady && targetAmount > 0 && targetAmount <= poolAvailable + 0.005
+            : shifting
             ? Boolean(itemName) && shiftAmountInput.value !== ''
             : Boolean(itemName) && safeTotal > 0;
+        const netOver = netShift && targetAmount > poolAvailable + 0.005;
         const reasonReady = Boolean(reasonInput?.value.trim());
         const letterReady = Boolean(letterInput?.files?.length);
 
+        if (summaryNetKpis) {
+            summaryNetKpis.hidden = !netShift;
+            if (netShift) {
+                const rem = poolAvailable - targetAmount;
+                summaryKpiLeftLabel.textContent = 'Total Alokasi';
+                summaryKpiLeftValue.textContent = money.format(targetAmount);
+                summaryKpiRightLabel.textContent = 'Sisa Saldo Bersih';
+                summaryKpiRightValue.textContent = rem < -0.005
+                    ? `-${money.format(Math.abs(rem))}`
+                    : money.format(Math.max(0, rem));
+                summaryKpiRightValue.classList.toggle('is-emerald', rem >= -0.005);
+                summaryKpiRightValue.classList.toggle('is-over', rem < -0.005);
+            }
+        }
+
         setStatus(statusGeneral, generalReady, 'Lengkap', 'Belum lengkap');
-        setStatus(detailStatus, detailReady, 'Terisi', 'Lengkapi isian');
+        setStatus(detailStatus, detailReady, 'Terisi', netOver ? 'Melebihi Saldo' : 'Belum diisi', netOver);
         setStatus(statusReason, reasonReady, 'Terisi', 'Belum diisi');
-        setStatus(statusLetter, letterReady, 'Siap diunggah', 'Belum dipilih');
+        setStatus(statusLetter, letterReady, 'Terunggah', 'Belum dipilih');
 
         syncTaxHints();
     };
 
     const refresh = () => {
         const shifting = typeSelect.value === 'pergeseran';
+        const usingNetReduction = allocationSource?.value === 'net_reduction';
+        const netShift = shifting && usingNetReduction;
+        const netAddition = !shifting && usingNetReduction;
         const activeModule = moduleSelect.value;
+        if (usingNetReduction && netPoolSource.value) {
+            const selectedPool = netPoolSource.options[netPoolSource.selectedIndex];
+            fundingSelect.value = selectedPool.dataset.funding || fundingSelect.value;
+            const fundingSearch = fundingSelect.closest('.rb-select2')?.querySelector('input');
+            if (fundingSearch) fundingSearch.value = fundingSelect.options[fundingSelect.selectedIndex]?.textContent.trim() || '';
+            allocationAccountId.value = selectedPool.dataset.account || '';
+            netPoolHint.textContent = `Saldo Pengurangan Bersih tersedia: ${money.format(Number(selectedPool.dataset.available || 0))}.`;
+        }
 
         typeButtons.forEach((button) => {
             button.classList.toggle('active', button.dataset.changeType === typeSelect.value);
@@ -715,28 +1047,48 @@
 
         shiftDetails.hidden = !shifting;
         recordField.hidden = !shifting;
-        const recordSearchInput = recordSelect.closest('.rb-select2')?.querySelector('input');
-        recordSelect.disabled = !shifting;
-        if (recordSearchInput) {
-            recordSearchInput.disabled = !shifting;
-            recordSearchInput.required = shifting;
-            if (!shifting) recordSearchInput.setCustomValidity('');
-        } else {
-            recordSelect.required = shifting;
+        document.getElementById('allocationSourceField').hidden = false;
+        netPoolField.hidden = !usingNetReduction;
+        netPoolSource.disabled = !usingNetReduction;
+        netPoolSource.required = usingNetReduction;
+        allocationAccountId.disabled = !usingNetReduction;
+        netTargetUnitField.hidden = !netAddition;
+        netTargetUnit.disabled = !netAddition;
+        netTargetUnit.required = netAddition;
+        netShiftTargetPanel.hidden = !netShift;
+        syncNetRows(netShift);
+        targetSubcategory.disabled = netShift;
+        targetSubcategory.required = !netShift;
+        const targetSubcategorySearch = targetSubcategory.closest('.rb-select2')?.querySelector('input');
+        if (targetSubcategorySearch) {
+            targetSubcategorySearch.disabled = netShift;
+            targetSubcategorySearch.required = !netShift;
+            if (netShift) targetSubcategorySearch.setCustomValidity('');
         }
-        shiftSummaryBox.hidden = !shifting;
+        const recordSearchInput = recordSelect.closest('.rb-select2')?.querySelector('input');
+        recordField.hidden = !shifting || netShift;
+        sourceFormulaPanel.hidden = true;
+        recordSelect.disabled = !shifting || netShift;
+        if (recordSearchInput) {
+            recordSearchInput.disabled = !shifting || netShift;
+            recordSearchInput.required = shifting && !netShift;
+            if (!shifting || netShift) recordSearchInput.setCustomValidity('');
+        } else {
+            recordSelect.required = shifting && !netShift;
+        }
+        shiftSummaryBox.hidden = !shifting || netShift;
         additionBreakdown.hidden = shifting;
         document.getElementById('additionAmountField').hidden = shifting;
         document.getElementById('additionDetails').hidden = shifting;
-        shiftAmountInput.disabled = !shifting;
-        shiftAmountInput.required = shifting;
+        shiftAmountInput.disabled = !shifting || netShift;
+        shiftAmountInput.required = shifting && !netShift;
         additionAmount.disabled = shifting;
 
         form.querySelectorAll('[data-shift-field]').forEach((field) => {
-            field.hidden = !shifting;
+            field.hidden = !shifting || netShift;
             const input = field.querySelector('input,textarea');
-            input.required = shifting && field.querySelector('span')?.textContent.includes('*');
-            input.disabled = !shifting;
+            input.required = shifting && !netShift && field.querySelector('span')?.textContent.includes('*');
+            input.disabled = !shifting || netShift;
         });
 
         form.querySelectorAll('[data-detail-module]').forEach((section) => {
@@ -758,12 +1110,20 @@
 
         [...targetSubcategory.options].forEach((option) => {
             if (!option.dataset.modules) return;
-            const mismatch = !option.dataset.modules.split(',').includes(activeModule);
+            const expectedAccount = fundingSelect.value === 'Non BLUD' ? option.dataset.accountNonBlud : option.dataset.accountBlud;
+            const selectedPool = netPoolSource.options[netPoolSource.selectedIndex];
+            const mismatch = !option.dataset.modules.split(',').includes(activeModule)
+                || (usingNetReduction && String(expectedAccount || '') !== String(selectedPool?.dataset.account || ''));
             option.hidden = mismatch;
             option.disabled = mismatch;
             if (mismatch && option.selected) targetSubcategory.value = '';
         });
         targetSubcategory.dispatchEvent(new Event('change'));
+
+        if (!usingNetReduction || !netPoolSource.value) {
+            allocationAccountId.value = '';
+            netPoolHint.textContent = 'Pilih rekening sumber untuk melihat nilai yang dapat dialokasikan.';
+        }
 
         try {
             const url = new URL(window.location.href);
@@ -798,6 +1158,34 @@
     form.addEventListener('input', calculate);
     typeSelect.addEventListener('change', refresh);
     moduleSelect.addEventListener('change', refresh);
+    allocationSource?.addEventListener('change', refresh);
+    netPoolSource?.addEventListener('change', refresh);
+    fundingSelect?.addEventListener('change', () => allocationSource?.value === 'net_reduction' ? refresh() : calculate());
+    targetSubcategory.addEventListener('change', calculate);
+    addNetDestination?.addEventListener('click', () => {
+        const rows = netRows();
+        const clone = rows[0].cloneNode(true);
+        const nextIndex = rows.length;
+        clone.querySelectorAll('[name]').forEach((input) => { input.name = input.name.replace(/destination_lines\[\d+\]/, `destination_lines[${nextIndex}]`); });
+        clone.querySelectorAll('input,select,textarea').forEach((input) => {
+            if (input.matches('[data-net-new-unit]')) input.value = input.options[0]?.value || '';
+            else if (input.matches('[data-net-destination-type]')) input.value = 'existing';
+            else input.value = '';
+        });
+        netDestinationRows.appendChild(clone);
+        refresh();
+    });
+    netDestinationRows.addEventListener('click', (event) => {
+        const remove = event.target.closest('[data-remove-net-destination]');
+        if (!remove || netRows().length <= 1) return;
+        remove.closest('[data-net-destination]').remove();
+        netRows().forEach((row, index) => row.querySelectorAll('[name]').forEach((input) => { input.name = input.name.replace(/destination_lines\[\d+\]/, `destination_lines[${index}]`); }));
+        refresh();
+    });
+    netDestinationRows.addEventListener('change', (event) => {
+        if (event.target.matches('[data-net-destination-type]')) refresh();
+        else calculate();
+    });
 
     typeButtons.forEach((button) => {
         button.addEventListener('click', (event) => {
@@ -812,7 +1200,38 @@
     });
 
     form.addEventListener('submit', (event) => {
-        if (typeSelect.value === 'pergeseran') {
+        if (typeSelect.value === 'pergeseran' && allocationSource?.value === 'net_reduction') {
+            const poolOption = netPoolSource.options[netPoolSource.selectedIndex];
+            const available = Number(poolOption?.dataset.available || 0);
+            const totals = syncNetRows(true);
+            const rowsReady = netRows().every((row) => {
+                const isNew = row.querySelector('[data-net-destination-type]').value === 'new';
+                return isNew
+                    ? Boolean(row.querySelector('[data-net-new-subcategory]').value && row.querySelector('[data-net-new-name]').value.trim() && row.querySelector('[data-net-new-unit]').value && amountForNetRow(row) > 0)
+                    : Boolean(row.querySelector('[data-net-destination-detail]').value && Number(row.querySelector('[data-net-destination-quantity]').value || 0) > 0 && amountForNetRow(row) > 0);
+            });
+            if (!netPoolSource.value || !rowsReady || totals.total <= 0 || totals.total > available + 0.005) {
+                event.preventDefault();
+                const focusTarget = !netPoolSource.value ? netPoolSource : netRows()[0].querySelector('[data-net-destination-type]');
+                focusTarget.setCustomValidity(!netPoolSource.value ? 'Pilih sumber Pengurangan Bersih.' : 'Lengkapi setiap baris tujuan dan pastikan totalnya tidak melebihi saldo tersedia.');
+                focusTarget.reportValidity();
+                return;
+            }
+            netPoolSource.setCustomValidity('');
+            netRows()[0].querySelector('[data-net-destination-type]').setCustomValidity('');
+        }
+        if (typeSelect.value === 'penambahan' && allocationSource?.value === 'net_reduction') {
+            const poolOption = netPoolSource.options[netPoolSource.selectedIndex];
+            const available = Number(poolOption?.dataset.available || 0);
+            if (!netPoolSource.value || Number(additionAmount.value || 0) > available + 0.005) {
+                event.preventDefault();
+                netPoolSource.setCustomValidity(!netPoolSource.value ? 'Pilih RKBU sumber Pengurangan Bersih.' : 'Nilai RKBU baru melebihi saldo Pengurangan Bersih.');
+                netPoolSource.reportValidity();
+                return;
+            }
+            netPoolSource.setCustomValidity('');
+        }
+        if (typeSelect.value === 'pergeseran' && allocationSource?.value !== 'net_reduction') {
             const recordInput = recordSelect.closest('.rb-select2')?.querySelector('input');
             if (recordInput && !recordSelect.value) {
                 event.preventDefault();
@@ -824,7 +1243,7 @@
             recordInput?.setCustomValidity('');
         }
         const searchableInput = targetSubcategory.closest('.rb-select2')?.querySelector('input');
-        if (searchableInput) {
+        if (searchableInput && !(typeSelect.value === 'pergeseran' && allocationSource?.value === 'net_reduction')) {
             if (!targetSubcategory.value) {
                 event.preventDefault();
                 searchableInput.setCustomValidity('Pilih subkategori tujuan yang sesuai.');
@@ -835,6 +1254,40 @@
             searchableInput.setCustomValidity('');
         }
     });
+
+    removeLetterBtn?.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (letterInput) letterInput.value = '';
+        updateFileCards();
+        calculate();
+    });
+    if (letterDropzone && letterInput) {
+        letterDropzone.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            letterDropzone.classList.add('is-dragover');
+        });
+        letterDropzone.addEventListener('dragleave', () => {
+            letterDropzone.classList.remove('is-dragover');
+        });
+        letterDropzone.addEventListener('drop', (event) => {
+            event.preventDefault();
+            letterDropzone.classList.remove('is-dragover');
+            const file = event.dataTransfer?.files?.[0];
+            if (!file) return;
+            if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+                letterInput.setCustomValidity('Harap pilih file berformat .PDF resmi.');
+                letterInput.reportValidity();
+                return;
+            }
+            letterInput.setCustomValidity('');
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            letterInput.files = dt.files;
+            updateFileCards();
+            calculate();
+        });
+    }
 
     updateFileCards();
     refresh();

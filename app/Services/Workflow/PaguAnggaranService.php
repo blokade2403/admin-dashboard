@@ -608,12 +608,13 @@ class PaguAnggaranService
             $totalAddition = (float) $changeRequest->lines()
                 ->where('line_type', 'destination')
                 ->sum('amount');
+            $isNetPoolAllocation = ! empty($changeRequest->detail_payload['net_pool_allocation']);
             $projectedTotal = $this->totalRkbuForAccount(
                 $changeRequest->tahun_anggaran_id,
                 $accountId,
                 null,
                 $changeRequest->jenis_sumber_dana,
-            ) + $totalAddition - $totalReduction;
+            ) + $totalAddition - ($isNetPoolAllocation ? 0 : $totalReduction);
             $otherReservations = 0.0;
             $accountCodes = RekeningBelanja::query()->pluck('kode_rekening_belanja', 'id_kode_rekening_belanja');
 
@@ -640,7 +641,9 @@ class PaguAnggaranService
                     $otherAddition = (float) $otherRequest->lines()
                         ->where('line_type', 'destination')
                         ->sum('amount');
-                    $otherReservations += $otherAddition - $otherReduction;
+                    $otherReservations += ! empty($otherRequest->detail_payload['net_pool_allocation'])
+                        ? $otherAddition
+                        : $otherAddition - $otherReduction;
                 } else {
                     $otherReservations += (float) $otherRequest->nilai_anggaran_diminta;
                 }

@@ -1,0 +1,1385 @@
+/* Modern UI redesign for /rkbu/change-requests/create (scoped to .cr-modern-form) */
+.cr-modern-form {
+    --crm-bg: #f8fafc;
+    --crm-surface: #ffffff;
+    --crm-soft: #f8fafc;
+    --crm-border: #e2e8f0;
+    --crm-border-strong: #cbd5e1;
+    --crm-ink: #0f172a;
+    --crm-ink-soft: #334155;
+    --crm-muted: #64748b;
+    --crm-subtle: #94a3b8;
+    --crm-brand-50: #eff6ff;
+    --crm-brand-100: #dbeafe;
+    --crm-brand-200: #bfdbfe;
+    --crm-brand-500: #3b82f6;
+    --crm-brand-600: #2563eb;
+    --crm-brand-700: #1d4ed8;
+    --crm-brand-800: #1e40af;
+    --crm-brand-900: #1e3a8a;
+    --crm-emerald-50: #ecfdf5;
+    --crm-emerald-100: #d1fae5;
+    --crm-emerald-200: #a7f3d0;
+    --crm-emerald-500: #10b981;
+    --crm-emerald-600: #059669;
+    --crm-emerald-700: #047857;
+    --crm-emerald-800: #065f46;
+    --crm-indigo-50: #eef2ff;
+    --crm-indigo-200: #c7d2fe;
+    --crm-indigo-700: #4338ca;
+    --crm-amber-50: #fffbeb;
+    --crm-amber-200: #fde68a;
+    --crm-amber-700: #b45309;
+    --crm-rose-50: #fff1f2;
+    --crm-rose-100: #ffe4e6;
+    --crm-rose-200: #fecdd3;
+    --crm-rose-500: #f43f5e;
+    --crm-rose-600: #e11d48;
+    --crm-rose-700: #be123c;
+    --crm-shadow-soft: 0 1px 3px rgba(15, 23, 42, .04), 0 1px 2px -1px rgba(15, 23, 42, .03);
+    --crm-shadow-card: 0 4px 20px -2px rgba(15, 23, 42, .05), 0 1px 3px rgba(15, 23, 42, .02);
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 4px 0 48px;
+    color: var(--crm-ink-soft);
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+
+.cr-modern-form .tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* 1. Top nav bar */
+.cr-modern-form .cr-form-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0 0 16px;
+}
+
+.cr-modern-form .cr-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border: 1px solid var(--crm-border);
+    border-radius: 9px;
+    background: var(--crm-surface);
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.cr-modern-form .cr-back-link svg {
+    width: 14px;
+    height: 14px;
+}
+
+.cr-modern-form .cr-back-link:hover {
+    background: #f8fafc;
+    border-color: var(--crm-border-strong);
+    color: var(--crm-ink);
+    transform: none;
+}
+
+.cr-modern-form .cr-phase-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border: 1px solid rgba(167, 243, 208, .9);
+    border-radius: 999px;
+    background: var(--crm-emerald-50);
+    color: var(--crm-emerald-700);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.cr-modern-form .cr-phase-chip i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--crm-emerald-500);
+    box-shadow: none;
+}
+
+/* 2. Open Page Heading + Solid Blue Segmented Toggle */
+.cr-modern-form .cr-form-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    margin: 0 0 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.cr-modern-form .cr-form-heading .cr-eyebrow {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--crm-brand-600);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.cr-modern-form .cr-form-heading h1 {
+    margin: 0;
+    font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+    color: var(--crm-ink);
+    font-size: clamp(22px, 2.2vw, 30px);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -.025em;
+}
+
+.cr-modern-form .cr-form-heading p {
+    margin: 5px 0 0;
+    color: var(--crm-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.cr-modern-form .cr-mode-switch {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--crm-border);
+    border-radius: 12px;
+    background: rgba(226, 232, 240, .72);
+    align-self: flex-start;
+}
+
+.cr-modern-form .cr-mode-switch a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 9px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+
+.cr-modern-form .cr-mode-switch a svg {
+    width: 14px;
+    height: 14px;
+}
+
+.cr-modern-form .cr-mode-switch a:hover {
+    color: var(--crm-ink);
+}
+
+.cr-modern-form .cr-mode-switch a.active {
+    background: var(--crm-brand-600);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, .25);
+}
+
+/* 3. Info Banner */
+.cr-modern-form .cr-phase-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid rgba(191, 219, 254, .85);
+    border-left: 1px solid rgba(191, 219, 254, .85);
+    border-radius: 16px;
+    background: rgba(239, 246, 255, .82);
+}
+
+.cr-modern-form .cr-info-icon {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--crm-brand-100);
+    color: var(--crm-brand-600);
+    margin-top: 1px;
+}
+
+.cr-modern-form .cr-phase-note strong {
+    display: inline;
+    color: var(--crm-brand-900);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.cr-modern-form .cr-phase-note p {
+    display: inline;
+    margin: 0;
+    color: rgba(30, 64, 175, .92);
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+/* 4. Two-Column Layout (8 left + 4 right) */
+.cr-modern-form .cr-create-form {
+    gap: 20px;
+}
+
+.cr-modern-form .cr-form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 31%, 380px);
+    align-items: start;
+    gap: 24px;
+}
+
+.cr-modern-form .cr-form-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 22px;
+}
+
+/* 5. Section Cards */
+.cr-modern-form .cr-section-card {
+    overflow: visible;
+    border: 1px solid var(--crm-border);
+    border-radius: 16px;
+    background: var(--crm-surface);
+    box-shadow: var(--crm-shadow-soft);
+}
+
+.cr-modern-form .cr-section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    padding: 16px 22px;
+    border-bottom: 1px solid #f1f5f9;
+    border-radius: 16px 16px 0 0;
+    background: #fff;
+}
+
+.cr-modern-form .cr-section-title > .cr-step-badge {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--crm-brand-600);
+    color: #fff;
+    font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: none;
+}
+
+.cr-modern-form .cr-section-title h2 {
+    margin: 0;
+    font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+    color: var(--crm-ink);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.cr-modern-form .cr-section-title p {
+    margin: 2px 0 0;
+    color: var(--crm-muted);
+    font-size: 11.5px;
+    line-height: 1.45;
+}
+
+.cr-modern-form .cr-section-pill {
+    padding: 4px 10px;
+    border: 1px solid rgba(191, 219, 254, .75);
+    border-radius: 999px;
+    background: var(--crm-brand-50);
+    color: var(--crm-brand-700);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.cr-modern-form .cr-section-pill.is-indigo {
+    border-color: rgba(199, 210, 254, .8);
+    background: var(--crm-indigo-50);
+    color: var(--crm-indigo-700);
+}
+
+.cr-modern-form .cr-section-pill.is-amber {
+    border-color: rgba(253, 230, 138, .85);
+    background: var(--crm-amber-50);
+    color: var(--crm-amber-700);
+}
+
+/* 6. Inputs & Selects */
+.cr-modern-form .cr-create-form .rb-field {
+    gap: 6px;
+}
+
+.cr-modern-form .cr-create-form .rb-field > span {
+    color: var(--crm-ink-soft);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.cr-modern-form .cr-create-form .rb-field input:not([type=checkbox]):not([type=file]),
+.cr-modern-form .cr-create-form .rb-field select,
+.cr-modern-form .cr-create-form .rb-field textarea {
+    min-height: 40px;
+    padding: 9px 13px;
+    border: 1px solid var(--crm-border);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--crm-ink);
+    font: 500 13px/1.45 Inter, system-ui, sans-serif;
+    box-shadow: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.cr-modern-form .cr-create-form .rb-field select {
+    padding-right: 34px;
+}
+
+.cr-modern-form .cr-create-form .rb-field input:focus,
+.cr-modern-form .cr-create-form .rb-field select:focus,
+.cr-modern-form .cr-create-form .rb-field textarea:focus {
+    outline: none;
+    border-color: var(--crm-brand-500);
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, .12);
+}
+
+.cr-modern-form .cr-create-form .rb-field small {
+    color: var(--crm-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.cr-modern-form .rb-select2 > input {
+    min-height: 40px;
+    height: 40px;
+    padding: 0 36px 0 13px !important;
+    border: 1px solid var(--crm-border) !important;
+    border-radius: 12px !important;
+    font: 500 13px Inter, system-ui, sans-serif !important;
+    color: var(--crm-ink) !important;
+}
+
+.cr-modern-form .rb-select2 > input:focus {
+    border-color: var(--crm-brand-500) !important;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, .12) !important;
+}
+
+.cr-modern-form .rb-select2:after {
+    width: 7px;
+    height: 7px;
+    right: 14px;
+    border-right: 1.8px solid #94a3b8;
+    border-bottom: 1.8px solid #94a3b8;
+}
+
+/* 7. Step 1: Clean 2-Column Grid (fixes narrow Sumber Alokasi dropdown!) */
+.cr-modern-form .cr-general-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 20px;
+    padding: 20px 22px 22px;
+}
+
+.cr-modern-form .cr-general-grid > .cr-type-field,
+.cr-modern-form .cr-general-grid > .cr-module-field,
+.cr-modern-form .cr-general-grid > .cr-source-field,
+.cr-modern-form .cr-general-grid > .cr-allocation-source-field {
+    grid-column: span 1;
+}
+
+.cr-modern-form .cr-general-grid > .cr-net-pool-field,
+.cr-modern-form .cr-general-grid > .cr-net-target-unit,
+.cr-modern-form .cr-general-grid > #sourceRecordField,
+.cr-modern-form .cr-general-grid > .cr-origin-detail-panel,
+.cr-modern-form .cr-general-grid > .cr-target-field {
+    grid-column: 1 / -1;
+}
+
+/* Blue Net Reduction Source Card */
+.cr-modern-form .cr-net-pool-field {
+    padding: 18px 20px;
+    border: 1px solid rgba(191, 219, 254, .85);
+    border-radius: 16px;
+    background: rgba(239, 246, 255, .72);
+    gap: 10px;
+}
+
+.cr-modern-form .cr-net-pool-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.cr-modern-form .cr-net-pool-head > span {
+    color: var(--crm-brand-900);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.cr-modern-form .cr-net-pool-head > span b {
+    color: var(--crm-rose-500);
+}
+
+.cr-modern-form .cr-saldo-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border: 1px solid var(--crm-emerald-200);
+    border-radius: 999px;
+    background: var(--crm-emerald-100);
+    color: var(--crm-emerald-800);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.cr-modern-form .cr-saldo-pill svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.cr-modern-form .cr-net-pool-field select {
+    border-color: var(--crm-brand-200) !important;
+    background: #fff !important;
+}
+
+.cr-modern-form .cr-net-pool-field small {
+    color: rgba(30, 64, 175, .82);
+    font-size: 11px;
+    margin: 0;
+}
+
+.cr-modern-form .cr-allocation-source-field small {
+    color: var(--crm-muted);
+    font-size: 11px;
+    margin: 0;
+}
+
+/* Regular shift source record box */
+.cr-modern-form .cr-general-grid > #sourceRecordField {
+    padding: 16px 18px;
+    border: 1px solid var(--crm-amber-200);
+    border-radius: 16px;
+    background: var(--crm-amber-50);
+}
+
+.cr-modern-form .cr-general-grid > #sourceRecordField > span {
+    color: #92400e;
+}
+
+/* 8. Step 2: Net Shift Destinations (clean modern layout) */
+.cr-modern-form .cr-detail-card > .cr-section-title {
+    margin-bottom: 18px;
+}
+
+.cr-modern-form .cr-module-fields {
+    padding: 0 22px;
+}
+
+.cr-modern-form .cr-shift-grid {
+    padding: 20px 22px 22px;
+}
+
+.cr-modern-form .cr-net-shift-target {
+    margin: 0;
+    padding: 20px 22px 22px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.cr-modern-form .cr-net-shift-intro {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0;
+    margin: 0 0 14px;
+    border: 0;
+}
+
+.cr-modern-form .cr-net-shift-intro > div {
+    display: grid;
+    gap: 2px;
+}
+
+.cr-modern-form .cr-net-shift-intro .cr-overview-eyebrow {
+    color: var(--crm-subtle);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.cr-modern-form .cr-net-shift-intro strong {
+    color: var(--crm-ink);
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.cr-modern-form .cr-net-shift-intro p {
+    display: none;
+}
+
+.cr-modern-form .cr-net-add-destination {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border: 1px solid var(--crm-emerald-200);
+    border-radius: 11px;
+    background: var(--crm-emerald-50);
+    color: var(--crm-emerald-700);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.cr-modern-form .cr-net-add-destination svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+}
+
+.cr-modern-form .cr-net-add-destination:hover {
+    background: var(--crm-emerald-100);
+}
+
+.cr-modern-form .cr-net-destination-list {
+    display: grid;
+    gap: 14px;
+    margin-top: 0;
+}
+
+.cr-modern-form .cr-net-destination-row {
+    padding: 16px 18px;
+    border: 1px solid var(--crm-border);
+    border-radius: 16px;
+    background: rgba(248, 250, 252, .55);
+}
+
+.cr-modern-form .cr-net-destination-row > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid rgba(226, 232, 240, .8);
+}
+
+.cr-modern-form .cr-net-row-badge {
+    padding: 4px 10px;
+    border: 1px solid rgba(191, 219, 254, .85);
+    border-radius: 7px;
+    background: var(--crm-brand-50);
+    color: var(--crm-brand-700);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.cr-modern-form .cr-net-destination-row > header button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--crm-subtle);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color .15s ease, background .15s ease;
+}
+
+.cr-modern-form .cr-net-destination-row > header button svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.cr-modern-form .cr-net-destination-row > header button:hover:not(:disabled) {
+    color: var(--crm-rose-600);
+    background: var(--crm-rose-50);
+}
+
+.cr-modern-form .cr-net-destination-row > header button:disabled {
+    display: none;
+}
+
+/* 12-column grid inside destination card */
+.cr-modern-form .cr-net-destination-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 14px 14px;
+    align-items: start;
+}
+
+.cr-modern-form .cr-net-destination-grid > .cr-net-type-col {
+    grid-column: span 3;
+    order: 1;
+}
+
+.cr-modern-form .cr-net-existing-fields,
+.cr-modern-form .cr-net-new-fields {
+    display: contents;
+}
+
+.cr-modern-form .cr-net-existing-fields[hidden],
+.cr-modern-form .cr-net-new-fields[hidden] {
+    display: none !important;
+}
+
+.cr-modern-form .cr-net-existing-fields > .cr-net-detail-col {
+    grid-column: span 6;
+    order: 2;
+}
+
+.cr-modern-form .cr-net-row-total {
+    grid-column: span 3;
+    order: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.cr-modern-form .cr-net-row-total small {
+    color: #475569;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.cr-modern-form .cr-net-row-total strong {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid rgba(191, 219, 254, .9);
+    border-radius: 12px;
+    background: var(--crm-brand-50);
+    color: var(--crm-brand-700);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.cr-modern-form .cr-net-existing-fields > .cr-net-qty-col {
+    grid-column: span 3;
+    order: 4;
+}
+
+.cr-modern-form .cr-net-existing-fields > .cr-net-formula-wrap {
+    grid-column: span 9;
+    order: 5;
+    align-self: end;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-height: 40px;
+    padding: 10px 13px;
+    border: 1px solid rgba(226, 232, 240, .85);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--crm-muted);
+    font-size: 11.5px;
+    line-height: 1.45;
+}
+
+.cr-modern-form .cr-net-formula-wrap svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    margin-top: 2px;
+    color: var(--crm-brand-500);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.cr-modern-form .cr-net-formula-wrap .cr-net-formula-preview {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    line-height: inherit;
+}
+
+/* Draft baru layout inside 12-col grid */
+.cr-modern-form .cr-net-new-fields > .cr-net-new-subcat {
+    grid-column: span 6;
+    order: 2;
+}
+
+.cr-modern-form .cr-net-new-fields > .cr-net-row-total {
+    order: 3;
+}
+
+.cr-modern-form .cr-net-new-fields > .cr-net-new-name {
+    grid-column: span 6;
+    order: 4;
+}
+
+.cr-modern-form .cr-net-new-fields > .cr-net-new-unit {
+    grid-column: span 3;
+    order: 5;
+}
+
+.cr-modern-form .cr-net-new-fields > .cr-net-new-amount {
+    grid-column: span 3;
+    order: 6;
+}
+
+.cr-modern-form .cr-net-new-fields > .cr-net-new-spec {
+    grid-column: 1 / -1;
+    order: 7;
+}
+
+/* Progress Bar Footer Summary */
+.cr-modern-form .cr-net-total-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 16px 18px;
+    border: 1px solid rgba(226, 232, 240, .9);
+    border-radius: 16px;
+    background: var(--crm-soft);
+}
+
+.cr-modern-form .cr-net-total-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+}
+
+.cr-modern-form .cr-net-total-head > span {
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.cr-modern-form .cr-net-total-head > strong {
+    font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+    color: var(--crm-ink);
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.cr-modern-form .cr-progress-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+
+.cr-modern-form .cr-progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--crm-brand-600);
+    transition: width .28s ease, background .2s ease;
+}
+
+.cr-modern-form .cr-progress-fill.is-over {
+    background: var(--crm-rose-500);
+}
+
+.cr-modern-form .cr-net-total-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.cr-modern-form .cr-net-total-meta small {
+    color: var(--crm-muted);
+    font-size: 11px;
+}
+
+.cr-modern-form .cr-net-total-meta strong {
+    color: var(--crm-emerald-700);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.cr-modern-form .cr-net-total-meta strong.is-over {
+    color: var(--crm-rose-600);
+}
+
+/* 9. Step 3: Justification & Drag/Drop PDF Upload */
+.cr-modern-form .cr-justification-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    padding: 20px 22px 22px;
+    align-items: stretch;
+}
+
+.cr-modern-form .cr-reason-field,
+.cr-modern-form .cr-letter-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.cr-modern-form .cr-reason-field textarea {
+    flex: 1;
+    min-height: 146px;
+    resize: none;
+}
+
+.cr-modern-form .cr-reason-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 2px;
+    color: var(--crm-subtle);
+    font-size: 11px;
+}
+
+.cr-modern-form .cr-letter-field > span {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--crm-ink-soft);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.cr-modern-form .cr-letter-field > span b {
+    color: var(--crm-rose-500);
+}
+
+.cr-modern-form .cr-pdf-dropzone {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 146px;
+    padding: 20px;
+    border: 2px dashed var(--crm-border-strong);
+    border-radius: 14px;
+    background: rgba(248, 250, 252, .72);
+    text-align: center;
+    cursor: pointer;
+    gap: 0;
+    transition: border-color .16s ease, background .16s ease;
+}
+
+.cr-modern-form .cr-pdf-dropzone:hover,
+.cr-modern-form .cr-pdf-dropzone.is-dragover {
+    border-color: var(--crm-brand-500);
+    background: rgba(239, 246, 255, .5);
+}
+
+.cr-modern-form .cr-pdf-dropzone.has-file {
+    border: 1px solid var(--crm-emerald-200);
+    background: rgba(236, 253, 245, .55);
+    align-items: stretch;
+    text-align: left;
+    padding: 16px;
+}
+
+.cr-modern-form .cr-pdf-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.cr-modern-form .cr-pdf-dropzone.has-file .cr-pdf-empty-state {
+    display: none;
+}
+
+.cr-modern-form .cr-pdf-icon {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 1px solid var(--crm-rose-100);
+    border-radius: 14px;
+    background: var(--crm-rose-50);
+    color: var(--crm-rose-600);
+    margin-bottom: 6px;
+}
+
+.cr-modern-form .cr-pdf-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.cr-modern-form .cr-pdf-empty-state strong {
+    color: #1e293b;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.cr-modern-form .cr-pdf-empty-state small {
+    color: var(--crm-subtle);
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.cr-modern-form .cr-pdf-filled-state {
+    display: none;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    position: relative;
+    z-index: 2;
+}
+
+.cr-modern-form .cr-pdf-dropzone.has-file .cr-pdf-filled-state {
+    display: flex;
+}
+
+.cr-modern-form .cr-pdf-filled-icon {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    place-items: center;
+    border-radius: 12px;
+    background: var(--crm-rose-100);
+    color: var(--crm-rose-600);
+}
+
+.cr-modern-form .cr-pdf-filled-icon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.cr-modern-form .cr-pdf-filled-copy {
+    min-width: 0;
+    flex: 1;
+}
+
+.cr-modern-form .cr-pdf-filled-copy strong {
+    display: block;
+    color: var(--crm-ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cr-modern-form .cr-pdf-filled-copy small {
+    display: block;
+    margin-top: 2px;
+    color: var(--crm-muted);
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.cr-modern-form .cr-pdf-ready-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--crm-emerald-100);
+    color: var(--crm-emerald-700);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.cr-modern-form .cr-pdf-ready-pill svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.cr-modern-form .cr-pdf-remove {
+    position: relative;
+    z-index: 3;
+    display: grid;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    place-items: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--crm-subtle);
+    cursor: pointer;
+    transition: color .15s ease, background .15s ease;
+}
+
+.cr-modern-form .cr-pdf-remove svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.cr-modern-form .cr-pdf-remove:hover {
+    color: var(--crm-rose-600);
+    background: #fff;
+}
+
+/* 10. Right Sticky Summary Panel (#0f172a Dark Card + Checklist) */
+.cr-modern-form .cr-request-summary {
+    position: sticky;
+    top: 84px;
+    overflow: hidden;
+    border: 1px solid var(--crm-border);
+    border-radius: 16px;
+    background: var(--crm-surface);
+    box-shadow: var(--crm-shadow-card);
+}
+
+.cr-modern-form .cr-request-summary > header {
+    padding: 20px 22px;
+    background: #0f172a;
+    color: #fff;
+}
+
+.cr-modern-form .cr-summary-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.cr-modern-form .cr-summary-top small {
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.cr-modern-form .cr-summary-top span {
+    padding: 3px 10px;
+    border: 1px solid rgba(96, 165, 250, .35);
+    border-radius: 999px;
+    background: rgba(59, 130, 246, .2);
+    color: #93c5fd;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.cr-modern-form .cr-request-summary > header > strong {
+    font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #fff;
+}
+
+.cr-modern-form .cr-request-summary > header > p {
+    margin: 4px 0 0;
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.cr-modern-form .cr-summary-account-box {
+    margin-top: 14px;
+    padding: 12px 13px;
+    border: 1px solid rgba(51, 65, 85, .85);
+    border-radius: 12px;
+    background: rgba(30, 41, 59, .75);
+}
+
+.cr-modern-form .cr-summary-account-box > small {
+    display: block;
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.cr-modern-form .cr-summary-account-box .cr-summary-subcat {
+    display: block;
+    margin: 4px 0 0;
+    padding: 0;
+    border: 0;
+    color: #e2e8f0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* Dark 2-col KPI row */
+.cr-modern-form .cr-summary-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #1e293b;
+}
+
+.cr-modern-form .cr-summary-kpis[hidden] {
+    display: none !important;
+}
+
+.cr-modern-form .cr-summary-kpis > div:last-child {
+    text-align: right;
+}
+
+.cr-modern-form .cr-summary-kpis small {
+    display: block;
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.cr-modern-form .cr-summary-kpis strong {
+    display: block;
+    margin-top: 3px;
+    font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+}
+
+.cr-modern-form .cr-summary-kpis strong.is-emerald {
+    color: #34d399;
+}
+
+.cr-modern-form .cr-summary-kpis strong.is-over {
+    color: #fb7185;
+}
+
+.cr-modern-form .cr-request-summary .rb-summary-content {
+    padding: 20px 22px 22px;
+    gap: 16px;
+}
+
+/* Checklist Pills */
+.cr-modern-form .cr-request-summary .rb-completeness {
+    padding: 0 0 16px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.cr-modern-form .cr-request-summary .rb-completeness > b {
+    display: block;
+    margin-bottom: 12px;
+    color: var(--crm-subtle);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .07em;
+}
+
+.cr-modern-form .cr-request-summary .rb-completeness p {
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: #475569;
+    font-weight: 500;
+}
+
+.cr-modern-form .cr-request-summary .rb-completeness p strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border: 1px solid rgba(167, 243, 208, .85);
+    border-radius: 999px;
+    background: var(--crm-emerald-50);
+    color: var(--crm-emerald-700);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.cr-modern-form .cr-request-summary .rb-completeness p strong.pending {
+    border-color: rgba(253, 230, 138, .85);
+    background: var(--crm-amber-50);
+    color: var(--crm-amber-700);
+}
+
+.cr-modern-form .cr-request-summary .rb-completeness p strong.is-error {
+    border-color: rgba(254, 205, 211, .9);
+    background: var(--crm-rose-50);
+    color: var(--crm-rose-700);
+}
+
+.cr-modern-form .cr-request-summary .rb-completeness p strong::before {
+    content: "✓";
+    font-weight: 800;
+}
+
+.cr-modern-form .cr-request-summary .rb-completeness p strong.pending::before {
+    content: "◷";
+}
+
+.cr-modern-form .cr-request-summary .rb-completeness p strong.is-error::before {
+    content: "!";
+}
+
+/* Action buttons */
+.cr-modern-form .cr-request-summary .rb-save-button {
+    min-height: 46px;
+    border-radius: 12px;
+    background: var(--crm-brand-600);
+    font-size: 13.5px;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, .25);
+}
+
+.cr-modern-form .cr-request-summary .rb-save-button:hover {
+    background: var(--crm-brand-700);
+    filter: none;
+    transform: none;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, .3);
+}
+
+.cr-modern-form .cr-request-summary .rb-cancel-button {
+    min-height: 40px;
+    border-radius: 12px;
+    border-color: var(--crm-border);
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Responsive */
+@media (max-width: 1120px) {
+    .cr-modern-form .cr-form-layout {
+        grid-template-columns: minmax(0, 1fr) 315px;
+        gap: 18px;
+    }
+}
+
+@media (max-width: 1024px) {
+    .cr-modern-form .cr-form-heading {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cr-modern-form .cr-mode-switch {
+        align-self: flex-start;
+    }
+
+    .cr-modern-form .cr-form-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cr-modern-form .cr-request-summary {
+        position: static;
+    }
+}
+
+@media (max-width: 820px) {
+    .cr-modern-form .cr-general-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .cr-modern-form .cr-net-destination-grid > .cr-net-type-col,
+    .cr-modern-form .cr-net-existing-fields > .cr-net-detail-col,
+    .cr-modern-form .cr-net-row-total,
+    .cr-modern-form .cr-net-existing-fields > .cr-net-qty-col,
+    .cr-modern-form .cr-net-existing-fields > .cr-net-formula-wrap,
+    .cr-modern-form .cr-net-new-fields > .cr-net-new-subcat,
+    .cr-modern-form .cr-net-new-fields > .cr-net-new-name,
+    .cr-modern-form .cr-net-new-fields > .cr-net-new-spec,
+    .cr-modern-form .cr-net-new-fields > .cr-net-new-unit,
+    .cr-modern-form .cr-net-new-fields > .cr-net-new-amount {
+        grid-column: 1 / -1;
+    }
+
+    .cr-modern-form .cr-justification-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .cr-modern-form .cr-mode-switch {
+        width: 100%;
+    }
+
+    .cr-modern-form .cr-mode-switch a {
+        flex: 1;
+    }
+
+    .cr-modern-form .cr-general-grid,
+    .cr-modern-form .cr-net-shift-target,
+    .cr-modern-form .cr-shift-grid,
+    .cr-modern-form .cr-justification-grid {
+        padding: 16px;
+    }
+
+    .cr-modern-form .cr-section-title {
+        padding: 14px 16px;
+    }
+
+    .cr-modern-form .cr-summary-kpis {
+        grid-template-columns: 1fr 1fr;
+    }
+}

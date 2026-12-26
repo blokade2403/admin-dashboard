@@ -189,6 +189,7 @@ class RkbuChangeRequestController extends Controller
                 })
                 ->orderByDesc('created_at')->get()->each(function ($record) use ($moduleKey) {
                     $record->request_module = $moduleKey;
+                    $record->request_account_id = app(PaguAnggaranService::class)->resolveAccountId($record->rkbu);
                     $record->request_quantity = $moduleKey === 'pegawai'
                         ? (float) ($record->bulan ?? $record->jumlah_volume ?? 0)
                         : ($moduleKey === 'persediaan'
@@ -211,6 +212,35 @@ class RkbuChangeRequestController extends Controller
                 }));
         }
         app(UsulanBelanjaBalanceService::class)->applyToCollection($records);
+        $destinationRecords = collect();
+        foreach (self::MODULES as $moduleKey => $moduleConfig) {
+            $destinationRecords = $destinationRecords->merge($moduleConfig['model']::query()
+                ->with(['rkbu.subKategoriRkbu', 'rkbu.sumberDana', 'rkbu.unit'])
+                ->whereHas('rkbu', fn ($query) => $query->where('tahun_anggaran_id', $yearId)
+                    ->where(fn ($approved) => $approved->where('status', 'approved')
+                        ->orWhereHas('workflowInstances', fn ($workflow) => $workflow->where('status', 'approved'))))
+                ->orderByDesc('created_at')->get()->each(function ($record) use ($moduleKey) {
+                    $record->request_module = $moduleKey;
+                    $record->request_account_id = app(PaguAnggaranService::class)->resolveAccountId($record->rkbu);
+                    $record->request_quantity = $moduleKey === 'pegawai'
+                        ? (float) ($record->bulan ?? $record->jumlah_volume ?? 0)
+                        : ($moduleKey === 'persediaan'
+                            ? (float) ($record->rencana_pengadaan_tahun_x1 ?? $record->jumlah_volume ?? 0)
+                            : (float) ($record->volume_1 ?? 1));
+                    $record->request_volume_1 = (float) ($record->volume_1 ?? 1);
+                    $record->request_volume_2 = (float) ($record->volume_2 ?: 1);
+                    $record->request_unit_1 = (string) ($record->satuan_1 ?? '');
+                    $record->request_unit_2 = (string) ($record->satuan_2 ?? '');
+                    $record->request_price = (float) ($record->harga_satuan ?? 0);
+                    $record->request_ppn = (float) ($record->ppn ?? 0);
+                    $record->request_salary = (float) ($record->gaji_pokok ?? 0);
+                    $record->request_salary_coefficient = (float) ($record->koefisien_gaji ?? 0);
+                    $record->request_remuneration = (float) ($record->remunerasi ?? 0);
+                    $record->request_remuneration_coefficient = (float) ($record->koefisien_remunerasi ?? 0);
+                    $record->request_bpjs_rate = (float) ($record->bpjs_kesehatan ?? 0) + (float) ($record->bpjs_tk ?? 0) + (float) ($record->bpjs_jht ?? 0);
+                }));
+        }
+        app(UsulanBelanjaBalanceService::class)->applyToCollection($destinationRecords);
         $subcategories = SubKategoriRkbu::query()->with('kategori.jenis_kategori_rkbu')->where('status', 'aktif')->orderBy('kode_sub_kategori_rkbu')->get();
         $subcategories->each(function ($subcategory) {
             $type = mb_strtolower((string) $subcategory->kategori?->jenis_kategori_rkbu?->nama_jenis_kategori_rkbu);
@@ -223,6 +253,11 @@ class RkbuChangeRequestController extends Controller
                 'modal_alkes' => str_contains($type, 'alat kesehatan') || str_contains($label, 'alkes'),
             ])->filter()->keys()->implode(',');
         });
+        $subcategoryPaguService = app(PaguAnggaranService::class);
+        $subcategories->each(function ($subcategory) use ($subcategoryPaguService, $yearId) {
+            $subcategory->request_account_blud = $subcategoryPaguService->accountIdForSubcategory($yearId, $subcategory->id_sub_kategori_rkbu, 'BLUD');
+            $subcategory->request_account_non_blud = $subcategoryPaguService->accountIdForSubcategory($yearId, $subcategory->id_sub_kategori_rkbu, 'Non BLUD');
+        });
 
         return view('rkbu.change-requests.create', [
             'modules' => self::MODULES,
@@ -230,7 +265,12 @@ class RkbuChangeRequestController extends Controller
             'module' => $module,
             'requestType' => in_array($request->query('type'), ['penambahan', 'pergeseran'], true) ? $request->query('type') : 'penambahan',
             'records' => $records,
+            'destinationRecords' => $destinationRecords,
+            'netReductionPools' => $this->availableNetReductionPools((string) $yearId),
+            'targetUnits' => \App\Models\MasterBackend\SettingUser\Unit::query()->orderBy('nama_unit')->get(),
+            'defaultTargetUnitId' => $this->transferRequesterUnitId($request->user()) ?? session('unit_id'),
             'isKspRequester' => $isKspRequester,
+            'canUseNetReduction' => $isKspRequester,
             'subcategories' => $subcategories,
             'phaseOrder' => app(PaguAnggaranService::class)->phaseOrder($yearId),
             'phaseName' => TahunAnggaran::with('fase')->find($yearId)?->fase?->nama_fase ?? session('fase_tahun_anggaran', 'Fase aktif'),
@@ -244,9 +284,17 @@ class RkbuChangeRequestController extends Controller
         $phaseOrder = app(PaguAnggaranService::class)->phaseOrder($yearId);
         abort_unless($yearId && $phaseOrder >= 2, 403, 'Permintaan perubahan hanya tersedia pada fase Perubahan dan sesudahnya.');
 
+        if ($request->input('jenis_permintaan') === 'pergeseran' && $request->input('allocation_source') === 'net_reduction') {
+            return $this->storeNetPoolShift($request, (string) $yearId);
+        }
+
         $rules = [
             'module' => ['required', 'string', 'in:' . implode(',', array_keys(self::MODULES))],
             'jenis_permintaan' => ['required', 'in:penambahan,pergeseran'],
+            'allocation_source' => ['nullable', 'in:pagu,net_reduction'],
+            'allocation_account_id' => ['nullable', 'uuid'],
+            'allocation_source_rkbu_id' => ['nullable', 'uuid', 'exists:rkbus,id'],
+            'target_unit_id' => ['nullable', 'uuid', 'exists:units,id'],
             'rkbu_id' => ['exclude_unless:jenis_permintaan,pergeseran', 'required', 'uuid', 'exists:rkbus,id'],
             'sub_kategori_rkbu_id' => ['required', 'uuid', 'exists:sub_kategori_rkbus,id_sub_kategori_rkbu'],
             'jenis_sumber_dana' => ['required', 'in:BLUD,Non BLUD'],
@@ -288,6 +336,9 @@ class RkbuChangeRequestController extends Controller
         }
         $data = $request->validate($rules);
 
+        $usesNetReduction = ($data['allocation_source'] ?? 'pagu') === 'net_reduction';
+        abort_unless(! $usesNetReduction || $this->isTransferRequester($request->user()), 403, 'Alokasi Pengurangan Bersih hanya dapat diajukan oleh KSP / Ka.Ins.');
+
         if ($data['jenis_permintaan'] === 'pergeseran' && empty($data['rkbu_id'])) {
             throw ValidationException::withMessages(['rkbu_id' => 'Pilih RKBU asal untuk permintaan pergeseran.']);
         }
@@ -309,6 +360,37 @@ class RkbuChangeRequestController extends Controller
         }
         if (! $this->subcategoriesForModule($data['module'])->where('id_sub_kategori_rkbu', $data['sub_kategori_rkbu_id'])->exists()) {
             throw ValidationException::withMessages(['sub_kategori_rkbu_id' => 'Subkategori tujuan tidak sesuai dengan modul RKBU yang dipilih.']);
+        }
+
+        $allocationAccountId = null;
+        $allocationSourceFunding = null;
+        if ($usesNetReduction) {
+            $paguService = app(PaguAnggaranService::class);
+            $allocationAccountId = $paguService->accountIdForSubcategory(
+                $yearId,
+                $data['sub_kategori_rkbu_id'],
+                $data['jenis_sumber_dana'],
+                null,
+            );
+            $pool = $this->availableNetReductionPools((string) $yearId)->first(fn ($candidate) =>
+                (string) $candidate['account_id'] === (string) ($data['allocation_account_id'] ?? '')
+                && (string) $candidate['account_id'] === (string) $allocationAccountId
+                && mb_strtolower($candidate['funding_source']) === mb_strtolower($data['jenis_sumber_dana'])
+                && (string) $candidate['source_rkbu_id'] === (string) ($data['allocation_source_rkbu_id'] ?? '')
+            );
+            if (! $pool) {
+                throw ValidationException::withMessages(['allocation_source_rkbu_id' => 'Sumber Pengurangan Bersih tidak tersedia untuk rekening belanja dan sumber dana tujuan.']);
+            }
+            if ((float) $data['nilai_anggaran_diminta'] > (float) $pool['available']) {
+                throw ValidationException::withMessages(['allocation_source_rkbu_id' => 'Nilai RKBU melebihi saldo Pengurangan Bersih yang tersedia.']);
+            }
+            $allocationSourceFunding = $pool['funding_source'];
+            $detailPayload['net_pool_allocation'] = true;
+            $detailPayload['allocation_account_id'] = (string) $allocationAccountId;
+            $detailPayload['allocation_funding_source'] = $allocationSourceFunding;
+            $detailPayload['allocation_amount'] = round((float) $data['nilai_anggaran_diminta'], 2);
+            $detailPayload['allocation_source_rkbu_id'] = (string) $pool['source_rkbu_id'];
+            $detailPayload['target_unit_id'] = $data['target_unit_id'] ?? $this->transferRequesterUnitId($request->user());
         }
 
         $sourceTotal = null;
@@ -420,7 +502,7 @@ class RkbuChangeRequestController extends Controller
         }
 
         try {
-            RkbuChangeRequest::create([
+            $createRequest = fn () => RkbuChangeRequest::create([
                 'tahun_anggaran_id' => $yearId,
                 'rkbu_id' => $data['rkbu_id'] ?? null,
                 'requested_by' => $request->user()->id,
@@ -433,13 +515,30 @@ class RkbuChangeRequestController extends Controller
                 'detail_payload' => $detailPayload ?: null,
                 'nilai_anggaran_diminta' => $data['nilai_anggaran_diminta'],
                 'nilai_anggaran_sebelum' => $sourceTotal,
-                'rekening_belanja_asal_id' => $sourceAccountId,
-                'jenis_sumber_dana_sebelum' => $sourceFundingSource,
+                'rekening_belanja_asal_id' => $allocationAccountId ?? $sourceAccountId,
+                'jenis_sumber_dana_sebelum' => $allocationSourceFunding ?? $sourceFundingSource,
                 'alasan' => $data['alasan'],
                 'surat_usulan_path' => $path,
                 'surat_usulan_name' => mb_substr(basename($file->getClientOriginalName()), 0, 255),
                 'status' => 'pending',
             ]);
+            if ($usesNetReduction) {
+                DB::transaction(function () use ($yearId, $createRequest, $data) {
+                    RkbuChangeRequest::query()->where('tahun_anggaran_id', $yearId)
+                        ->where('jenis_permintaan', 'paket_pergeseran')->lockForUpdate()->get();
+                    $poolStillAvailable = $this->availableNetReductionPools((string) $yearId)->first(fn ($candidate) =>
+                        (string) $candidate['account_id'] === (string) $data['allocation_account_id']
+                        && mb_strtolower($candidate['funding_source']) === mb_strtolower($data['jenis_sumber_dana'])
+                        && (string) $candidate['source_rkbu_id'] === (string) $data['allocation_source_rkbu_id']
+                    );
+                    if (! $poolStillAvailable || (float) $data['nilai_anggaran_diminta'] > (float) $poolStillAvailable['available']) {
+                        throw ValidationException::withMessages(['allocation_source_rkbu_id' => 'Saldo Pengurangan Bersih baru saja berubah. Muat ulang formulir sebelum mengirim kembali.']);
+                    }
+                    $createRequest();
+                });
+            } else {
+                $createRequest();
+            }
         } catch (\Throwable $exception) {
             Storage::disk('public')->delete($path);
             foreach ($detailFiles as $stored) Storage::disk('public')->delete($stored);
@@ -447,6 +546,149 @@ class RkbuChangeRequestController extends Controller
         }
 
         return redirect()->route('rkbu.change-requests.index')->with('success', 'Permintaan perubahan RKBU berhasil dikirim untuk konfirmasi.');
+    }
+
+    private function storeNetPoolShift(Request $request, string $yearId)
+    {
+        $this->authorizeRequester($request);
+        abort_unless($this->isTransferRequester($request->user()), 403, 'Alokasi Pengurangan Bersih hanya dapat diajukan oleh KSP / Ka.Ins.');
+        $data = $request->validate([
+            'module' => ['required', 'string', 'in:' . implode(',', array_keys(self::MODULES))],
+            'allocation_source_rkbu_id' => ['required', 'uuid', 'exists:rkbus,id'],
+            'allocation_account_id' => ['required', 'uuid'],
+            'jenis_sumber_dana' => ['required', 'in:BLUD,Non BLUD'],
+            'destination_lines' => ['required', 'array', 'min:1', 'max:20'],
+            'destination_lines.*.type' => ['required', 'in:existing,new'],
+            'destination_lines.*.detail_id' => ['required_if:destination_lines.*.type,existing', 'nullable', 'uuid'],
+            'destination_lines.*.additional_quantity' => ['required_if:destination_lines.*.type,existing', 'nullable', 'numeric', 'gt:0'],
+            'destination_lines.*.sub_kategori_rkbu_id' => ['required_if:destination_lines.*.type,new', 'nullable', 'uuid', 'exists:sub_kategori_rkbus,id_sub_kategori_rkbu'],
+            'destination_lines.*.nama_barang' => ['required_if:destination_lines.*.type,new', 'nullable', 'string', 'max:255'],
+            'destination_lines.*.spesifikasi' => ['nullable', 'string', 'max:5000'],
+            'destination_lines.*.target_unit_id' => ['required_if:destination_lines.*.type,new', 'nullable', 'uuid', 'exists:units,id'],
+            'destination_lines.*.amount' => ['required_if:destination_lines.*.type,new', 'nullable', 'numeric', 'gt:0', 'max:9999999999999999'],
+            'alasan' => ['required', 'string', 'max:5000'],
+            'surat_usulan' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+        ]);
+
+        $pool = $this->availableNetReductionPools($yearId)->first(fn ($candidate) =>
+            (string) $candidate['source_rkbu_id'] === (string) $data['allocation_source_rkbu_id']
+            && (string) $candidate['account_id'] === (string) $data['allocation_account_id']
+            && mb_strtolower($candidate['funding_source']) === mb_strtolower($data['jenis_sumber_dana'])
+        );
+        if (! $pool) throw ValidationException::withMessages(['allocation_source_rkbu_id' => 'Saldo Pengurangan Bersih untuk sumber tersebut sudah tidak tersedia.']);
+
+        $paguService = app(PaguAnggaranService::class);
+        $balanceService = app(UsulanBelanjaBalanceService::class);
+        $packageService = app(RkbuTransferPackageService::class);
+        $targetModel = self::MODULES[$data['module']]['model'];
+        $destinations = [];
+        $totalAmount = 0.0;
+        $seenTargets = [];
+        foreach ($data['destination_lines'] as $index => $line) {
+            if ($line['type'] === 'new') {
+                $subcategory = SubKategoriRkbu::query()->whereKey($line['sub_kategori_rkbu_id'])->firstOrFail();
+                $accountId = $paguService->accountIdForSubcategory($yearId, $subcategory->getKey(), $data['jenis_sumber_dana']);
+                $moduleAllowed = $this->subcategoriesForModule($data['module'])->where('id_sub_kategori_rkbu', $subcategory->getKey())->exists();
+                if (! $moduleAllowed || (string) $accountId !== (string) $pool['account_id']) {
+                    throw ValidationException::withMessages(["destination_lines.{$index}.sub_kategori_rkbu_id" => 'Subkategori draft harus menggunakan modul dan rekening yang sama dengan sumber saldo.']);
+                }
+                $unit = \App\Models\MasterBackend\SettingUser\Unit::query()->findOrFail($line['target_unit_id']);
+                $destinations[] = ['type' => 'new', 'amount' => round((float) $line['amount'], 2), 'subcategory_id' => $subcategory->getKey(), 'unit_id' => $unit->getKey(), 'name' => trim($line['nama_barang']), 'specification' => $line['spesifikasi'] ?? null];
+                $totalAmount += end($destinations)['amount'];
+                continue;
+            }
+            $detail = $targetModel::query()->with(['rkbu.sumberDana', 'rkbu.subKategoriRkbu'])->whereKey($line['detail_id'])
+                ->whereHas('rkbu', fn ($query) => $query->where('tahun_anggaran_id', $yearId)->where(fn ($approved) => $approved->where('status', 'approved')->orWhereHas('workflowInstances', fn ($workflow) => $workflow->where('status', 'approved'))))->firstOrFail();
+            $target = $detail->rkbu;
+            $balanceService->applyToDetail($detail);
+            $quantity = (float) $line['additional_quantity'];
+            if (! $target || (string) $paguService->resolveAccountId($target) !== (string) $pool['account_id'] || mb_strtolower((string) $target->sumberDana?->nama_sumber_dana) !== mb_strtolower($pool['funding_source']) || $quantity > (float) ($detail->sisa_vol_rkbu ?? $detail->jumlah_volume ?? 0)) {
+                throw ValidationException::withMessages(["destination_lines.{$index}.detail_id" => 'RKBU tujuan harus berada pada rekening dan sumber dana yang sama, serta memiliki volume tersedia.']);
+            }
+            if (in_array($data['module'], ['pegawai', 'persediaan'], true) && $quantity !== floor($quantity)) throw ValidationException::withMessages(["destination_lines.{$index}.additional_quantity" => 'Volume pegawai dan persediaan harus berupa bilangan bulat.']);
+            if (in_array($target->id, $seenTargets, true)) throw ValidationException::withMessages(["destination_lines.{$index}.detail_id" => 'RKBU yang sama hanya boleh dipilih satu kali.']);
+            $seenTargets[] = $target->id;
+            $amount = $packageService->calculateAdditionalAmount($data['module'], $detail, $quantity);
+            if (RkbuChangeRequest::query()->where('tahun_anggaran_id', $yearId)->where('jenis_permintaan', 'paket_pergeseran')->whereIn('status', ['pending', 'confirmed'])->whereHas('lines', fn ($query) => $query->where('line_type', 'destination')->where('rkbu_id', $target->id))->exists()) throw ValidationException::withMessages(["destination_lines.{$index}.detail_id" => 'RKBU tujuan sudah memiliki permintaan pergeseran yang masih aktif.']);
+            $destinations[] = ['type' => 'existing', 'amount' => $amount, 'quantity' => $quantity, 'target' => $target, 'detail' => $detail];
+            $totalAmount += $amount;
+        }
+        if ($totalAmount <= 0 || $totalAmount > (float) $pool['available'] + 0.005) throw ValidationException::withMessages(['destination_lines' => 'Total penambahan harus lebih dari nol dan tidak boleh melebihi saldo Pengurangan Bersih.']);
+
+        $source = Rkbu::query()->with(['sumberDana', 'subKategoriRkbu'])->findOrFail($pool['source_rkbu_id']);
+        $sourceModel = self::MODULES[$pool['source_module']]['model'];
+        $sourceDetail = $sourceModel::query()->where('rkbu_id', $source->id)->firstOrFail();
+        $balanceService->applyToDetail($sourceDetail);
+        $file = $request->file('surat_usulan');
+        $path = $file->store('rkbu-change-requests/' . $yearId, 'public');
+        if (! $path) throw ValidationException::withMessages(['surat_usulan' => 'Surat usulan gagal disimpan.']);
+
+        try {
+            DB::transaction(function () use ($yearId, $data, $request, $pool, $source, $sourceDetail, $totalAmount, $destinations, $file, $path, $packageService) {
+                RkbuChangeRequest::query()->where('tahun_anggaran_id', $yearId)
+                    ->where('jenis_permintaan', 'paket_pergeseran')->lockForUpdate()->get();
+                foreach ($destinations as $destination) {
+                    if ($destination['type'] !== 'existing') continue;
+                    if (RkbuChangeRequest::query()->where('tahun_anggaran_id', $yearId)->where('jenis_permintaan', 'paket_pergeseran')->whereIn('status', ['pending', 'confirmed'])
+                        ->whereHas('lines', fn ($query) => $query->where('line_type', 'destination')->where('rkbu_id', $destination['target']->id))->exists()) {
+                        throw ValidationException::withMessages(['destination_lines' => 'Salah satu RKBU tujuan baru saja terikat pada permintaan lain. Muat ulang sebelum mengirim.']);
+                    }
+                }
+                $latestPool = $this->availableNetReductionPools($yearId)->first(fn ($candidate) =>
+                    (string) $candidate['account_id'] === (string) $pool['account_id']
+                    && mb_strtolower($candidate['funding_source']) === mb_strtolower($pool['funding_source'])
+                    && (string) $candidate['source_rkbu_id'] === (string) $pool['source_rkbu_id']);
+                if (! $latestPool || $totalAmount > (float) $latestPool['available'] + 0.005) {
+                    throw ValidationException::withMessages(['destination_lines' => 'Saldo Pengurangan Bersih baru saja berubah. Muat ulang formulir.']);
+                }
+
+                $changeRequest = RkbuChangeRequest::query()->create([
+                    'tahun_anggaran_id' => $yearId,
+                    'rkbu_id' => $source->id,
+                    'requested_by' => $request->user()->id,
+                    'sub_kategori_rkbu_id' => $destinations[0]['type'] === 'existing' ? $destinations[0]['target']->sub_kategori_rkbu_id : $destinations[0]['subcategory_id'],
+                    'module' => $data['module'],
+                    'jenis_permintaan' => 'paket_pergeseran',
+                    'jenis_sumber_dana' => $pool['funding_source'],
+                    'nama_barang' => 'Alokasi Pengurangan Bersih',
+                    'spesifikasi' => null,
+                    'detail_payload' => [
+                        'net_pool_allocation' => true,
+                        'allocation_account_id' => (string) $pool['account_id'],
+                        'allocation_funding_source' => $pool['funding_source'],
+                        'allocation_amount' => $totalAmount,
+                    ],
+                    'nilai_anggaran_diminta' => $totalAmount,
+                    'rekening_belanja_asal_id' => $pool['account_id'],
+                    'jenis_sumber_dana_sebelum' => $pool['funding_source'],
+                    'alasan' => $data['alasan'],
+                    'surat_usulan_path' => $path,
+                    'surat_usulan_name' => mb_substr(basename($file->getClientOriginalName()), 0, 255),
+                    'status' => 'pending',
+                ]);
+
+                $changeRequest->lines()->create([
+                    'line_type' => 'source', 'rkbu_id' => $source->id,
+                    'sub_kategori_rkbu_id' => $source->sub_kategori_rkbu_id,
+                    'module' => $pool['source_module'], 'amount' => $totalAmount,
+                    'amount_before' => (float) $sourceDetail->total_anggaran,
+                    'detail_payload' => ['net_pool_source' => true, 'source_detail_id' => $sourceDetail->getKey()],
+                ]);
+                foreach ($destinations as $destination) {
+                    if ($destination['type'] === 'new') {
+                        $changeRequest->lines()->create(['line_type' => 'destination', 'destination_type' => 'new', 'sub_kategori_rkbu_id' => $destination['subcategory_id'], 'module' => $data['module'], 'amount' => $destination['amount'], 'detail_payload' => ['nama_barang' => $destination['name'], 'spesifikasi' => $destination['specification'], 'target_unit_id' => (string) $destination['unit_id']]]);
+                        continue;
+                    }
+                    $target = $destination['target']; $detail = $destination['detail'];
+                    $changeRequest->lines()->create(['line_type' => 'destination', 'destination_type' => 'existing', 'rkbu_id' => $target->id, 'sub_kategori_rkbu_id' => $target->sub_kategori_rkbu_id, 'module' => $data['module'], 'amount' => $destination['amount'], 'amount_before' => (float) $detail->total_anggaran, 'detail_payload' => ['target_detail_id' => $detail->getKey(), 'additional_quantity' => $destination['quantity'], 'formula_snapshot' => $packageService->formulaSnapshot($data['module'], $detail), 'target_unit_id' => (string) $target->unit_id]]);
+                }
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete($path);
+            throw $exception;
+        }
+
+        return redirect()->route('rkbu.change-requests.index')->with('success', 'Permintaan alokasi Pengurangan Bersih berhasil dikirim untuk konfirmasi.');
     }
 
     public function decide(Request $request, string $id, PaguAnggaranService $paguService)
@@ -609,6 +851,56 @@ class RkbuChangeRequestController extends Controller
         $user = $request->user();
         $isActiveOperator = $user->hasRole('Operator') && $user->status_edit === 'aktif';
         abort_unless($isActiveOperator || $this->isTransferRequester($user), 403, 'Pengajuan perubahan RKBU hanya dapat dibuat oleh KSP / Ka.Ins atau Operator aktif yang berwenang.');
+    }
+
+    private function availableNetReductionPools(string $yearId): \Illuminate\Support\Collection
+    {
+        $paguService = app(PaguAnggaranService::class);
+        $pools = [];
+        $processed = RkbuChangeRequest::query()
+            ->with(['lines.rkbu.sumberDana', 'lines.rkbu.unit', 'lines.rkbu.subKategoriRkbu'])
+            ->where('tahun_anggaran_id', $yearId)
+            ->where('jenis_permintaan', 'paket_pergeseran')
+            ->where('status', 'processed')->get();
+
+        foreach ($processed as $package) {
+            if (! empty($package->detail_payload['net_pool_allocation'])) continue;
+            $sourceLines = $package->lines->where('line_type', 'source');
+            $destinationLines = $package->lines->where('line_type', 'destination');
+            $sourceLine = $sourceLines->first(fn ($line) => $line->rkbu);
+            $accountId = $sourceLine?->rkbu ? $paguService->resolveAccountId($sourceLine->rkbu) : null;
+            if (! $accountId) continue;
+            $funding = (string) $package->jenis_sumber_dana;
+            $key = $accountId . '|' . mb_strtolower($funding);
+            $pools[$key] ??= [
+                'account_id' => (string) $accountId,
+                'funding_source' => $funding,
+                'source_rkbu_id' => (string) $sourceLine->rkbu_id,
+                'source_module' => (string) $sourceLine->module,
+                'source_name' => $sourceLine->rkbu?->nomor_rkbu ?? 'RKBU sumber',
+                'source_unit' => $sourceLine->rkbu?->unit?->nama_unit ?? 'Unit sumber',
+                'reduction' => 0.0,
+                'addition' => 0.0,
+                'reserved' => 0.0,
+            ];
+            $pools[$key]['reduction'] += (float) $sourceLines->sum('amount');
+            $pools[$key]['addition'] += (float) $destinationLines->sum('amount');
+        }
+
+        $allocations = RkbuChangeRequest::query()
+            ->where('tahun_anggaran_id', $yearId)
+            ->whereIn('status', ['pending', 'confirmed', 'processed'])->get();
+        foreach ($allocations as $allocation) {
+            $payload = (array) ($allocation->detail_payload ?? []);
+            if (empty($payload['net_pool_allocation'])) continue;
+            $key = ($payload['allocation_account_id'] ?? '') . '|' . mb_strtolower((string) ($payload['allocation_funding_source'] ?? ''));
+            if (isset($pools[$key])) $pools[$key]['reserved'] += (float) ($payload['allocation_amount'] ?? 0);
+        }
+
+        return collect($pools)->map(function (array $pool) {
+            $pool['available'] = max(0, round($pool['reduction'] - $pool['addition'] - $pool['reserved'], 2));
+            return $pool;
+        })->filter(fn ($pool) => $pool['available'] > 0.005)->values();
     }
 
     private function canReview($user): bool

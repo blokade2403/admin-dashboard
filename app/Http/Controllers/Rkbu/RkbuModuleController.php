@@ -309,7 +309,7 @@ class RkbuModuleController extends Controller
             // $sumberDana = SumberDana::query()->firstOrFail();
             $sumberDana = SumberDana::where('nama_sumber_dana', $changeRequest?->jenis_sumber_dana ?? 'BLUD')->firstOrFail();
             $tahunAnggaranId = Session::get('tahun_anggaran_id');
-            $unitId = Session::get('unit_id');
+            $unitId = data_get($changeRequest?->detail_payload, 'target_unit_id') ?? Session::get('unit_id');
 
             abort_if(! $tahunAnggaranId || ! $unitId, 422, 'Tahun anggaran atau unit kerja belum dipilih.');
 
