@@ -252,9 +252,9 @@
 
     <table class="report">
         <colgroup>
-            <col style="width: 58%">
-            <col style="width: 21%">
-            <col style="width: 21%">
+            <col style="width: 48%">
+            <col style="width: 26%">
+            <col style="width: 26%">
         </colgroup>
         <thead>
             <tr>

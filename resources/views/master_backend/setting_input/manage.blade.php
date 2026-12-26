@@ -167,10 +167,11 @@
 
         @if ($config === 'pagu_subkategori')
             <section class="pagu-source-summary" aria-labelledby="paguSourceSummaryTitle">
-                <div class="pagu-summary-heading">
+                <div class="pagu-summary-heading" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 24px;border-bottom:1px solid #edf1f6">
                     <h2 id="paguSourceSummaryTitle">Ringkasan per Sumber Dana</h2>
-                    <div class="pagu-summary-actions">
+                    <div class="pagu-summary-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                         <a class="pagu-pdf-btn is-blud"
+                           style="display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid #bfdbfe;border-radius:10px;background:#eff6ff;color:#1d4ed8;font:700 12px Inter,'Segoe UI',sans-serif;text-decoration:none;white-space:nowrap"
                            href="{{ route('pagu_subkategori.print_pdf', ['source' => 'BLUD', 'tahun_anggaran_id' => $yearId]) }}"
                            target="_blank" rel="noopener">
                             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="display:block;width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">
@@ -181,6 +182,7 @@
                             <span>Print PDF BLUD</span>
                         </a>
                         <a class="pagu-pdf-btn is-non-blud"
+                           style="display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid #fde68a;border-radius:10px;background:#fffbeb;color:#b45309;font:700 12px Inter,'Segoe UI',sans-serif;text-decoration:none;white-space:nowrap"
                            href="{{ route('pagu_subkategori.print_pdf', ['source' => 'Non BLUD', 'tahun_anggaran_id' => $yearId]) }}"
                            target="_blank" rel="noopener">
                             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="display:block;width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">
