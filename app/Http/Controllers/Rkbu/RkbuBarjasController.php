@@ -98,6 +98,7 @@ class RkbuBarjasController extends Controller
                         ->orWhereHas('creator', fn ($user) => $user->where('nama', 'like', $like)));
             });
         }
+        $totalShownValue = (clone $listQuery)->sum('total_anggaran');
         $perPageInput = $request->validate(['per_page' => 'nullable|integer|in:10,25,50']);
         $perPage = (int) ($perPageInput['per_page'] ?? 10);
         $rkbubarjas = $listQuery->latest('rkbu_detail_barjass.created_at')->paginate($perPage)->withQueryString();
@@ -144,6 +145,7 @@ class RkbuBarjasController extends Controller
             'search' => $search,
             'totalItems' => $totalItems,
             'totalValue' => $totalValue,
+            'totalShownValue' => $totalShownValue,
             'statusCounts' => $statusCounts,
         ]);
     }

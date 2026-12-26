@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 @section('title', 'RKBU Barjas')
 @section('breadcrumb', 'Perencanaan / RKBU Barjas')
-@push('styles')<link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261213-1"><link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261213-1">@endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261213-1"><link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261213-1"><link rel="stylesheet" href="{{ asset('css/rkbu-visible-total.css') }}?v=20261226-1">@endpush
 @section('content')
 @php
     $approvedCount = (int) ($statusCounts['approved'] ?? 0);
@@ -35,7 +35,7 @@
         <article><div><small>Menunggu / revisi</small><b class="rb-kpi-icon amber">◷</b></div><strong class="amber-text">{{ number_format($pendingCount) }} Item</strong><footer><span>Tindak lanjut:</span><b>Periksa status tiap usulan</b></footer></article>
     </section>
     <section class="rb-table-panel">
-        <header class="rb-table-heading"><div><h2>RKBU Barjas</h2><span>TA {{ session('tahun_anggaran', 'Aktif') }}{{ session('fase_tahun_anggaran') ? ' - ' . session('fase_tahun_anggaran') : '' }}</span></div><details class="rb-export"><summary>⇩ Ekspor &amp; Template <span>⌄</span></summary><div><a href="{{ route('rkbu.barjas.print', request()->query()) }}" target="_blank" rel="noopener">Cetak PDF sesuai filter</a><a href="{{ route('rkbu.barjas.excel', request()->query()) }}">Unduh Excel sesuai filter</a>@if($canImport)<a href="{{ route('rkbu.barjas.template') }}">Unduh Template CSV</a><button type="button" data-open-rkbu-import>Import Data</button>@endif</div></details></header>
+        <header class="rb-table-heading"><div><h2>RKBU Barjas</h2><span>TA {{ session('tahun_anggaran', 'Aktif') }}{{ session('fase_tahun_anggaran') ? ' - ' . session('fase_tahun_anggaran') : '' }}</span></div><div class="rb-table-tools"><div class="rb-visible-total" aria-live="polite"><span>Total tampil</span><strong>Rp {{ number_format((float) $totalShownValue, 0, ',', '.') }}</strong><small>{{ number_format((int) $rkbubarjas->total(), 0, ',', '.') }} data sesuai filter</small></div><details class="rb-export"><summary>⇩ Ekspor &amp; Template <span>⌄</span></summary><div><a href="{{ route('rkbu.barjas.print', request()->query()) }}" target="_blank" rel="noopener">Cetak PDF sesuai filter</a><a href="{{ route('rkbu.barjas.excel', request()->query()) }}">Unduh Excel sesuai filter</a>@if($canImport)<a href="{{ route('rkbu.barjas.template') }}">Unduh Template CSV</a><button type="button" data-open-rkbu-import>Import Data</button>@endif</div></details></div></header>
         <form method="get" action="{{ route('rkbu.barjas.index') }}" class="rb-filter-form {{ auth()->user()->hasRole('Super Admin') ? 'has-user-filter' : '' }}">
             @if(request()->filled('q'))<input type="hidden" name="q" value="{{ request('q') }}">@endif
             @if(request()->filled('per_page'))<input type="hidden" name="per_page" value="{{ request('per_page') }}">@endif

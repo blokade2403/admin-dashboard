@@ -209,7 +209,7 @@ class RkbuModuleController extends Controller
 
         $model = $config['model'];
 
-        $records = $this->visibleRecords($module)
+        $recordsQuery = $this->visibleRecords($module)
             ->when($selectedSubcategory, fn(Builder $query) => $query->whereHas(
                 'rkbu',
                 fn(Builder $rkbuQuery) => $rkbuQuery->where('sub_kategori_rkbu_id', $selectedSubcategory)
@@ -237,7 +237,9 @@ class RkbuModuleController extends Controller
             })
             ->with(['rkbu.subKategoriRkbu.positionSubKategoriRkbus', 'rkbu.unit', 'rkbu.sumberDana', 'rkbu.creator.assignments'])
             ->when($filters['approval_status'] ?? null, fn(Builder $query, $status) => $query->whereHas('rkbu', fn(Builder $rkbu) => $rkbu->where('status', $status)))
-            ->latest()
+            ->latest();
+        $totalValue = (clone $recordsQuery)->sum('total_anggaran');
+        $records = $recordsQuery
             ->paginate((int) $request->input('per_page', 15) === 25 ? 25 : ((int) $request->input('per_page', 15) === 50 ? 50 : 15))
             ->withQueryString();
 
@@ -259,7 +261,7 @@ class RkbuModuleController extends Controller
             $record->can_manage_current_position = $this->canManageAllRecords() || $this->hasMatchingActivePosition($record->rkbu);
         });
 
-        return view('rkbu.modules.index', compact('config', 'records', 'subcategories', 'selectedSubcategory', 'filters'), [
+        return view('rkbu.modules.index', compact('config', 'records', 'subcategories', 'selectedSubcategory', 'filters', 'totalValue'), [
             'title' => $config['title'],
             'routePrefix' => 'rkbu.' . $config['route'],
             'sumberDanaOptions' => SumberDana::query()->orderBy('nama_sumber_dana')->get(),

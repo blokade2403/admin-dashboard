@@ -4,6 +4,7 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261213-1">
     <link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261213-1">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-visible-total.css') }}?v=20261226-1">
     @if (is_file(public_path('css/rkbu-modules.css')))
         <link rel="stylesheet" href="{{ asset('css/rkbu-modules.css') }}?v=20261212-4">
     @else
@@ -56,7 +57,7 @@
         </section>
 
         <section class="rb-table-panel">
-            <header class="rb-table-heading"><div><h2>{{ $config['title'] }}</h2><span>TA {{ session('tahun_anggaran', 'Aktif') }}{{ session('fase_tahun_anggaran') ? ' - ' . session('fase_tahun_anggaran') : '' }}</span></div>@if($canImport || in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true))<details class="rb-export"><summary>⇩ Ekspor &amp; Template <span>⌄</span></summary><div>@unless($isPegawai)<a href="{{ route($route . '.print', request()->query()) }}" target="_blank" rel="noopener">Cetak PDF sesuai filter</a><a href="{{ route($route . '.excel', request()->query()) }}">Unduh Excel sesuai filter</a>@endunless @if($canImport)<a href="{{ route($templateRoute) }}">Unduh Template CSV</a><button type="button" data-open-rkbu-import>Import Data</button>@endif</div></details>@endif</header>
+            <header class="rb-table-heading"><div><h2>{{ $config['title'] }}</h2><span>TA {{ session('tahun_anggaran', 'Aktif') }}{{ session('fase_tahun_anggaran') ? ' - ' . session('fase_tahun_anggaran') : '' }}</span></div><div class="rb-table-tools"><div class="rb-visible-total" aria-live="polite"><span>Total tampil</span><strong>Rp {{ number_format((float) $totalValue, 0, ',', '.') }}</strong><small>{{ number_format((int) $records->total(), 0, ',', '.') }} data sesuai filter</small></div>@if($canImport || in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true))<details class="rb-export"><summary>⇩ Ekspor &amp; Template <span>⌄</span></summary><div>@unless($isPegawai)<a href="{{ route($route . '.print', request()->query()) }}" target="_blank" rel="noopener">Cetak PDF sesuai filter</a><a href="{{ route($route . '.excel', request()->query()) }}">Unduh Excel sesuai filter</a>@endunless @if($canImport)<a href="{{ route($templateRoute) }}">Unduh Template CSV</a><button type="button" data-open-rkbu-import>Import Data</button>@endif</div></details>@endif</div></header>
             <form method="get" action="{{ route($route . '.index') }}" class="rb-filter-form {{ in_array($config['route'], ['persediaan', 'modal_kantor', 'modal_alkes'], true) && auth()->user()->hasRole('Super Admin') ? 'has-user-filter' : '' }}">
                 @if (request()->filled('q'))<input type="hidden" name="q" value="{{ request('q') }}">@endif
                 @if (request()->filled('per_page'))<input type="hidden" name="per_page" value="{{ request('per_page') }}">@endif
