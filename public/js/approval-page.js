@@ -357,6 +357,8 @@ document.addEventListener('DOMContentLoaded', () => {
             } else payload.data.forEach((row, index) => rowsNode.append(buildRow(row, index)));
             setText(document.querySelector('#approvalPendingCount'), numberFormat.format(payload.data.filter(row => row.status === 'pending').length));
             const end = Math.min(state.start + state.length, state.filtered);
+            setText(document.querySelector('#approvalVisibleTotal'), money(payload.totalValueFiltered));
+            setText(document.querySelector('#approvalVisibleCount'), numberFormat.format(state.filtered));
             setText(document.querySelector('#approvalCount'), `${numberFormat.format(state.filtered)} usulan`);
             setText(document.querySelector('#approvalFilteredCount'), numberFormat.format(state.filtered));
             setText(document.querySelector('#paginationInfo'), state.filtered ? `Menampilkan ${numberFormat.format(state.start + 1)}–${numberFormat.format(end)} dari ${numberFormat.format(state.filtered)} usulan` : 'Tidak ada usulan untuk filter ini');
@@ -368,6 +370,8 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             rowsNode.replaceChildren(); const td = document.createElement('td'); td.colSpan = 7;
             const errorCard = document.createElement('div'); errorCard.className = 'approval-empty is-error'; errorCard.textContent = error.message || 'Terjadi kesalahan saat memuat data.';
+            setText(document.querySelector('#approvalVisibleTotal'), money(0));
+            setText(document.querySelector('#approvalVisibleCount'), numberFormat.format(0));
             td.append(errorCard); rowsNode.append(td); notice(errorCard.textContent, 'error');
         } finally { state.busy = false; document.querySelector('#refreshApprovals')?.classList.remove('is-loading'); }
     };

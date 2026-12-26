@@ -230,12 +230,17 @@ class PaguAnggaranService
             ->get()
             ->filter(fn (Rkbu $item) => $this->rkbuMatchesFundingSource($item, $source))
             ->sum(fn (Rkbu $item) => $this->detailTotal($item));
-        $currentTotal = $this->detailTotal($rkbu);
-        $required = $reserved + $currentTotal;
+        // Compare whole cents so harmless floating point residue does not
+        // reject a submission whose displayed amount exactly matches its pagu.
+        $paguCents = (int) round((float) $pagu * 100);
+        $reservedCents = (int) round($reserved * 100);
+        $currentCents = (int) round($this->detailTotal($rkbu) * 100);
+        $remainingCents = max(0, $paguCents - $reservedCents);
 
-        if ($required > (float) $pagu) {
-            $remaining = max(0, (float) $pagu - $reserved);
-            $shortfall = max(0, $currentTotal - $remaining);
+        if ($reservedCents + $currentCents > $paguCents) {
+            $remaining = $remainingCents / 100;
+            $shortfall = max(0, $currentCents - $remainingCents) / 100;
+            $currentTotal = $currentCents / 100;
             throw new \RuntimeException('Pengajuan ditolak: sisa pagu subkategori untuk pengajuan Rp ' . number_format($remaining, 0, ',', '.') . ', sedangkan total RKBU ini Rp ' . number_format($currentTotal, 0, ',', '.') . '. Kekurangan pagu Rp ' . number_format($shortfall, 0, ',', '.') . '.');
         }
     }

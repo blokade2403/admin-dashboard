@@ -1,4 +1,4 @@
-﻿@extends('layouts.admin')
+@extends('layouts.admin')
 @section('title', $approvalType === 'paket_pergeseran' ? 'Approval Usulan Pergeseran' : 'Approval RKBU')
 @section('breadcrumb', 'Validasi / Approval Saya')
 @section('content')
@@ -61,7 +61,7 @@
     <section class="approval-budget-banner"><div class="budget-banner-icon"><svg><use href="#icon-receipt"/></svg></div><div class="budget-banner-copy"><span>REKENING BELANJA AKTIF</span><strong>{{ count($summaryRows) }} rekening pagu pada modul ini</strong><small>Total disetujui Rp {{ number_format($approvedTotal, 0, ",", ".") }} dari Rp {{ number_format($paguTotal, 0, ",", ".") }}.</small></div><a href="{{ route('monitoring-anggaran.keseluruhan') }}">Lihat ringkasan pagu <svg><use href="#icon-chevron-right"/></svg></a></section>
 
     <section class="approval-list-panel">
-        <div class="approval-list-heading"><div><span class="approval-kicker">ALUR VALIDASI</span><h2>{{ $approvalType === 'paket_pergeseran' ? 'Paket Pergeseran' : 'Approval RKBU' }} <span class="year-chip">Tahun Anggaran {{ session('tahun_anggaran', 'Aktif') }}</span></h2></div><div class="approval-list-actions"><button class="approval-print-link" type="button" id="resetApprovalFilters"><svg><use href="#icon-refresh"/></svg>Reset Filter</button><button class="approval-refresh" type="button" id="refreshApprovals"><svg><use href="#icon-refresh"/></svg><span>Muat ulang</span></button></div></div>
+        <div class="approval-list-heading"><div><span class="approval-kicker">ALUR VALIDASI</span><h2>{{ $approvalType === 'paket_pergeseran' ? 'Paket Pergeseran' : 'Approval RKBU' }} <span class="year-chip">Tahun Anggaran {{ session('tahun_anggaran', 'Aktif') }}</span></h2></div><div class="approval-list-actions"><div class="rb-visible-total" aria-live="polite"><span>Total tampil</span><strong id="approvalVisibleTotal">Rp 0</strong><small><b id="approvalVisibleCount">0</b> data sesuai filter</small></div><button class="approval-print-link" type="button" id="resetApprovalFilters"><svg><use href="#icon-refresh"/></svg>Reset Filter</button><button class="approval-refresh" type="button" id="refreshApprovals"><svg><use href="#icon-refresh"/></svg><span>Muat ulang</span></button></div></div>
         <input type="hidden" id="filterModule" value="{{ $module }}">
         <div class="approval-filter-grid">
             <label><span>Unit kerja</span><select id="filterUnit" data-searchable><option value="">Semua unit kerja</option>@foreach($units as $unit)<option value="{{ $unit->id }}">{{ $unit->nama_unit }}</option>@endforeach</select></label>
@@ -89,7 +89,8 @@
 @endsection
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/approval-page.css') }}?v=11">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-visible-total.css') }}?v=20261226-1">
 @endpush
 @push('scripts')
-    <script src="{{ asset('js/approval-page.js') }}?v=10" defer></script>
+    <script src="{{ asset('js/approval-page.js') }}?v=11" defer></script>
 @endpush

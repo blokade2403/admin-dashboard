@@ -23,6 +23,7 @@ class WorkflowApprovalDataTable
                 'draw' => (int) $request->input('draw', 0),
                 'recordsTotal' => 0,
                 'recordsFiltered' => 0,
+                'totalValueFiltered' => 0,
                 'data' => [],
                 'filterOptions' => [
                     'units' => [], 'sources' => [], 'hasMissingSource' => false,
@@ -157,6 +158,7 @@ class WorkflowApprovalDataTable
         }
 
         $recordsFiltered = (clone $data)->count();
+        $totalValueFiltered = $this->filteredTotalAmount($data, $module, $approvalType);
         $start = max(0, min((int) $request->input('start', 0), 500000));
         $length = (int) $request->input('length', 10);
         $length = in_array($length, [10, 25, 50], true) ? $length : 10;
@@ -172,9 +174,58 @@ class WorkflowApprovalDataTable
             'draw' => (int) $request->input('draw', 0),
             'recordsTotal' => $recordsTotal,
             'recordsFiltered' => $recordsFiltered,
+            'totalValueFiltered' => $totalValueFiltered,
             'data' => $rows->values()->map(fn ($row, $index) => $this->formatApprovalRow($row, $start + $index + 1, $module, $isSuperAdmin, $assignments))->all(),
             'filterOptions' => $this->availableFilterOptions($module, $isSuperAdmin, $assignments, $approvalType),
         ]);
+    }
+
+    private function filteredTotalAmount(Builder $approvals, string $module, string $approvalType): float
+    {
+        $workflowInstanceIds = (clone $approvals)
+            ->select('approvals.workflow_instance_id')
+            ->distinct();
+
+        if ($approvalType === 'paket_pergeseran') {
+            $requestIds = DB::table('workflow_instances as total_workflow_instances')
+                ->whereIn('total_workflow_instances.id', $workflowInstanceIds)
+                ->whereNotNull('total_workflow_instances.rkbu_change_request_id')
+                ->select('total_workflow_instances.rkbu_change_request_id')
+                ->distinct();
+
+            return (float) DB::table('rkbu_change_request_lines')
+                ->whereIn('rkbu_change_request_id', $requestIds)
+                ->sum('amount');
+        }
+
+        $rkbuIds = DB::table('workflow_instances as total_workflow_instances')
+            ->whereIn('total_workflow_instances.id', $workflowInstanceIds)
+            ->whereNotNull('total_workflow_instances.dokumen_id')
+            ->select('total_workflow_instances.dokumen_id')
+            ->distinct();
+        $detailTables = match ($module) {
+            'barjas' => ['rkbu_detail_barjass'],
+            'pegawai' => ['rkbu_detail_pegawais'],
+            'persediaan' => ['rkbu_detail_persediaans'],
+            'modal-kantor' => ['rkbu_detail_modals'],
+            'modal-alkes' => ['rkbu_detail_modal_alkes', 'rkbu_detail_modals'],
+            'modal' => ['rkbu_detail_modals', 'rkbu_detail_modal_alkes'],
+            default => [
+                'rkbu_detail_barjass',
+                'rkbu_detail_pegawais',
+                'rkbu_detail_persediaans',
+                'rkbu_detail_modals',
+                'rkbu_detail_modal_alkes',
+            ],
+        };
+
+        $total = 0.0;
+        foreach ($detailTables as $table) {
+            $ids = clone $rkbuIds;
+            $total += (float) DB::table($table)->whereIn('rkbu_id', $ids)->sum('total_anggaran');
+        }
+
+        return $total;
     }
 
     private function availableFilterOptions(string $module, bool $isSuperAdmin, ?Collection $assignments, string $approvalType): array
