@@ -277,13 +277,24 @@ document.addEventListener('DOMContentLoaded', () => {
             identity.append(checkCell.firstElementChild);
             const index = document.createElement('span'); index.className = 'transfer-card-index'; index.textContent = `#${state.start + rowIndex + 1}`; identity.append(index);
             const heading = document.createElement('div'); heading.className = 'transfer-card-title';
-            heading.append(chips);
+            const topLine = document.createElement('div'); topLine.className = 'transfer-card-topline';
+            const rkbuChip = chips.querySelector('.meta-chip');
+            if (rkbuChip) rkbuChip.textContent = rkbuChip.textContent.replace(/^Nomor RKBU:\s*/i, '');
+            if (row.transfer_number) {
+                const transferMeta = document.createElement('div'); transferMeta.className = 'transfer-card-meta';
+                const transferNumber = document.createElement('strong'); transferNumber.className = 'transfer-card-number'; transferNumber.textContent = row.transfer_number; transferMeta.append(transferNumber);
+                if (row.transfer_date) { const transferDate = document.createElement('span'); transferDate.className = 'transfer-card-date'; transferDate.textContent = row.transfer_date; transferMeta.append(transferDate); }
+                topLine.append(transferMeta);
+            }
+            topLine.append(chips);
+            const currentStatus = document.createElement('span'); currentStatus.className = 'transfer-current-status'; currentStatus.textContent = statusLabels[row.status] || 'Menunggu Persetujuan';
+            topLine.append(currentStatus);
+            heading.append(topLine);
             const titleLine = document.createElement('div'); titleLine.className = 'transfer-card-title-line'; titleLine.append(title);
             if (description.textContent) { const separator = document.createElement('span'); separator.textContent = '·'; separator.className = 'transfer-title-separator'; titleLine.append(separator, description); }
             heading.append(titleLine);
             if (category.textContent) heading.append(category);
-            const currentStatus = document.createElement('span'); currentStatus.className = 'transfer-current-status'; currentStatus.textContent = statusLabels[row.status] || 'Menunggu Persetujuan';
-            identity.append(heading, currentStatus);
+            identity.append(heading);
             const actionButtons = [...actions.querySelectorAll('button')];
             actionButtons.forEach(button => {
                 const label = button.title === 'Setujui usulan' ? 'Setujui' : button.title === 'Tolak usulan' ? 'Tolak' : 'Detail approval';

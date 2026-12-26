@@ -386,6 +386,12 @@ class WorkflowApprovalDataTable
             'DT_RowIndex' => $index,
             'id' => (string) $row->id,
             'rkbu_id' => (string) ($rkbu?->id ?? ''),
+            'transfer_number' => $changeRequest?->jenis_permintaan === 'paket_pergeseran'
+                ? 'PR-' . strtoupper(substr((string) $changeRequest->id, 0, 8))
+                : null,
+            'transfer_date' => $changeRequest?->jenis_permintaan === 'paket_pergeseran'
+                ? $changeRequest->created_at?->format('d/m/Y H:i')
+                : null,
             'status' => (string) $row->status,
             'checkbox' => $checkbox,
             'nama_komponen' => $componentHtml,
@@ -414,7 +420,8 @@ class WorkflowApprovalDataTable
 
         foreach ([['Pengurangan dari Sumber', $sources, 'source'], ['Penambahan ke Tujuan', $destinations, 'destination']] as [$heading, $lines, $kind]) {
             $panelClass = $kind === 'source' ? 'transfer-panel-source' : 'transfer-panel-destination';
-            $html .= '<section class="transfer-panel ' . $panelClass . '"><div class="transfer-panel-heading"><h4>' . e($heading) . '</h4><span>' . $lines->count() . ' item</span></div>';
+            $sideTotal = (float) $lines->sum('amount');
+            $html .= '<section class="transfer-panel ' . $panelClass . '"><div class="transfer-panel-heading"><h4>' . e($heading) . '</h4><span>' . $lines->count() . ' item</span></div><div class="transfer-panel-items">';
             foreach ($lines as $index => $line) {
                 $rkbu = $line->rkbu ?? $line->createdRkbu;
                 $snapshot = (array) ($line->detail_payload['formula_snapshot'] ?? []);
@@ -461,11 +468,11 @@ class WorkflowApprovalDataTable
                     . ($kind === 'source' ? '<div class="transfer-line-subtotal">Total dikurangi <strong>−Rp ' . number_format($amount, 0, ',', '.') . '</strong></div>' : '')
                     . '</article>';
             }
-            $html .= '</section>';
+            $html .= '</div><div class="transfer-panel-total"><span>' . ($kind === 'source' ? 'Total dikurangi' : 'Total ditambahkan') . '</span><strong>' . ($kind === 'source' ? '−' : '+') . 'Rp ' . number_format($sideTotal, 0, ',', '.') . '</strong></div></section>';
         }
 
         $requesterName = $changeRequest->requester?->nama ?? 'Pengusul';
-        $submittedAt = $changeRequest->created_at?->format('Y-m-d H:i') ?? 'Waktu tidak tersedia';
+        $submittedAt = $changeRequest->created_at?->format('d/m/Y H:i') ?? 'Waktu tidak tersedia';
         $html .= '</div><footer class="transfer-summary-footer"><div class="transfer-requester"><span>' . e(mb_strtoupper(mb_substr($requesterName, 0, 2))) . '</span><div><strong>Pengusul: ' . e($requesterName) . '</strong><small>' . e($submittedAt) . ' · ID: ' . e(substr((string) $changeRequest->id, 0, 13)) . '</small></div></div>'
             . '<div class="transfer-summary-value transfer-red"><small>Total Pengurangan</small><strong>Rp ' . number_format($totalReduction, 0, ',', '.') . '</strong></div>'
             . '<div class="transfer-summary-value transfer-green"><small>Total Penambahan</small><strong>Rp ' . number_format($totalAddition, 0, ',', '.') . '</strong></div>'

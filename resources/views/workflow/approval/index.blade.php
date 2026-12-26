@@ -8,7 +8,7 @@
     $approvedTotal = $summaryRows->sum('approved_total');
     $remainingTotal = $summaryRows->sum('selisih');
 @endphp
-<div class="approval-page" id="approvalApp" data-module="{{ $module }}" data-approval-type="{{ $approvalType }}" data-list-url="{{ route('workflowapproval.data', ['approval_type' => $approvalType]) }}" data-bulk-url="{{ route('workflowapproval.bulk-action') }}" data-tag-preview-url="{{ route('workflowapproval.bulk-tagging.preview') }}" data-tag-url="{{ route('workflowapproval.bulk-tagging') }}" data-approve-template="{{ route('workflowapproval.approve', ['id' => '__APPROVAL_ID__']) }}" data-revision-template="{{ route('workflowapproval.revision', ['id' => '__APPROVAL_ID__']) }}" data-reject-template="{{ route('workflowapproval.reject', ['id' => '__APPROVAL_ID__']) }}" data-is-super-admin="{{ $isSuperAdmin ? '1' : '0' }}" data-can-tag="{{ auth()->user()->hasRole('Super Admin') ? '1' : '0' }}">
+<div @class(['approval-page', 'is-transfer-approval' => $approvalType === 'paket_pergeseran']) id="approvalApp" data-module="{{ $module }}" data-approval-type="{{ $approvalType }}" data-list-url="{{ route('workflowapproval.data', ['approval_type' => $approvalType]) }}" data-bulk-url="{{ route('workflowapproval.bulk-action') }}" data-tag-preview-url="{{ route('workflowapproval.bulk-tagging.preview') }}" data-tag-url="{{ route('workflowapproval.bulk-tagging') }}" data-approve-template="{{ route('workflowapproval.approve', ['id' => '__APPROVAL_ID__']) }}" data-revision-template="{{ route('workflowapproval.revision', ['id' => '__APPROVAL_ID__']) }}" data-reject-template="{{ route('workflowapproval.reject', ['id' => '__APPROVAL_ID__']) }}" data-is-super-admin="{{ $isSuperAdmin ? '1' : '0' }}" data-can-tag="{{ auth()->user()->hasRole('Super Admin') ? '1' : '0' }}">
     <div class="approval-page-heading">
         <div class="approval-title-wrap"><span class="approval-title-icon"><svg><use href="#icon-clipboard-check"/></svg></span><div><div class="approval-title-line"><h1>{{ $approvalType === 'paket_pergeseran' ? 'Approval Usulan Pergeseran' : 'Approval Saya' }}</h1><span class="approval-count" id="approvalCount">Mengambil dataâ€¦</span></div><p>{{ $approvalType === 'paket_pergeseran' ? 'Tinjau dan setujui paket pergeseran RKBU sesuai tahapan workflow.' : 'Tinjau usulan RKBU dan proses persetujuan sesuai kewenangan Anda.' }}</p></div></div>
         <div class="approval-heading-actions">
@@ -88,8 +88,8 @@
 @endif
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/approval-page.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('css/approval-page.css') }}?v=11">
 @endpush
 @push('scripts')
-    <script src="{{ asset('js/approval-page.js') }}?v=8" defer></script>
+    <script src="{{ asset('js/approval-page.js') }}?v=10" defer></script>
 @endpush
