@@ -76,6 +76,12 @@ class RkbuTransferPackageController extends Controller
                 });
         }
         app(UsulanBelanjaBalanceService::class)->applyToCollection($records);
+        $sourceUnitIds = $this->requesterScopeUnitIds($request);
+        $packageMode = $request->query('mode') === 'lintas-unit' ? 'lintas_unit' : 'dalam_cakupan';
+        $sourceRecords = $records
+            ->filter(fn ($record) => $record->rkbu
+                && in_array((string) $record->rkbu->unit_id, $sourceUnitIds, true))
+            ->values();
         $defaultModule = old('module');
         if (! $defaultModule || ! $records->contains(fn ($record) => $record->request_module === $defaultModule)) {
             $defaultModule = $records->first()?->request_module ?? 'barjas';
@@ -101,6 +107,9 @@ class RkbuTransferPackageController extends Controller
         return view('rkbu.change-requests.package-create', [
             'modules' => self::MODULES,
             'records' => $records,
+            'sourceRecords' => $sourceRecords,
+            'destinationRecords' => $packageMode === 'lintas_unit' ? $records : $sourceRecords,
+            'packageMode' => $packageMode,
             'defaultModule' => $defaultModule,
             'assignedUnitId' => $unitId,
             'subcategories' => $subcategories,
@@ -116,6 +125,7 @@ class RkbuTransferPackageController extends Controller
         abort_unless($yearId && $paguService->phaseOrder($yearId) >= 2, 403);
         $requesterUnitId = $this->requesterUnitId($request);
         abort_unless($requesterUnitId, 403, 'Unit pada assignment KSP / Ka.Ins belum tersedia.');
+        $requesterScopeUnitIds = $this->requesterScopeUnitIds($request);
 
         $sourceLines = collect($request->input('source_lines', []))
             ->filter(fn ($line) => is_array($line) && (
@@ -140,6 +150,7 @@ class RkbuTransferPackageController extends Controller
         $request->merge(['source_lines' => $sourceLines, 'destination_lines' => $destinationLines]);
 
         $data = $request->validate([
+            'package_mode' => ['required', Rule::in(['dalam_cakupan', 'lintas_unit'])],
             'module' => ['required', Rule::in(array_keys(self::MODULES))],
             'jenis_sumber_dana' => ['required', Rule::in(['BLUD', 'Non BLUD'])],
             'alasan' => ['required', 'string', 'max:5000'],
@@ -225,6 +236,11 @@ class RkbuTransferPackageController extends Controller
             if (! $source || ! $detail) {
                 throw ValidationException::withMessages(["source_lines.{$index}.detail_id" => 'Detail RKBU sumber tidak ditemukan pada modul atau Tahun Anggaran aktif.']);
             }
+            if (! in_array((string) $source->unit_id, $requesterScopeUnitIds, true)) {
+                throw ValidationException::withMessages([
+                    "source_lines.{$index}.detail_id" => 'RKBU sumber harus berasal dari unit dalam cakupan assignment KSP/Ka.Ins aktif Anda. Minta unit pemilik sumber mengajukan paket jika RKBU berada di luar cakupan tersebut.',
+                ]);
+            }
             if (! $this->isWorkflowApproved($source)) {
                 throw ValidationException::withMessages([
                     "source_lines.{$index}.detail_id" => 'RKBU sumber paket harus sudah berstatus approved.',
@@ -306,6 +322,12 @@ class RkbuTransferPackageController extends Controller
                     ->find($targetDetail->rkbu_id) : null;
                 if (! $target || ! $targetDetail) {
                     throw ValidationException::withMessages(["destination_lines.{$index}.detail_id" => 'Detail RKBU tujuan tidak ditemukan pada modul atau Tahun Anggaran aktif.']);
+                }
+                if ($data['package_mode'] === 'dalam_cakupan'
+                    && ! in_array((string) $target->unit_id, $requesterScopeUnitIds, true)) {
+                    throw ValidationException::withMessages([
+                        "destination_lines.{$index}.detail_id" => 'Tujuan paket dalam cakupan harus berasal dari unit di bawah KSP/Ka.Ins assignment aktif. Gunakan Ajukan Paket Lintas Unit jika tujuan berada di luar cakupan.',
+                    ]);
                 }
                 if (! $this->isWorkflowApproved($target)) {
                     throw ValidationException::withMessages([
@@ -671,6 +693,41 @@ class RkbuTransferPackageController extends Controller
         $assignment = app(\App\Services\Workflow\PositionAssignmentService::class)->getUserAssignment($request->user());
         $unitId = $assignment?->position?->unit_id ?? $request->user()?->unit_id;
         return $unitId ? (string) $unitId : null;
+    }
+
+    /**
+     * Unit scope includes the active KSP/Ka.Ins position's unit and units
+     * attached to positions below it in the organizational position tree.
+     * This allows one KSP/Ka.Ins assignment to cover several child units.
+     */
+    private function requesterScopeUnitIds(Request $request): array
+    {
+        $assignment = app(\App\Services\Workflow\PositionAssignmentService::class)->getUserAssignment($request->user());
+        $rootPositionId = $assignment?->position_id;
+        if (! $rootPositionId) return [];
+
+        $positions = DB::table('positions')->get(['id', 'parent_id', 'unit_id']);
+        $positionIds = collect([(string) $rootPositionId]);
+
+        do {
+            $descendantIds = $positions
+                ->filter(fn ($position) => $position->parent_id !== null
+                    && $positionIds->contains((string) $position->parent_id))
+                ->pluck('id')
+                ->map(fn ($id) => (string) $id);
+            $nextPositionIds = $positionIds->merge($descendantIds)->unique()->values();
+            $changed = $nextPositionIds->count() !== $positionIds->count();
+            $positionIds = $nextPositionIds;
+        } while ($changed);
+
+        return $positions
+            ->filter(fn ($position) => $position->unit_id !== null
+                && $positionIds->contains((string) $position->id))
+            ->pluck('unit_id')
+            ->map(fn ($unitId) => (string) $unitId)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     private function approvedRkbuIdsForRequester()

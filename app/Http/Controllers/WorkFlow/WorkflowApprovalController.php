@@ -1419,7 +1419,7 @@ class WorkflowApprovalController extends Controller
                     throw new Exception('Tidak ada pejabat aktif yang sesuai dengan workflow step berikutnya.');
                 }
 
-                if ($isSuperAdmin) {
+                if ($canApproveAny) {
                     $nextAssignmentId = $request->input('next_assignment_id');
                     if (! $nextAssignmentId) {
                         DB::rollBack();
