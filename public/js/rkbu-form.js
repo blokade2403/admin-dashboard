@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const form = document.querySelector('#rkbuBarjasForm, #rkbuModalAlkesForm, #rkbuModalKantorForm, #rkbuPersediaanForm');
+    const form = document.querySelector('#rkbuBarjasForm, #rkbuModalAlkesForm, #rkbuModalKantorForm, #rkbuPersediaanForm, #rkbuModuleForm');
     if (!form) return;
     const $ = (selector) => form.querySelector(selector);
     const volume = $('.calc-volume');
@@ -16,7 +16,47 @@ document.addEventListener('DOMContentLoaded', () => {
         const el = document.querySelector(selector); if (!el) return;
         el.textContent = valid ? okLabel : pendingLabel; el.classList.toggle('pending', !valid);
     };
+    const updateTmt = () => {
+        const tmt = $('[name="tmt_pegawai"]')?.value;
+        const yearsField = $('[name="tahun_tmt"]');
+        const monthsField = $('[name="bulan_tmt"]');
+        if (!yearsField || !monthsField) return;
+        if (!tmt) { yearsField.value = ''; monthsField.value = ''; return; }
+        const [year, month] = tmt.split('-').map(Number);
+        const today = new Date();
+        let elapsed = Math.max(0, (today.getFullYear() - year) * 12 + (today.getMonth() + 1 - month));
+        yearsField.value = String(Math.floor(elapsed / 12));
+        monthsField.value = String(elapsed % 12);
+    };
     const update = () => {
+        if (form.id === 'rkbuModuleForm' && $('[name="nama_pegawai"]')) {
+            updateTmt();
+            const value = (name) => Math.max(0, Number($(`[name="${name}"]`)?.value || 0));
+            const salary = value('gaji_pokok');
+            const remuneration = value('remunerasi');
+            const salaryCoefficient = value('koefisien_gaji');
+            const remunerationCoefficient = value('koefisien_remunerasi');
+            const months = value('bulan');
+            const bpjsRate = value('bpjs_kesehatan') + value('bpjs_tk') + value('bpjs_jht');
+            const baseSalary = salary * salaryCoefficient;
+            const baseRemuneration = remuneration * remunerationCoefficient;
+            const bpjs = baseSalary * bpjsRate / 100;
+            const total = (baseSalary + baseRemuneration) * months + bpjs;
+            const name = $('[name="nama_pegawai"]')?.value.trim() || 'Belum ada nama pegawai';
+            show('#summary-name', name);
+            show('#summary-placement', $('[name="jabatan"]')?.value.trim() || 'Jabatan belum diisi');
+            show('#summary-priority', 'Estimasi berdasarkan bulan anggaran');
+            show('#summary-quantity', `${new Intl.NumberFormat('id-ID').format(months)} Bulan`);
+            show('#summary-price', money(baseSalary + baseRemuneration));
+            show('#summary-subtotal', money((baseSalary + baseRemuneration) * months));
+            show('#summary-tax-label', `BPJS (${bpjsRate}%)`);
+            show('#summary-tax', `+ ${money(bpjs)}`);
+            show('#summary-total', money(total));
+            setValid('#complete-identity', Boolean(name !== 'Belum ada nama pegawai' && $('[name="sub_kategori_rkbu_id"]')?.value), 'Valid', 'Perlu Nama Pegawai');
+            setValid('#complete-amount', Boolean(months > 0 && salaryCoefficient > 0 && remunerationCoefficient > 0), 'Valid', 'Perlu dilengkapi');
+            show('#complete-files', 'Tidak diperlukan');
+            return;
+        }
         if (form.id === 'rkbuPersediaanForm') {
             const value = (name) => Math.max(0, Number($(`[name="${name}"]`)?.value || 0));
             const stock = value('stok');

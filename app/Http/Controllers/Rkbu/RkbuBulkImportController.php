@@ -117,7 +117,7 @@ class RkbuBulkImportController extends Controller
                 $rkbu = Rkbu::create(['nomor_rkbu' => $this->number(), 'tahun_anggaran_id' => Session::get('tahun_anggaran_id'), 'unit_id' => Session::get('unit_id'), 'sumber_dana_id' => $sumberDanaId, 'jenis_belanja_id' => $jenisBelanja->id_jenis_belanja, 'jenis_kategori_rkbu_id' => $kategori->id_jenis_kategori_rkbu, 'sub_kategori_rkbu_id' => $sub->id_sub_kategori_rkbu, 'created_by' => auth()->id(), 'status' => 'draft']);
                 if ($module === 'pegawai') {
                     $bulan = (float) $r['bulan']; $gaji = (float) ($r['gaji_pokok'] ?: 0); $rem = (float) ($r['remunerasi'] ?: 0); $kg = (float) $r['koefisien_gaji']; $kr = (float) $r['koefisien_remunerasi'];
-                    $bpjs = $gaji * $bulan * $kg * ((float) ($r['bpjs_kesehatan'] ?: 0) + (float) ($r['bpjs_tk'] ?: 0) + (float) ($r['bpjs_jht'] ?: 0)) / 100;
+                    $bpjs = $gaji * $kg * ((float) ($r['bpjs_kesehatan'] ?: 0) + (float) ($r['bpjs_tk'] ?: 0) + (float) ($r['bpjs_jht'] ?: 0)) / 100;
                     $totalGaji = $gaji * $bulan * $kg + $bpjs; $totalRem = $rem * $bulan * $kr; $total = $totalGaji + $totalRem;
                     $values = array_intersect_key($r, array_flip(self::FIELDS['pegawai'])); unset($values['kode_sub_kategori_rkbu']);
                     $values = array_merge($values, ['rkbu_id' => $rkbu->id, 'jumlah_volume' => $bulan, 'total_gaji_pokok' => $totalGaji, 'total_remunerasi' => $totalRem, 'total_anggaran' => $total, 'sisa_vol_rkbu' => $bulan, 'sisa_anggaran_rkbu' => $total, 'status_komponen' => 'draft']);

@@ -518,7 +518,11 @@ Route::middleware('auth')->group(function () {
             Route::get('/persediaan/create', [RkbuModuleController::class, 'create'])->defaults('rkbuModule', 'persediaan')->name('persediaan.create');
             Route::get('/persediaan/{id}/edit', [RkbuModuleController::class, 'edit'])->defaults('rkbuModule', 'persediaan')->whereUuid('id')->name('persediaan.edit');
             Route::get('/persediaan/{id}', [RkbuModuleController::class, 'show'])->defaults('rkbuModule', 'persediaan')->whereUuid('id')->name('persediaan.show');
-            Route::resource('persediaan', RkbuPersediaanController::class)->except(['index', 'create', 'edit', 'show']);
+            Route::delete('/persediaan/{id}', [RkbuModuleController::class, 'destroy'])
+                ->defaults('rkbuModule', 'persediaan')
+                ->whereUuid('id')
+                ->name('persediaan.destroy');
+            Route::resource('persediaan', RkbuPersediaanController::class)->except(['index', 'create', 'edit', 'show', 'destroy']);
             Route::post('/persediaan/{id}/submit', [RkbuPersediaanController::class, 'submit'])
                 ->name('persediaan.submit');
             Route::post('/persediaan/bulk-submit', [RkbuPersediaanController::class, 'bulkSubmit'])
@@ -556,7 +560,11 @@ Route::middleware('auth')->group(function () {
             Route::get('/modal_alkes/create', [RkbuModuleController::class, 'create'])->defaults('rkbuModule', 'modal_alkes')->name('modal_alkes.create');
             Route::get('/modal_alkes/{id}/edit', [RkbuModuleController::class, 'edit'])->defaults('rkbuModule', 'modal_alkes')->whereUuid('id')->name('modal_alkes.edit');
             Route::get('/modal_alkes/{id}', [RkbuModuleController::class, 'show'])->defaults('rkbuModule', 'modal_alkes')->whereUuid('id')->name('modal_alkes.show');
-            Route::resource('modal_alkes', RkbuModalAlkesController::class)->except(['index', 'create', 'edit', 'show']);
+            Route::delete('/modal_alkes/{id}', [RkbuModuleController::class, 'destroy'])
+                ->defaults('rkbuModule', 'modal_alkes')
+                ->whereUuid('id')
+                ->name('modal_alkes.destroy');
+            Route::resource('modal_alkes', RkbuModalAlkesController::class)->except(['index', 'create', 'edit', 'show', 'destroy']);
             Route::post('/modal_alkes/{id}/submit', [RkbuModalAlkesController::class, 'submit'])
                 ->name('modal_alkes.submit');
             Route::post('/modal_alkes/bulk-submit', [RkbuModalAlkesController::class, 'bulkSubmit'])

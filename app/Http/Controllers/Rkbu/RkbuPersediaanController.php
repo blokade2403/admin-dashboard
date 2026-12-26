@@ -407,13 +407,12 @@ class RkbuPersediaanController extends Controller
 
     private function validateForm(Request $request): array
     {
-        $request->merge([
-            'harga_satuan' => preg_replace(
-                '/\D/',
-                '',
-                (string) $request->input('harga_satuan', '')
-            ),
-        ]);
+        $rawHarga = trim((string) $request->input('harga_satuan', ''));
+        if ($rawHarga !== '' && !is_numeric($rawHarga)) {
+            $request->merge([
+                'harga_satuan' => preg_replace('/\D/', '', $rawHarga),
+            ]);
+        }
 
         return $request->validate([
             'sub_kategori_rkbu_id'      => [
@@ -433,7 +432,7 @@ class RkbuPersediaanController extends Controller
             'harga_satuan'              => 'required|numeric|min:0',
             'is_ppn'                    => 'nullable|boolean',
             'ppn'                       => 'required|numeric|between:0,100',
-            'rating'                    => 'nullable|in:1,2,3',
+            'rating'                    => ['nullable', Rule::in(['1', '2', '3', 'Tinggi', 'Sedang', 'Rendah', 'Prioritas 1', 'Prioritas 2', 'Prioritas 3'])],
             'penempatan'                => 'nullable|string|max:255',
             'link_ekatalog'             => 'nullable|string|max:255',
             'upload_file_1'             => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:5120',

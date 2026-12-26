@@ -55,16 +55,16 @@ class RkbuModuleController extends Controller
                 ['name' => 'jabatan', 'label' => 'Jabatan', 'type' => 'text'],
                 ['name' => 'status_kawin', 'label' => 'Status Kawin', 'type' => 'text'],
                 ['name' => 'nomor_kontrak', 'label' => 'Nomor Kontrak', 'type' => 'text'],
-                ['name' => 'tmt_pegawai', 'label' => 'TMT Pegawai', 'type' => 'text'],
-                ['name' => 'bulan_tmt', 'label' => 'Bulan TMT', 'type' => 'text'],
-                ['name' => 'tahun_tmt', 'label' => 'Tahun TMT', 'type' => 'text'],
+                ['name' => 'tmt_pegawai', 'label' => 'TMT Pegawai', 'type' => 'date'],
+                ['name' => 'bulan_tmt', 'label' => 'Bulan TMT', 'type' => 'number'],
+                ['name' => 'tahun_tmt', 'label' => 'Tahun TMT', 'type' => 'number'],
                 ['name' => 'gaji_pokok', 'label' => 'Gaji Pokok', 'type' => 'number'],
                 ['name' => 'remunerasi', 'label' => 'Remunerasi', 'type' => 'number'],
                 ['name' => 'koefisien_remunerasi', 'label' => 'Koefisien Remunerasi', 'type' => 'number', 'required' => true, 'min' => 0.01],
                 ['name' => 'koefisien_gaji', 'label' => 'Koefisien Gaji', 'type' => 'number', 'required' => true, 'min' => 0.01],
-                ['name' => 'bpjs_kesehatan', 'label' => 'BPJS Kesehatan', 'type' => 'number'],
-                ['name' => 'bpjs_tk', 'label' => 'BPJS Ketenagakerjaan', 'type' => 'number'],
-                ['name' => 'bpjs_jht', 'label' => 'BPJS JHT', 'type' => 'number'],
+                ['name' => 'bpjs_kesehatan', 'label' => 'BPJS Kesehatan (%)', 'type' => 'number'],
+                ['name' => 'bpjs_tk', 'label' => 'BPJS Ketenagakerjaan (%)', 'type' => 'number'],
+                ['name' => 'bpjs_jht', 'label' => 'BPJS JHT (%)', 'type' => 'number'],
             ],
             'columns' => [
                 'nama_pegawai' => 'Nama Pegawai',
@@ -920,13 +920,25 @@ class RkbuModuleController extends Controller
             $koefisienGaji = (float) $request->input('koefisien_gaji', 0);
             $koefisienRemunerasi = (float) $request->input('koefisien_remunerasi', 0);
             $bulan = (int) ($request->input('bulan') ?: 1);
-            $totalRemunerasi = $remunerasi * $bulan * $koefisienRemunerasi;
-            $bpjsTotal = $gajiPokok * $bulan * $koefisienGaji * (
+            $baseSalary = $gajiPokok * $koefisienGaji;
+            $totalRemunerasi = $remunerasi * $koefisienRemunerasi;
+            $bpjsTotal = $baseSalary * (
                 (float) $request->input('bpjs_kesehatan', 0)
                 + (float) $request->input('bpjs_tk', 0)
                 + (float) $request->input('bpjs_jht', 0)
             ) / 100;
-            $totalGajiPokok = $gajiPokok * $bulan * $koefisienGaji + $bpjsTotal;
+            $totalGajiPokok = ($baseSalary * $bulan) + $bpjsTotal;
+            $totalRemunerasi *= $bulan;
+
+            if ($request->filled('tmt_pegawai')) {
+                $tmt = \Illuminate\Support\Carbon::parse($request->input('tmt_pegawai'))->startOfMonth();
+                $currentMonth = now()->startOfMonth();
+                $monthsSinceTmt = $tmt->greaterThan($currentMonth)
+                    ? 0
+                    : (($currentMonth->year - $tmt->year) * 12) + $currentMonth->month - $tmt->month;
+                $values['tahun_tmt'] = intdiv($monthsSinceTmt, 12);
+                $values['bulan_tmt'] = $monthsSinceTmt % 12;
+            }
 
             $values['jumlah_volume'] = $bulan;
             $values['total_gaji_pokok'] = $totalGajiPokok;

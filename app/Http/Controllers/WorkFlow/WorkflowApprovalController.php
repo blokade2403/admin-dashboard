@@ -890,16 +890,16 @@ class WorkflowApprovalController extends Controller
                     $bulan = (float) ($detail->bulan ?? 0);
                     $koefisienGaji = (float) ($detail->koefisien_gaji ?? 0);
                     $koefisienRemunerasi = (float) ($detail->koefisien_remunerasi ?? 0);
-                    $totalGajiPokok = (float) ($detail->gaji_pokok ?? 0) * $bulan * $koefisienGaji;
+                    $baseSalary = (float) ($detail->gaji_pokok ?? 0) * $koefisienGaji;
                     $totalRemunerasi = (float) ($detail->remunerasi ?? 0) * $bulan * $koefisienRemunerasi;
-                    $bpjsTotal = (float) ($detail->gaji_pokok ?? 0) * $bulan * $koefisienGaji * (
+                    $bpjsTotal = $baseSalary * (
                         (float) ($detail->bpjs_kesehatan ?? 0)
                         + (float) ($detail->bpjs_tk ?? 0)
                         + (float) ($detail->bpjs_jht ?? 0)
                     ) / 100;
 
                     $detail->jumlah_volume = $bulan;
-                    $detail->total_gaji_pokok = $totalGajiPokok + $bpjsTotal;
+                    $detail->total_gaji_pokok = ($baseSalary * $bulan) + $bpjsTotal;
                     $detail->total_remunerasi = $totalRemunerasi;
                     $detail->total_anggaran = $detail->total_gaji_pokok + $totalRemunerasi;
                 } else {

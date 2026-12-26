@@ -125,7 +125,7 @@ class RkbuTransferPackageService
             $bpjsRate = (float) ($detail->bpjs_kesehatan ?? 0)
                 + (float) ($detail->bpjs_tk ?? 0)
                 + (float) ($detail->bpjs_jht ?? 0);
-            $salaryTotal = $salary * $months * $salaryCoefficient * (1 + $bpjsRate / 100);
+            $salaryTotal = ($salary * $months * $salaryCoefficient) + ($salary * $salaryCoefficient * $bpjsRate / 100);
             $remunerationTotal = $remuneration * $months * $remunerationCoefficient;
             $newTotal = max(0, round($salaryTotal + $remunerationTotal - $shiftReduction, 2));
             $quantityUnitsReduced = $quantityReduction;
