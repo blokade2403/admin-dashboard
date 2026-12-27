@@ -5,122 +5,234 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}">
-    <style>
-        .ub-validation-page{max-width:1540px;margin:0 auto;color:#172a47}
-        .ub-validation-hero{display:flex;align-items:center;gap:15px;margin:0 0 17px;padding:20px 22px;border:1px solid #dfe8f3;border-radius:16px;background:linear-gradient(112deg,#fff,#f8fbff);box-shadow:0 3px 10px #10223d08}
-        .ub-validation-hero h1{margin:0;color:#172a47;font-size:22px;letter-spacing:-.03em}
-        .ub-validation-hero p{margin:5px 0 0;color:#71839c;font-size:12px;line-height:1.5}
-        .ub-validation-count{display:grid;min-width:68px;height:52px;margin-left:auto;place-items:center;border:1px solid #d7e5ff;border-radius:12px;background:#eff6ff;color:#2563eb;font-size:20px;font-weight:800}
-        .ub-validation-panel{overflow:hidden;border:1px solid #e0e8f2;border-radius:16px;background:#fff;box-shadow:0 3px 10px #10223d08}
-        .ub-validation-filter{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr)) auto auto;align-items:end;gap:10px;padding:13px 17px;border-bottom:1px solid #e8eef5;background:#fbfcfe}
-        .ub-validation-filter label{display:grid;gap:5px;min-width:0}
-        .ub-validation-filter label span{color:#526781;font-size:10px;font-weight:700}
-        .ub-validation-filter select{box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:1px solid #d5dfeb;border-radius:9px;background:#fff;color:#243953;font:11px Inter,system-ui,sans-serif}
-        .ub-validation-filter button,.ub-validation-filter a{display:inline-flex;height:36px;align-items:center;justify-content:center;padding:0 13px;border:1px solid #2563eb;border-radius:9px;background:#2563eb;color:#fff;text-decoration:none;font-size:10px;font-weight:700}
-        .ub-validation-filter a{border-color:#dbe5f1;background:#fff;color:#526781}
-        .ub-validation-table{width:100%;min-width:1050px;border-collapse:collapse}
-        .ub-validation-table th{padding:12px 13px;border-bottom:1px solid #e2e8f0;background:#f8fafc;color:#64748b;text-align:left;font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}
-        .ub-validation-table td{padding:13px;border-bottom:1px solid #edf1f6;color:#475569;font-size:11px;vertical-align:top}
-        .ub-validation-table tbody tr:last-child td{border-bottom:0}
-        .ub-validation-number{color:#60728b;font-variant-numeric:tabular-nums}
-        .ub-validation-proposal strong,.ub-validation-proposal small{display:block}
-        .ub-validation-proposal strong{color:#17345f;font-size:11px}
-        .ub-validation-proposal small{margin-top:4px;color:#71839c;font-size:10px}
-        .ub-validation-actions{display:grid;min-width:230px;gap:7px}
-        .ub-validation-actions select,.ub-validation-actions textarea{width:100%;box-sizing:border-box;padding:8px 9px;border:1px solid #d5dfeb;border-radius:8px;background:#fff;color:#243953;font:10px Inter,system-ui,sans-serif}
-        .ub-validation-actions textarea{min-height:54px;resize:vertical}
-        .ub-validation-actions button{height:32px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-size:10px;font-weight:750;cursor:pointer}
-        .ub-validation-actions button:hover{background:#1d4ed8}
-        .ub-validation-empty{padding:32px 14px;color:#8392a8;text-align:center}
-        .ub-validation-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;border-top:1px solid #edf1f6;background:#fbfcfe;color:#72839b;font-size:10px}
-        .ub-validation-footer nav p{margin:0}
-        .ub-validation-footer a{color:#526781;text-decoration:none}
-        @media(max-width:760px){.ub-validation-filter{grid-template-columns:1fr 1fr}.ub-validation-filter label:first-child{grid-column:1/-1}.ub-validation-footer{align-items:flex-start;flex-direction:column}.ub-validation-count{height:44px;min-width:52px}}
-    </style>
+    <link rel="stylesheet" href="{{ asset('css/usulan-belanja-validasi.css') }}{{ is_file(public_path('css/usulan-belanja-validasi.css')) ? '?v=' . filemtime(public_path('css/usulan-belanja-validasi.css')) : '' }}">
 @endpush
 
 @section('content')
-    <main class="rkbu-management rb-page ub-validation-page">
-        <nav class="rb-tabs" aria-label="Navigasi Usulan Belanja">
+    <main class="rkbu-management ub-modern-validasi">
+        {{-- Segmented Tab Navigation --}}
+        <nav class="ubv-tabs" aria-label="Navigasi Usulan Belanja">
             <a href="{{ route('usulan-belanja.index') }}">Daftar Usulan</a>
             <a class="is-current" href="{{ route('usulan-belanja.validasi.index') }}">Validasi</a>
         </nav>
 
-        <header class="ub-validation-hero">
-            <div>
-                <h1>Validasi Usulan Belanja</h1>
-                <p>Periksa usulan yang menunggu keputusan Anda. Persetujuan meneruskan usulan ke validator berikutnya.</p>
+        {{-- Hero Header Card --}}
+        <header class="ubv-hero">
+            <div class="ubv-hero-left">
+                <div class="ubv-hero-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                </div>
+                <div>
+                    <h1>Validasi Usulan Belanja</h1>
+                    <p>Periksa usulan yang menunggu keputusan Anda. Persetujuan akan meneruskan usulan ke validator berikutnya.</p>
+                </div>
             </div>
-            <span class="ub-validation-count" aria-label="Jumlah usulan menunggu validasi">{{ number_format($usulans->total(), 0, ',', '.') }}</span>
+            <div class="ubv-counter-box" aria-label="Jumlah usulan menunggu validasi">
+                <div class="ubv-counter-copy">
+                    <small>Menunggu</small>
+                    <span>Keputusan Anda</span>
+                </div>
+                <div class="ubv-counter-num">{{ number_format($usulans->total(), 0, ',', '.') }}</div>
+            </div>
         </header>
 
-        @if (session('success'))<div class="rm-alert success" role="status">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="rm-alert error" role="alert">{{ session('error') }}</div>@endif
-        @if ($errors->any())<div class="rm-alert error" role="alert">{{ $errors->first() }}</div>@endif
+        @if (session('success'))<div class="rm-alert success" role="status" style="margin-bottom:18px">{{ session('success') }}</div>@endif
+        @if (session('error'))<div class="rm-alert error" role="alert" style="margin-bottom:18px">{{ session('error') }}</div>@endif
+        @if ($errors->any())<div class="rm-alert error" role="alert" style="margin-bottom:18px">{{ $errors->first() }}</div>@endif
 
-        <section class="ub-validation-panel" aria-label="Daftar usulan menunggu validasi">
-            <form method="get" action="{{ route('usulan-belanja.validasi.index') }}" class="ub-validation-filter">
-                <label><span>Jenis Kategori</span><select name="jenis_kategori_rkbu_id">
-                    <option value="">Semua jenis kategori</option>
-                    @foreach ($jenisKategoriRkbus as $jenis)
-                        <option value="{{ $jenis->id_jenis_kategori_rkbu }}" @selected(request('jenis_kategori_rkbu_id') === $jenis->id_jenis_kategori_rkbu)>{{ $jenis->nama_jenis_kategori_rkbu }}</option>
-                    @endforeach
-                </select></label>
-                <label><span>Subkategori</span><select name="sub_kategori_rkbu_id">
-                    <option value="">Semua subkategori</option>
-                    @foreach ($subKategoriRkbus as $subkategori)
-                        <option value="{{ $subkategori->id_sub_kategori_rkbu }}" @selected(request('sub_kategori_rkbu_id') === $subkategori->id_sub_kategori_rkbu)>{{ $subkategori->nama_sub_kategori_rkbu }}</option>
-                    @endforeach
-                </select></label>
-                <label><span>Pengusul</span><select name="pengusul_id">
-                    <option value="">Semua pengusul</option>
-                    @foreach ($pengusuls as $pengusul)
-                        <option value="{{ $pengusul->user_id }}" @selected(request('pengusul_id') === $pengusul->user_id)>{{ $pengusul->nama_pengusul ?: $pengusul->pengusul?->nama ?? 'Pengusul' }}</option>
-                    @endforeach
-                </select></label>
-                <button type="submit">Terapkan Filter</button>
-                <a href="{{ route('usulan-belanja.validasi.index') }}">Reset</a>
+        {{-- Filter Card --}}
+        <section class="ubv-filter-card" aria-label="Filter validasi usulan belanja">
+            <form method="get" action="{{ route('usulan-belanja.validasi.index') }}" class="ubv-filter-grid">
+                <label class="ubv-filter-field ubv-filter-kat">
+                    <span>Jenis Kategori</span>
+                    <select name="jenis_kategori_rkbu_id">
+                        <option value="">Semua jenis kategori</option>
+                        @foreach ($jenisKategoriRkbus as $jenis)
+                            <option value="{{ $jenis->id_jenis_kategori_rkbu }}" @selected(request('jenis_kategori_rkbu_id') === $jenis->id_jenis_kategori_rkbu)>{{ $jenis->nama_jenis_kategori_rkbu }}</option>
+                        @endforeach
+                    </select>
+                </label>
+
+                <label class="ubv-filter-field ubv-filter-sub">
+                    <span>Subkategori</span>
+                    <select name="sub_kategori_rkbu_id">
+                        <option value="">Semua subkategori</option>
+                        @foreach ($subKategoriRkbus as $subkategori)
+                            <option value="{{ $subkategori->id_sub_kategori_rkbu }}" @selected(request('sub_kategori_rkbu_id') === $subkategori->id_sub_kategori_rkbu)>{{ $subkategori->nama_sub_kategori_rkbu }}</option>
+                        @endforeach
+                    </select>
+                </label>
+
+                <label class="ubv-filter-field ubv-filter-user">
+                    <span>Pengusul</span>
+                    <select name="pengusul_id">
+                        <option value="">Semua pengusul</option>
+                        @foreach ($pengusuls as $pengusul)
+                            <option value="{{ $pengusul->user_id }}" @selected(request('pengusul_id') === $pengusul->user_id)>{{ $pengusul->nama_pengusul ?: ($pengusul->pengusul?->nama ?? 'Pengusul') }}</option>
+                        @endforeach
+                    </select>
+                </label>
+
+                <div class="ubv-filter-actions">
+                    <button type="submit" class="ubv-btn-filter">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                        <span>Filter</span>
+                    </button>
+                    <a href="{{ route('usulan-belanja.validasi.index') }}" class="ubv-btn-reset">Reset</a>
+                </div>
             </form>
-
-            <div class="rb-table-scroll">
-                <table class="ub-validation-table">
-                    <thead><tr><th>No.</th><th>Usulan &amp; Subkategori</th><th>Pengusul</th><th>Sumber Dana</th><th class="right">Total</th><th>Keputusan</th></tr></thead>
-                    <tbody>
-                        @forelse ($usulans as $usulan)
-                            @php($subcategory = $usulan->rkbu?->subKategoriRkbu)
-                            <tr>
-                                <td class="ub-validation-number">{{ $usulans->firstItem() + $loop->index }}</td>
-                                <td class="ub-validation-proposal">
-                                    <strong><a href="{{ route('usulan-belanja.show', $usulan->id) }}">{{ $usulan->no_usulan_belanja }}</a></strong>
-                                    <small>{{ $subcategory?->kode_sub_kategori_rkbu }} {{ $subcategory?->nama_sub_kategori_rkbu ?? 'Subkategori RKBU' }}</small>
-                                </td>
-                                <td>{{ $usulan->nama_pengusul ?: $usulan->pengusul?->nama ?? 'Pengusul' }}</td>
-                                <td>{{ $usulan->sumberDana?->nama_sumber_dana ?? 'Belum ditentukan' }}</td>
-                                <td class="right"><strong>Rp {{ number_format((float) $usulan->total_nominal, 0, ',', '.') }}</strong></td>
-                                <td>
-                                    <form class="ub-validation-actions" method="post" action="{{ route('usulan-belanja.validasi.proses', $usulan->id) }}">
-                                        @csrf
-                                        <select name="aksi" aria-label="Keputusan untuk {{ $usulan->no_usulan_belanja }}" required>
-                                            <option value="approved">Setujui</option>
-                                            <option value="revision">Minta revisi</option>
-                                            <option value="rejected">Tolak</option>
-                                        </select>
-                                        <textarea name="catatan" maxlength="5000" placeholder="Catatan (wajib untuk revisi atau penolakan)"></textarea>
-                                        <button type="submit">Simpan Keputusan</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="6"><div class="ub-validation-empty">Tidak ada usulan yang menunggu validasi Anda.</div></td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-            <footer class="ub-validation-footer">
-                <span>Menampilkan {{ $usulans->firstItem() ?? 0 }}–{{ $usulans->lastItem() ?? 0 }} dari {{ number_format($usulans->total(), 0, ',', '.') }} usulan</span>
-                {{ $usulans->links() }}
-            </footer>
         </section>
+
+        {{-- Card-Based Validation List --}}
+        <section class="ubv-list" aria-label="Daftar usulan menunggu validasi">
+            @forelse ($usulans as $usulan)
+                @php($subcategory = $usulan->rkbu?->subKategoriRkbu)
+                <article class="ubv-card">
+                    <div class="ubv-card-grid">
+                        {{-- Left Info Section --}}
+                        <div class="ubv-info">
+                            <div class="ubv-info-top">
+                                <span class="ubv-index">{{ $usulans->firstItem() + $loop->index }}</span>
+                                <div class="ubv-title-group">
+                                    <div class="ubv-title-line">
+                                        <a href="{{ route('usulan-belanja.show', $usulan->id) }}">{{ $usulan->no_usulan_belanja }}</a>
+                                        <span class="ubv-waiting-pill">
+                                            <i aria-hidden="true"></i>
+                                            Menunggu Validasi
+                                        </span>
+                                    </div>
+                                    <p class="ubv-subcat-line">
+                                        @if ($subcategory?->kode_sub_kategori_rkbu)
+                                            <strong>{{ $subcategory->kode_sub_kategori_rkbu }}</strong> &bull;
+                                        @endif
+                                        {{ $subcategory?->nama_sub_kategori_rkbu ?? 'Subkategori RKBU' }}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="ubv-meta-grid">
+                                <div class="ubv-meta">
+                                    <small>Pengusul</small>
+                                    <div class="ubv-meta-val">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                        <span class="truncate">{{ $usulan->nama_pengusul ?: ($usulan->pengusul?->nama ?? 'Pengusul') }}</span>
+                                    </div>
+                                </div>
+                                <div class="ubv-meta">
+                                    <small>Sumber Dana</small>
+                                    <div class="ubv-meta-val">
+                                        <span class="ubv-fund-badge">{{ $usulan->sumberDana?->nama_sumber_dana ?? 'Belum ditentukan' }}</span>
+                                    </div>
+                                </div>
+                                <div class="ubv-meta is-total">
+                                    <small>Total Usulan</small>
+                                    <div class="ubv-meta-val">Rp {{ number_format((float) $usulan->total_nominal, 0, ',', '.') }}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Right Decision Panel --}}
+                        <form class="ubv-decision-form" method="post" action="{{ route('usulan-belanja.validasi.proses', $usulan->id) }}" data-decision-form>
+                            @csrf
+                            <input type="hidden" name="aksi" value="approved" data-decision-input>
+
+                            <div>
+                                <span class="ubv-decision-label">Pilih Keputusan</span>
+                                <div class="ubv-decision-group" role="group" aria-label="Keputusan untuk {{ $usulan->no_usulan_belanja }}">
+                                    <button type="button" class="ubv-choice-btn is-active" data-choice="approved" aria-pressed="true">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                                        <span>Setujui</span>
+                                    </button>
+                                    <button type="button" class="ubv-choice-btn" data-choice="revision" aria-pressed="false">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                                        <span>Revisi</span>
+                                    </button>
+                                    <button type="button" class="ubv-choice-btn" data-choice="rejected" aria-pressed="false">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                                        <span>Tolak</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="ubv-note-head">
+                                    <label for="note-{{ $usulan->id }}">Catatan Validasi</label>
+                                    <span class="ubv-note-hint" data-note-hint>Opsional untuk persetujuan</span>
+                                </div>
+                                <textarea id="note-{{ $usulan->id }}" name="catatan" maxlength="5000" placeholder="Tuliskan catatan atau alasan keputusan..." data-note-input></textarea>
+                            </div>
+
+                            <button type="submit" class="ubv-btn-save">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+                                <span>Simpan Keputusan</span>
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            @empty
+                <div class="ubv-empty">
+                    <div class="ubv-empty-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+                    </div>
+                    <h3>Tidak ada usulan yang menunggu validasi</h3>
+                    <p>Coba ubah atau reset filter untuk melihat usulan lainnya.</p>
+                </div>
+            @endforelse
+        </section>
+
+        {{-- Footer Info & Pagination --}}
+        <footer class="ubv-footer">
+            <span>Menampilkan {{ $usulans->firstItem() ?? 0 }}–{{ $usulans->lastItem() ?? 0 }} dari {{ number_format($usulans->total(), 0, ',', '.') }} usulan</span>
+            {{ $usulans->links() }}
+        </footer>
     </main>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-decision-form]').forEach((form) => {
+        const input = form.querySelector('[data-decision-input]');
+        const buttons = form.querySelectorAll('[data-choice]');
+        const note = form.querySelector('[data-note-input]');
+        const hint = form.querySelector('[data-note-hint]');
+
+        const sync = (choice) => {
+            if (input) input.value = choice;
+            buttons.forEach((btn) => {
+                const active = btn.dataset.choice === choice;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            const required = choice === 'revision' || choice === 'rejected';
+            if (note) {
+                note.required = required;
+                note.setCustomValidity('');
+            }
+            if (hint) {
+                hint.textContent = required ? 'Wajib diisi' : 'Opsional untuk persetujuan';
+                hint.classList.toggle('is-required', required);
+            }
+        };
+
+        buttons.forEach((btn) => {
+            btn.addEventListener('click', () => sync(btn.dataset.choice));
+        });
+
+        note?.addEventListener('input', () => note.setCustomValidity(''));
+
+        form.addEventListener('submit', (event) => {
+            const choice = input?.value || 'approved';
+            if ((choice === 'revision' || choice === 'rejected') && !note?.value.trim()) {
+                event.preventDefault();
+                note?.setCustomValidity('Catatan wajib diisi untuk keputusan Revisi atau Penolakan.');
+                note?.focus();
+                note?.reportValidity();
+            }
+        });
+
+        sync(input?.value || 'approved');
+    });
+});
+</script>
+@endpush

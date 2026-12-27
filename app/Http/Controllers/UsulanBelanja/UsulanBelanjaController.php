@@ -70,7 +70,17 @@ class UsulanBelanjaController extends Controller
             ->first();
 
         $usulanQuery = (clone $usulanScope)
-            ->with(['rkbu.subKategoriRkbu.kategori.jenis_kategori_rkbu', 'sumberDana', 'unit', 'pengusul'])
+            ->with([
+                'rkbu.subKategoriRkbu.kategori.jenis_kategori_rkbu',
+                'sumberDana',
+                'unit',
+                'pengusul',
+                'workflowInstance.approvals' => fn ($query) => $query->orderBy('sequence')->orderBy('created_at'),
+                'workflowInstance.approvals.validatorUser',
+                'workflowInstance.approvals.position',
+                'workflowInstance.approvals.workflowStep.position',
+                'workflowInstance.approvals.workflowStep.validatorRole',
+            ])
             ->when($request->filled('status'), fn ($query) => $query->where('status_usulan', $request->input('status')))
             ->when($request->filled('jenis_kategori_rkbu_id'), fn ($query) => $query->where('jenis_kategori_rkbu_id', $request->input('jenis_kategori_rkbu_id')))
             ->when($request->filled('sub_kategori_rkbu_id'), fn ($query) => $query->where('sub_kategori_rkbu_id', $request->input('sub_kategori_rkbu_id')))
@@ -87,8 +97,12 @@ class UsulanBelanjaController extends Controller
                     ->whereColumn('usulan_belanja_items.usulan_belanja_id', 'usulan_belanjas.id')
                     ->whereNotNull('detail_type')
                     ->whereNotNull('detail_id'),
-            ])
-            ->latest();
+            ]);
+        if ($request->input('sort') === 'highest') {
+            $usulanQuery->orderByDesc('total_nominal')->latest();
+        } else {
+            $usulanQuery->latest();
+        }
         $usulans = $usulanQuery->paginate(15)->withQueryString();
 
         return view('usulan_belanja.index', compact('tahunAnggarans', 'jenisKategoriRkbus', 'subKategoriRkbus', 'usulans', 'isAdministrator', 'summary'));
