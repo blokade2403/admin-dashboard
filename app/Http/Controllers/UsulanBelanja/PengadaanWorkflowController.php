@@ -110,7 +110,7 @@ class PengadaanWorkflowController extends Controller
         $this->authorizeView($spj);
 
         $documents = [
-            'surat-pesanan' => ['view' => 'master_spj.print.print_surat_pesanan', 'title' => 'Surat Pesanan'],
+            'surat-pesanan' => ['view' => 'usulan_belanja.pengadaan.pdf.surat_pesanan', 'title' => 'Surat Pesanan'],
             'pemeriksaan-pekerjaan' => ['view' => 'usulan_belanja.pengadaan.pdf.bast', 'title' => 'Berita Acara Pemeriksaan Pekerjaan'],
             'serah-terima-barang' => ['view' => 'usulan_belanja.pengadaan.pdf.bast', 'title' => 'Berita Acara Serah Terima Barang Pekerjaan'],
             'serah-terima-hasil' => ['view' => 'usulan_belanja.pengadaan.pdf.bast', 'title' => 'Berita Acara Serah Terima Hasil Pekerjaan'],
@@ -268,7 +268,10 @@ class PengadaanWorkflowController extends Controller
         $safeReference = Str::slug((string) $spj->no_usulan_belanja, '-') ?: 'spj-' . $spj->getKey();
         $filename = Str::slug($documents[$document]['title'], '-') . '-' . $safeReference;
         if ($request->boolean('download_pdf')) {
-            return Pdf::loadHTML($html)->setPaper('a4', 'portrait')->download($filename . '.pdf');
+            $pdf = Pdf::loadHTML($html)->setPaper('a4', 'portrait');
+            $pdf->render();
+            $pdf->getCanvas()->page_text(45, 816, 'Halaman {PAGE_NUM}/{PAGE_COUNT}', null, 7.5, [0.35, 0.35, 0.35]);
+            return $pdf->download($filename . '.pdf');
         }
         if ($request->boolean('download')) {
             return response($html, 200, [
@@ -278,6 +281,8 @@ class PengadaanWorkflowController extends Controller
             ]);
         }
         $pdf = Pdf::loadHTML($html)->setPaper('a4', 'portrait');
+        $pdf->render();
+        $pdf->getCanvas()->page_text(45, 816, 'Halaman {PAGE_NUM}/{PAGE_COUNT}', null, 7.5, [0.35, 0.35, 0.35]);
         return $pdf->stream($filename . '.pdf');
     }
 
