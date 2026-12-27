@@ -51,6 +51,7 @@ use App\Http\Controllers\Rkbu\RkbuReportExcelController;
 use App\Http\Controllers\Rkbu\RkbuBulkImportController;
 use App\Http\Controllers\Rkbu\RkbuChangeRequestController;
 use App\Http\Controllers\Rkbu\RkbuTransferPackageController;
+use App\Http\Controllers\Rkbu\RkbuSubordinateViewController;
 use App\Http\Middleware\EnforceRkbuPhaseAccess;
 use App\Http\Controllers\UsulanBelanja\UsulanBelanjaController;
 use App\Http\Controllers\UsulanBelanja\UsulanBelanjaHistoryController;
@@ -487,6 +488,11 @@ Route::middleware('auth')->group(function () {
                 'proses',
             ])->name('validasi.proses');
         });
+
+    Route::get('/rkbu/pantauan/{module}', [RkbuSubordinateViewController::class, 'index'])
+        ->whereIn('module', ['barjas', 'persediaan', 'modal_alkes', 'modal_kantor', 'pegawai'])
+        ->middleware(EnforceRkbuPhaseAccess::class)
+        ->name('rkbu.pantauan.index');
 
     Route::prefix('rkbu')
         ->name('rkbu.')

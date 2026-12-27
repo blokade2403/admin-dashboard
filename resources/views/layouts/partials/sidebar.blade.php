@@ -9,6 +9,9 @@
     $transferRequesterAssignment = app(\App\Services\Workflow\PositionAssignmentService::class)->getUserAssignment($user);
     $transferRequesterLevel = trim((string) $transferRequesterAssignment?->position?->level_jabatan);
     $canSubmitTransferPackage = $transferRequesterAssignment && preg_match('/(^|[^A-Z])KSP([^A-Z]|$)|KA\.?\s*INS/i', $transferRequesterLevel) === 1;
+    $canViewSubordinateRkbu = app(\App\Services\Workflow\PositionAssignmentService::class)
+        ->getCurrentAssignments()
+        ->contains(fn ($assignment) => preg_match('/(^|[^A-Z])KSP([^A-Z]|$)|KA\.?\s*INS/i', trim((string) $assignment->position?->level_jabatan)) === 1);
     $canValidateSpending = $user->hasRole('Super Admin') || $user->hasRole('Validator') || $user->hasRole('Bendahara');
     $canAccessSpj = $isAdmin || $user->hasRole('Admin Pengadaan') || $user->hasRole('PPK') || $user->hasRole('PPBJ') || $user->hasRole('Pengurus Barang');
 @endphp
@@ -107,6 +110,17 @@
                         <a class="nav-sublink @if(request()->routeIs('rkbu.persediaan.*')) is-active @endif" href="{{ route('rkbu.persediaan.index') }}">Persediaan</a>
                         <a class="nav-sublink @if(request()->routeIs('rkbu.modal_alkes.*')) is-active @endif" href="{{ route('rkbu.modal_alkes.index') }}">Modal Alkes</a>
                         <a class="nav-sublink @if(request()->routeIs('rkbu.modal_kantor.*')) is-active @endif" href="{{ route('rkbu.modal_kantor.index') }}">Modal Kantor</a>
+                    </div>
+                </div>
+            @endif
+            @if($canViewSubordinateRkbu && Route::has('rkbu.pantauan.index'))
+                @php($subordinateRkbuActive = request()->routeIs('rkbu.pantauan.index'))
+                <div class="nav-disclosure {{ $subordinateRkbuActive ? 'is-open' : '' }}">
+                    <button class="nav-link nav-disclosure-toggle {{ $subordinateRkbuActive ? 'is-active' : '' }}" type="button" aria-expanded="{{ $subordinateRkbuActive ? 'true' : 'false' }}" aria-controls="rkbuSubordinateSubmenu"><svg><use href="#icon-eye"/></svg><span>Pantauan RKBU Bawahan</span><svg class="disclosure-chevron"><use href="#icon-chevron-down"/></svg></button>
+                    <div class="nav-submenu" id="rkbuSubordinateSubmenu" @if(!$subordinateRkbuActive) hidden @endif>
+                        @foreach(['barjas' => 'Barjas', 'persediaan' => 'Persediaan', 'modal_alkes' => 'Modal Alkes', 'modal_kantor' => 'Modal Kantor', 'pegawai' => 'Pegawai'] as $module => $label)
+                            <a class="nav-sublink @if($subordinateRkbuActive && request('module') === $module) is-active @endif" href="{{ route('rkbu.pantauan.index', $module) }}">{{ $label }}</a>
+                        @endforeach
                     </div>
                 </div>
             @endif
