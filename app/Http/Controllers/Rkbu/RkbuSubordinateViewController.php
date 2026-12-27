@@ -122,6 +122,29 @@ class RkbuSubordinateViewController extends Controller
         ]);
     }
 
+    public function previewAnalysis(string $module, string $id)
+    {
+        abort_unless(in_array($module, ['modal_alkes', 'modal_kantor'], true), 404);
+        $positions = $this->managedPositionIds();
+        abort_if($positions->isEmpty(), 403, 'Halaman ini hanya tersedia untuk KSP/Ka. Ins. dengan jabatan aktif.');
+
+        $config = self::MODULES[$module];
+        $config['model']::query()
+            ->where('id', $id)
+            ->whereHas('rkbu', fn (Builder $rkbu) => $rkbu
+                ->where('tahun_anggaran_id', Session::get('tahun_anggaran_id'))
+                ->whereHas('creator', fn (Builder $creator) => $creator
+                    ->whereIn('position_id', $positions)
+                    ->orWhereHas('assignments', fn (Builder $assignment) => $assignment->whereIn('position_id', $positions))))
+            ->firstOrFail();
+
+        $controller = $module === 'modal_alkes'
+            ? app(RkbuModalAlkesController::class)
+            : app(RkbuModalKantorController::class);
+
+        return $controller->previewAnalysis($id);
+    }
+
     private function managedPositionIds()
     {
         $activeAssignments = auth()->user()->assignments()

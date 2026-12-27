@@ -493,6 +493,11 @@ Route::middleware('auth')->group(function () {
         ->whereIn('module', ['barjas', 'persediaan', 'modal_alkes', 'modal_kantor', 'pegawai'])
         ->middleware(EnforceRkbuPhaseAccess::class)
         ->name('rkbu.pantauan.index');
+    Route::get('/rkbu/pantauan/{module}/{id}/analisa/preview', [RkbuSubordinateViewController::class, 'previewAnalysis'])
+        ->whereIn('module', ['modal_alkes', 'modal_kantor'])
+        ->whereUuid('id')
+        ->middleware(EnforceRkbuPhaseAccess::class)
+        ->name('rkbu.pantauan.analysis-preview');
 
     Route::prefix('rkbu')
         ->name('rkbu.')

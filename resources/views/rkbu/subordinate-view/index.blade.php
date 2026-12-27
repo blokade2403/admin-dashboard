@@ -484,6 +484,81 @@
 .rsv-status.revision { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
 .rsv-status.other { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
 
+.rsv-action-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+.rsv-analysis-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .15s;
+}
+.rsv-analysis-btn:hover {
+    border-color: #93c5fd;
+    background: #dbeafe;
+    color: #1e40af;
+}
+.rsv-analysis-btn svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.rsv-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1210;
+    display: none;
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(2px);
+}
+.rsv-drawer-backdrop.is-open { display: block; }
+.rsv-drawer {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 1220;
+    width: min(860px, 100vw);
+    display: none;
+    flex-direction: column;
+    background: #fff;
+    box-shadow: -16px 0 48px rgba(15, 23, 42, 0.24);
+}
+.rsv-drawer.is-open { display: flex; }
+.rsv-drawer-head {
+    padding: 14px 20px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.rsv-drawer-head strong {
+    font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f172a;
+}
+.rsv-drawer iframe {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    background: #fff;
+}
+
 .rsv-detail-btn {
     display: inline-flex;
     align-items: center;
@@ -1067,7 +1142,20 @@
                                 <td class="is-right rsv-total">Rp {{ number_format($totalAmount, 0, ',', '.') }}</td>
                                 <td class="is-center"><span class="rsv-status {{ $statusClass }}">{{ $statusLabel }}</span></td>
                                 <td>
-                                    <button type="button" class="rsv-detail-btn" data-open-rsv-modal data-payload='@json($payload)'>Detail</button>
+                                    <div class="rsv-action-group">
+                                        @if (in_array($module, ['modal_alkes', 'modal_kantor'], true))
+                                            <a
+                                                href="{{ route('rkbu.pantauan.analysis-preview', ['module' => $module, 'id' => $record->id]) }}"
+                                                class="rsv-analysis-btn"
+                                                data-open-rsv-drawer="{{ route('rkbu.pantauan.analysis-preview', ['module' => $module, 'id' => $record->id]) }}"
+                                                title="Preview analisis kebutuhan"
+                                                aria-label="Preview analisis kebutuhan"
+                                            >
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6m-6 4h6"/></svg>
+                                            </a>
+                                        @endif
+                                        <button type="button" class="rsv-detail-btn" data-open-rsv-modal data-payload='@json($payload)'>Detail</button>
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach
@@ -1146,9 +1234,16 @@
                                 <div class="rsv-unit">{{ $rkbu?->created_at?->format('d M Y · H:i') ?? '' }}</div>
                             </div>
                         </div>
-                        <div class="rsv-mobile-actions {{ $ekatUrl === '' ? 'single' : '' }}">
+                        @php($hasAnalysis = in_array($module, ['modal_alkes', 'modal_kantor'], true))
+                        <div class="rsv-mobile-actions {{ ($ekatUrl === '' && ! $hasAnalysis) ? 'single' : '' }}">
                             <button type="button" class="rsv-mobile-act blue" data-open-rsv-modal data-payload='@json($payload)'>Lihat Isian</button>
-                            @if ($ekatUrl !== '')
+                            @if ($hasAnalysis)
+                                <a
+                                    href="{{ route('rkbu.pantauan.analysis-preview', ['module' => $module, 'id' => $record->id]) }}"
+                                    class="rsv-mobile-act indigo"
+                                    data-open-rsv-drawer="{{ route('rkbu.pantauan.analysis-preview', ['module' => $module, 'id' => $record->id]) }}"
+                                >Preview Analisa</a>
+                            @elseif ($ekatUrl !== '')
                                 <a href="{{ $ekatUrl }}" target="_blank" rel="noopener noreferrer" class="rsv-mobile-act indigo">E-Katalog</a>
                             @endif
                         </div>
@@ -1202,19 +1297,48 @@
         </div>
     </div>
 </div>
+{{-- Analysis Preview Drawer --}}
+<div class="rsv-drawer-backdrop" id="rsvDrawerBackdrop"></div>
+<aside class="rsv-drawer" id="rsvAnalysisDrawer" role="dialog" aria-modal="true" aria-label="Preview analisis kebutuhan">
+    <div class="rsv-drawer-head">
+        <strong>Preview Analisis Kebutuhan</strong>
+        <button type="button" class="rsv-modal-close" data-close-rsv-drawer aria-label="Tutup">&times;</button>
+    </div>
+    <iframe id="rsvAnalysisFrame" title="Preview analisis kebutuhan"></iframe>
+</aside>
 @endsection
 
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const modal = document.getElementById('rsvDetailModal');
+    const drawer = document.getElementById('rsvAnalysisDrawer');
+    const drawerBackdrop = document.getElementById('rsvDrawerBackdrop');
+    const drawerFrame = document.getElementById('rsvAnalysisFrame');
     const closeModal = () => modal?.classList.remove('is-open');
+    const closeDrawer = () => {
+        drawer?.classList.remove('is-open');
+        drawerBackdrop?.classList.remove('is-open');
+    };
 
     const esc = (str) => String(str ?? '').replace(/[&<>"']/g, (ch) => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[ch]));
 
     document.addEventListener('click', (event) => {
+        const drawerTrigger = event.target.closest('[data-open-rsv-drawer]');
+        if (drawerTrigger && drawer && drawerBackdrop && drawerFrame) {
+            event.preventDefault();
+            drawerFrame.src = drawerTrigger.dataset.openRsvDrawer;
+            drawer.classList.add('is-open');
+            drawerBackdrop.classList.add('is-open');
+            return;
+        }
+        if (event.target.closest('[data-close-rsv-drawer]') || event.target === drawerBackdrop) {
+            closeDrawer();
+            return;
+        }
+
         const trigger = event.target.closest('[data-open-rsv-modal]');
         if (trigger && modal) {
             let data = {};
@@ -1271,7 +1395,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') closeModal();
+        if (event.key === 'Escape') {
+            closeModal();
+            closeDrawer();
+        }
     });
 });
 </script>
