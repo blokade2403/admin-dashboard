@@ -27,12 +27,11 @@ class RkbuPegawaiDataTable extends DataTable
             })
             ->addColumn('detail_pegawai', function (RkbuDetailPegawai $row) {
                 $rkbu = $row->rkbu;
-                $subcategory = $rkbu?->subKategoriRkbu;
                 return '<div class="d-flex flex-column gap-2">'
                     . '<div class="d-flex flex-wrap gap-1 align-items-center">'
                     . '<span class="badge badge-light-primary">' . e($rkbu?->sumberDana?->nama_sumber_dana ?? 'Sumber dana belum diatur') . '</span>'
                     . '<span class="badge badge-light-info">' . e(ucfirst($rkbu?->status ?? 'draft')) . '</span>'
-                    . ($subcategory ? '<span class="badge badge-light-success">' . e($subcategory->kode_sub_kategori_rkbu ?? '') . '</span>' : '')
+                    . ($rkbu?->nomor_rkbu ? '<span class="badge badge-light-success">' . e($rkbu->nomor_rkbu) . '</span>' : '')
                     . '</div><div class="d-flex align-items-center gap-3">'
                     . '<span class="symbol symbol-40px symbol-circle bg-light-primary text-primary fw-bold">'
                     . e(mb_substr($row->nama_pegawai ?: 'P', 0, 1)) . '</span>'

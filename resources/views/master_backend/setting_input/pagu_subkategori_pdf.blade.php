@@ -252,15 +252,15 @@
 
     <table class="report">
         <colgroup>
-            <col style="width: 48%">
-            <col style="width: 26%">
-            <col style="width: 26%">
+            <col style="width: 50%">
+            <col style="width: 25%">
+            <col style="width: 25%">
         </colgroup>
         <thead>
             <tr>
-                <th>Program / Kegiatan / Sub Kegiatan / Aktivitas / Sub Kategori RKBU</th>
-                <th class="num">Pagu Sub Kategori RKBU</th>
-                <th class="num">Pagu Approval RKBU</th>
+                <th style="width: 50%">Program / Kegiatan / Sub Kegiatan / Aktivitas / Sub Kategori RKBU</th>
+                <th class="num" style="width: 25%">Pagu Sub Kategori RKBU</th>
+                <th class="num" style="width: 25%">Pagu Approval RKBU</th>
             </tr>
         </thead>
         <tbody>
