@@ -21,6 +21,9 @@
         .items .right { text-align: right; }
         .items .name { font-weight: bold; }
         .small { font-size: 5.5px; }
+        .signatures { width: 100%; margin-top: 26px; border-collapse: collapse; page-break-inside: avoid; }
+        .signatures td { width: 33%; text-align: center; vertical-align: top; padding: 4px 12px; }
+        .sign-space { height: 50px; }
     </style>
 </head>
 <body>
@@ -57,7 +60,7 @@
         </colgroup>
         <thead>
             <tr>
-                <th rowspan="2" style="width:3%"></th>No</th><th rowspan="2" style="width:15%">Nama / Jenis Barang</th><th rowspan="2" style="width:5%">Satuan</th>
+                <th rowspan="2" style="width:3%">No</th><th rowspan="2" style="width:15%">Nama / Jenis Barang</th><th rowspan="2" style="width:5%">Satuan</th>
                 <th rowspan="2">Sisa Stok<br>Desember {{ $year - 2 }}</th><th rowspan="2">Rata-rata<br>Pemakaian<br>per Bulan {{ $year - 1 }}</th>
                 <th rowspan="2">Pengadaan<br>Tahun {{ $year - 1 }}</th><th colspan="3">Uraian Koefisien</th>
                 <th rowspan="2" style="width:6%">Buffer</th><th rowspan="2" style="width:6%">Rencana<br>Pengadaan<br>{{ $year }}</th><th rowspan="2" style="width:6%">Harga Satuan</th><th rowspan="2" style="width:6%">PPN</th><th rowspan="2" style="width:6%">Jumlah</th>
@@ -98,5 +101,12 @@
             @endforelse
         </tbody>
     </table>
+    @if(!empty($signatures))
+        <table class="signatures"><tr>
+            @foreach($signatures as $signature)
+                <td>{{ $signature['role'] }}<div class="sign-space"></div><strong><u>{{ $signature['name'] }}</u></strong></td>
+            @endforeach
+        </tr></table>
+    @endif
 </body>
 </html>

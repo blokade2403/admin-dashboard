@@ -23,6 +23,9 @@
         .items .center { text-align: center; }
         .items .right { text-align: right; white-space: nowrap; }
         .small { font-size: 7px; }
+        .signatures { width: 100%; margin-top: 28px; border-collapse: collapse; page-break-inside: avoid; }
+        .signatures td { width: 33%; text-align: center; vertical-align: top; padding: 4px 12px; }
+        .sign-space { height: 54px; }
     </style>
 </head>
 <body>
@@ -84,5 +87,12 @@
             @endforelse
         </tbody>
     </table>
+    @if(!empty($signatures))
+        <table class="signatures"><tr>
+            @foreach($signatures as $signature)
+                <td>{{ $signature['role'] }}<div class="sign-space"></div><strong><u>{{ $signature['name'] }}</u></strong></td>
+            @endforeach
+        </tr></table>
+    @endif
 </body>
 </html>

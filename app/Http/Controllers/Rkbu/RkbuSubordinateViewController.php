@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MasterBackend\SettingRkbu\SubKategoriRkbu;
 use App\Models\MasterBackend\SettingRkbu\SumberDana;
 use App\Models\MasterBackend\SettingUser\Position;
+use App\Models\MasterBackend\SettingUser\PositionAssignment;
 use App\Models\MasterBackend\UserProfil\User;
 use App\Models\Rkbu\RkbuDetailBarjas;
 use App\Models\Rkbu\RkbuDetailModal;
@@ -17,6 +18,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
+use Barryvdh\DomPDF\Facade\Pdf;
+use App\Models\MasterBackend\SettingInput\JudulHeader;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\RkbuPantauanExport;
 
 class RkbuSubordinateViewController extends Controller
 {
@@ -45,12 +50,7 @@ class RkbuSubordinateViewController extends Controller
         ]);
 
         $tahunAnggaranId = Session::get('tahun_anggaran_id');
-        $baseQuery = $config['model']::query()
-            ->whereHas('rkbu', fn (Builder $rkbu) => $rkbu
-                ->where('tahun_anggaran_id', $tahunAnggaranId)
-                ->whereHas('creator', fn (Builder $creator) => $creator
-                    ->whereIn('position_id', $positions)
-                    ->orWhereHas('assignments', fn (Builder $assignment) => $assignment->whereIn('position_id', $positions))));
+        $baseQuery = $this->baseQuery($config, $positions, $tahunAnggaranId);
 
         $tableName = (new $config['model'])->getTable();
         $subcategories = SubKategoriRkbu::query()
@@ -75,24 +75,7 @@ class RkbuSubordinateViewController extends Controller
             ->orderBy('nama')
             ->get(['id', 'nama']);
 
-        $filteredQuery = (clone $baseQuery)
-            ->when($validated['sub_kategori_rkbu_id'] ?? null, fn (Builder $query, $subId) => $query->whereHas('rkbu', fn (Builder $rkbu) => $rkbu->where('sub_kategori_rkbu_id', $subId)))
-            ->when($validated['sumber_dana_id'] ?? null, fn (Builder $query, $fundId) => $query->whereHas('rkbu', fn (Builder $rkbu) => $rkbu->where('sumber_dana_id', $fundId)))
-            ->when($validated['approval_status'] ?? null, fn (Builder $query, $status) => $query->whereHas('rkbu', fn (Builder $rkbu) => $rkbu->where('status', $status)))
-            ->when($validated['pengusul_id'] ?? null, fn (Builder $query, $userId) => $query->whereHas('rkbu', fn (Builder $rkbu) => $rkbu->where('created_by', $userId)))
-            ->when(trim((string) ($validated['q'] ?? '')) !== '', function (Builder $query) use ($validated, $config) {
-                $term = '%' . addcslashes(trim($validated['q']), '%_\\') . '%';
-                $query->where(function (Builder $search) use ($term, $config) {
-                    $search->where($config['name'], 'like', $term)
-                        ->when($config['model'] !== RkbuDetailPegawai::class, fn (Builder $q) => $q->orWhere('spesifikasi', 'like', $term))
-                        ->orWhereHas('rkbu', fn (Builder $rkbu) => $rkbu
-                            ->where('nomor_rkbu', 'like', $term)
-                            ->orWhereHas('creator', fn (Builder $creator) => $creator->where('nama', 'like', $term))
-                            ->orWhereHas('subKategoriRkbu', fn (Builder $subcategory) => $subcategory
-                                ->where('nama_sub_kategori_rkbu', 'like', $term)
-                                ->orWhere('kode_sub_kategori_rkbu', 'like', $term)));
-                });
-            });
+        $filteredQuery = $this->applyFilters(clone $baseQuery, $validated, $config);
 
         $totalCount = (clone $filteredQuery)->count();
         $totalBudget = (float) (clone $filteredQuery)->sum('total_anggaran');
@@ -120,6 +103,113 @@ class RkbuSubordinateViewController extends Controller
                 'pending' => $pendingCount,
             ],
         ]);
+    }
+
+    public function print(Request $request, string $module)
+    {
+        [$records, $config] = $this->exportRecords($request, $module);
+        if (in_array($module, ['barjas', 'modal_kantor', 'modal_alkes'], true)) {
+            return Pdf::loadView('rkbu.rkbu_barjas.pdf', [
+                'records' => $records,
+                'judulHeader' => JudulHeader::first(),
+                'tahunAnggaran' => session('tahun_anggaran'),
+                'totalAnggaran' => $records->sum('total_anggaran'),
+                'signatures' => $this->signatureHierarchy(),
+            ])->setPaper('a4', 'portrait')
+                ->stream('rkbu-pantauan-' . $module . '-' . now()->format('Ymd-His') . '.pdf');
+        }
+        if ($module === 'persediaan') {
+            $pdf = Pdf::loadView('rkbu.rkbu_persediaan.pdf', [
+                'records' => $records,
+                'judulHeader' => JudulHeader::first(),
+                'tahunAnggaran' => session('tahun_anggaran'),
+                'totalAnggaran' => $records->sum('total_anggaran'),
+                'signatures' => $this->signatureHierarchy(),
+            ])->setPaper('a4', 'landscape');
+            $pdf->render();
+            $pdf->getCanvas()->page_text(48, 565, 'Halaman {PAGE_NUM}/{PAGE_COUNT}', null, 8, [0, 0, 0]);
+            return $pdf->stream('rkbu-pantauan-persediaan-' . now()->format('Ymd-His') . '.pdf');
+        }
+        return Pdf::loadView('rkbu.subordinate-view.pdf', [
+            'records' => $records, 'config' => $config, 'judulHeader' => JudulHeader::first(),
+            'tahunAnggaran' => session('tahun_anggaran'), 'totalAnggaran' => $records->sum('total_anggaran'),
+            'signatures' => $this->signatureHierarchy(),
+        ])->setPaper('a4', 'landscape')->stream('rkbu-pantauan-' . $module . '-' . now()->format('Ymd-His') . '.pdf');
+    }
+
+    public function excel(Request $request, string $module)
+    {
+        [$records, $config] = $this->exportRecords($request, $module);
+        $data = ['records' => $records, 'config' => $config, 'module' => $module,
+            'tahunAnggaran' => session('tahun_anggaran'), 'totalAnggaran' => $records->sum('total_anggaran')];
+        return Excel::download(new RkbuPantauanExport($data), 'rkbu-pantauan-' . $module . '-' . now()->format('Ymd-His') . '.xlsx');
+    }
+
+    private function exportRecords(Request $request, string $module): array
+    {
+        abort_unless(isset(self::MODULES[$module]), 404);
+        $positions = $this->managedPositionIds();
+        abort_if($positions->isEmpty(), 403);
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'sub_kategori_rkbu_id' => ['nullable', 'uuid', 'exists:sub_kategori_rkbus,id_sub_kategori_rkbu'],
+            'sumber_dana_id' => ['nullable', 'uuid', 'exists:sumber_danas,id_sumber_dana'],
+            'approval_status' => ['nullable', Rule::in(array_keys(RkbuListFilters::APPROVAL_STATUSES))],
+            'pengusul_id' => ['nullable', 'uuid', 'exists:users,id'],
+        ]);
+        $config = self::MODULES[$module];
+        $query = $this->applyFilters($this->baseQuery($config, $positions, Session::get('tahun_anggaran_id')), $validated, $config)
+            ->with(['rkbu.subKategoriRkbu.kategori.jenis_kategori_rkbu', 'rkbu.unit', 'rkbu.sumberDana', 'rkbu.creator'])
+            ->latest();
+        $records = $query->get()->sortBy(fn ($record) =>
+            ($record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu ?? '') . ' ' . ($record->{$config['name']} ?? '')
+        )->values();
+        return [$records, $config];
+    }
+
+    private function baseQuery(array $config, $positions, $tahunAnggaranId): Builder
+    {
+        return $config['model']::query()->whereHas('rkbu', fn (Builder $rkbu) => $rkbu
+            ->where('tahun_anggaran_id', $tahunAnggaranId)
+            ->whereHas('creator', fn (Builder $creator) => $creator->whereIn('position_id', $positions)
+                ->orWhereHas('assignments', fn (Builder $assignment) => $assignment->whereIn('position_id', $positions))));
+    }
+
+    private function applyFilters(Builder $query, array $filters, array $config): Builder
+    {
+        return $query
+            ->when($filters['sub_kategori_rkbu_id'] ?? null, fn (Builder $q, $id) => $q->whereHas('rkbu', fn (Builder $r) => $r->where('sub_kategori_rkbu_id', $id)))
+            ->when($filters['sumber_dana_id'] ?? null, fn (Builder $q, $id) => $q->whereHas('rkbu', fn (Builder $r) => $r->where('sumber_dana_id', $id)))
+            ->when($filters['approval_status'] ?? null, fn (Builder $q, $status) => $q->whereHas('rkbu', fn (Builder $r) => $r->where('status', $status)))
+            ->when($filters['pengusul_id'] ?? null, fn (Builder $q, $id) => $q->whereHas('rkbu', fn (Builder $r) => $r->where('created_by', $id)))
+            ->when(trim((string) ($filters['q'] ?? '')) !== '', function (Builder $q) use ($filters, $config) {
+                $term = '%' . addcslashes(trim($filters['q']), '%_\\') . '%';
+                $q->where(fn (Builder $s) => $s->where($config['name'], 'like', $term)
+                    ->when($config['model'] !== RkbuDetailPegawai::class, fn (Builder $x) => $x->orWhere('spesifikasi', 'like', $term))
+                    ->orWhereHas('rkbu', fn (Builder $r) => $r->where('nomor_rkbu', 'like', $term)
+                        ->orWhereHas('creator', fn (Builder $u) => $u->where('nama', 'like', $term))
+                        ->orWhereHas('subKategoriRkbu', fn (Builder $sub) => $sub->where('nama_sub_kategori_rkbu', 'like', $term)->orWhere('kode_sub_kategori_rkbu', 'like', $term))));
+            });
+    }
+
+    private function signatureHierarchy(): array
+    {
+        $active = fn ($query) => $query->where('is_active', true)->whereDate('tanggal_mulai', '<=', today())
+            ->where(fn ($q) => $q->whereNull('tanggal_selesai')->orWhereDate('tanggal_selesai', '>=', today()));
+        $roots = auth()->user()->assignments()->with('position')->where($active)->get()
+            ->filter(fn ($a) => preg_match('/(^|[^A-Z])KSP([^A-Z]|$)|KA\\.?\\s*INS/i', (string) $a->position?->level_jabatan));
+        $result = [];
+        foreach ($roots as $root) {
+            $position = $root->position;
+            $result[] = ['role' => $position?->nama_jabatan ?: 'KSP / Ka. Ins.', 'name' => auth()->user()->nama];
+            while ($position?->parent_id) {
+                $position = Position::find($position->parent_id);
+                if (! $position || ! preg_match('/kabag|kabid/i', (string) ($position->nama_jabatan . ' ' . $position->level_jabatan))) continue;
+                $assignment = PositionAssignment::with('user')->where('position_id', $position->id)->where($active)->first();
+                if ($assignment) $result[] = ['role' => $position->nama_jabatan ?: $position->level_jabatan, 'name' => $assignment->user?->nama ?? ''];
+            }
+        }
+        return collect($result)->unique(fn ($item) => $item['role'] . $item['name'])->values()->all();
     }
 
     public function previewAnalysis(string $module, string $id)

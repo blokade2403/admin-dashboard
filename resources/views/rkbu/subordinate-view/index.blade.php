@@ -685,6 +685,18 @@
     font-size: 12px;
     color: #64748b;
 }
+.rsv-pagination-nav { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:5px; }
+.rsv-pagination-nav a, .rsv-pagination-nav span {
+    box-sizing:border-box; min-width:34px; height:34px; padding:0 9px; display:inline-flex;
+    align-items:center; justify-content:center; border:1px solid #e2e8f0; border-radius:8px;
+    background:#fff; color:#475569; font:600 11px Inter, "Segoe UI", sans-serif; line-height:1;
+    text-decoration:none; white-space:nowrap;
+}
+.rsv-pagination-nav a:hover { border-color:#bfdbfe; background:#eff6ff; color:#1d4ed8; }
+.rsv-pagination-nav a[aria-current="page"] { border-color:#2563eb; background:#2563eb; color:#fff; }
+.rsv-pagination-nav a.is-disabled { background:#f8fafc; color:#94a3b8; pointer-events:none; }
+.rsv-pagination-nav span.is-ellipsis { min-width:20px; padding:0 2px; border-color:transparent; background:transparent; }
+@media (max-width:640px) { .rsv-pagination { align-items:flex-start; flex-direction:column; } .rsv-pagination-nav { justify-content:flex-start; } }
 
 /* Detail Modal */
 .rsv-modal-backdrop {
@@ -1043,6 +1055,10 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                     <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Cari nama barang, nomor RKBU, spesifikasi..." aria-label="Cari data RKBU">
                 </div>
+                <div class="rsv-export-actions">
+                    <a class="rsv-btn-reset" href="{{ route('rkbu.pantauan.print', ['module' => $module] + request()->query()) }}" target="_blank" rel="noopener">Print PDF</a>
+                    <a class="rsv-btn-primary" href="{{ route('rkbu.pantauan.excel', ['module' => $module] + request()->query()) }}">Unduh Excel</a>
+                </div>
             </div>
         </form>
 
@@ -1254,9 +1270,26 @@
             {{-- Pagination Footer --}}
             <div class="rsv-pagination">
                 <span>Menampilkan {{ $records->firstItem() ?? 0 }}–{{ $records->lastItem() ?? 0 }} dari {{ number_format($records->total(), 0, ',', '.') }} data</span>
-                @if ($records->hasPages())
-                    <div>{{ $records->links() }}</div>
-                @endif
+                <?php if ($records->hasPages()):
+    $pageStart = max(1, $records->currentPage() - 2);
+    $pageEnd = min($records->lastPage(), $records->currentPage() + 2);
+?>
+                    <nav class="rsv-pagination-nav" aria-label="Navigasi halaman">
+                        <a href="<?= e($records->previousPageUrl() ?? '#') ?>" class="<?= $records->onFirstPage() ? 'is-disabled' : '' ?>" <?php if ($records->onFirstPage()): ?>aria-disabled="true" tabindex="-1"<?php endif; ?>>&lsaquo; Sebelumnya</a>
+                        <?php if ($pageStart > 1): ?>
+                            <a href="<?= e($records->url(1)) ?>">1</a>
+                            <?php if ($pageStart > 2): ?><span class="is-ellipsis" aria-hidden="true">&hellip;</span><?php endif; ?>
+                        <?php endif; ?>
+                        <?php for ($page = $pageStart; $page <= $pageEnd; $page++): ?>
+                            <a href="<?= e($records->url($page)) ?>" <?php if ($page === $records->currentPage()): ?>aria-current="page"<?php endif; ?>><?= e($page) ?></a>
+                        <?php endfor; ?>
+                        <?php if ($pageEnd < $records->lastPage()): ?>
+                            <?php if ($pageEnd < $records->lastPage() - 1): ?><span class="is-ellipsis" aria-hidden="true">&hellip;</span><?php endif; ?>
+                            <a href="<?= e($records->url($records->lastPage())) ?>"><?= e($records->lastPage()) ?></a>
+                        <?php endif; ?>
+                        <a href="<?= e($records->nextPageUrl() ?? '#') ?>" class="<?= $records->hasMorePages() ? '' : 'is-disabled' ?>" <?php if (! $records->hasMorePages()): ?>aria-disabled="true" tabindex="-1"<?php endif; ?>>Berikutnya &rsaquo;</a>
+                    </nav>
+                <?php endif; ?>
             </div>
         @endif
     </section>
