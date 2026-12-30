@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Rkbu;
 
 use App\Http\Controllers\Controller;
+use App\Exports\RkbuTemplateExport;
 use App\Imports\RkbuPersediaanImport;
 use App\Models\MasterBackend\SettingRkbu\KategoriRkbu;
 use App\Models\MasterBackend\SettingRkbu\JenisBelanja;
@@ -40,11 +41,11 @@ class RkbuBulkImportController extends Controller
     {
         $this->authorizeImport();
         abort_unless(isset(self::FIELDS[$module]), 404);
-        return response()->streamDownload(function () use ($module) {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, self::FIELDS[$module]);
-            fclose($out);
-        }, "template-rkbu-{$module}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return Excel::download(
+            new RkbuTemplateExport(self::FIELDS[$module]),
+            "template-rkbu-{$module}.xls",
+            \Maatwebsite\Excel\Excel::XLS,
+        );
     }
 
     public function import(Request $request, string $module)
