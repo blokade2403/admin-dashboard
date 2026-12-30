@@ -593,6 +593,7 @@ Route::middleware('auth')->group(function () {
             Route::post('/pegawai/bulk-submit', [RkbuModuleController::class, 'bulkSubmit'])
                 ->defaults('rkbuModule', 'pegawai')
                 ->name('pegawai.bulk-submit');
+            Route::get('/pegawai/excel', [RkbuReportExcelController::class, 'download'])->defaults('rkbuModule', 'pegawai')->name('pegawai.excel');
             Route::get('/pegawai/template', [RkbuBulkImportController::class, 'template'])->defaults('module', 'pegawai')->name('pegawai.template');
             Route::post('/pegawai/import', [RkbuBulkImportController::class, 'import'])->defaults('module', 'pegawai')->name('pegawai.import');
             Route::get('/pegawai', [RkbuModuleController::class, 'index'])

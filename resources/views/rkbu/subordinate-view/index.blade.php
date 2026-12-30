@@ -866,6 +866,109 @@
 }
 .rsv-modal-foot button:hover { background: #1e293b; }
 
+.rsv-select2 {
+    position: relative;
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+.rsv-select2 > input {
+    display: block;
+    width: 100%;
+    height: 39px;
+    padding: 0 32px 0 11px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    color: #1e293b;
+    font: 500 12.5px Inter, "Segoe UI", sans-serif;
+    outline: none;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: border-color .15s, box-shadow .15s;
+}
+.rsv-select2 > input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+    cursor: text;
+}
+.rsv-select2 > input::placeholder {
+    color: #64748b;
+}
+.rsv-select2::after {
+    content: "";
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-right: 1.8px solid #64748b;
+    border-bottom: 1.8px solid #64748b;
+    transform: translateY(-65%) rotate(45deg);
+    pointer-events: none;
+    transition: transform .15s ease;
+}
+.rsv-select2.is-open::after {
+    transform: translateY(-30%) rotate(-135deg);
+}
+.rsv-select2 > select {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+}
+.rsv-select2-menu {
+    position: fixed;
+    display: none;
+    z-index: 1400;
+    max-height: min(260px, 42vh);
+    overflow-y: auto;
+    padding: 5px;
+    border: 1px solid #dbe4ef;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18);
+}
+.rsv-select2-menu.is-open {
+    display: grid;
+    gap: 2px;
+}
+.rsv-select2-option {
+    display: block;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: #fff;
+    color: #334155;
+    text-align: left;
+    font: 500 12.5px Inter, "Segoe UI", sans-serif;
+    line-height: 1.35;
+    cursor: pointer;
+    transition: background-color .12s, color .12s;
+}
+.rsv-select2-option:hover,
+.rsv-select2-option:focus,
+.rsv-select2-option.is-active {
+    background: #eff6ff;
+    color: #1d4ed8;
+    outline: none;
+}
+.rsv-select2-option[aria-selected="true"] {
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-weight: 700;
+}
+.rsv-select2-empty {
+    padding: 10px 12px;
+    color: #94a3b8;
+    font-size: 12px;
+    text-align: center;
+}
+
 @media (max-width: 1180px) {
     .rsv-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .rsv-field.span-3,
@@ -985,7 +1088,7 @@
                 <div class="rsv-filter-grid">
                     <div class="rsv-field span-3">
                         <label for="rsvSubKategori">Sub Kategori RKBU</label>
-                        <select id="rsvSubKategori" name="sub_kategori_rkbu_id">
+                        <select id="rsvSubKategori" name="sub_kategori_rkbu_id" data-rsv-searchable>
                             <option value="">Semua Sub Kategori</option>
                             @foreach ($subcategories as $sub)
                                 <option value="{{ $sub->id_sub_kategori_rkbu }}" @selected(($filters['sub_kategori_rkbu_id'] ?? '') === $sub->id_sub_kategori_rkbu)>
@@ -996,7 +1099,7 @@
                     </div>
                     <div class="rsv-field span-2">
                         <label for="rsvSumberDana">Sumber Dana</label>
-                        <select id="rsvSumberDana" name="sumber_dana_id">
+                        <select id="rsvSumberDana" name="sumber_dana_id" data-rsv-searchable>
                             <option value="">Semua Sumber Dana</option>
                             @foreach ($sumberDanas as $fund)
                                 <option value="{{ $fund->id_sumber_dana }}" @selected(($filters['sumber_dana_id'] ?? '') === $fund->id_sumber_dana)>
@@ -1007,7 +1110,7 @@
                     </div>
                     <div class="rsv-field span-2">
                         <label for="rsvStatus">Status Approval</label>
-                        <select id="rsvStatus" name="approval_status">
+                        <select id="rsvStatus" name="approval_status" data-rsv-searchable>
                             <option value="">Semua Status</option>
                             @foreach ($approvalStatuses as $statusKey => $statusText)
                                 <option value="{{ $statusKey }}" @selected(($filters['approval_status'] ?? '') === $statusKey)>
@@ -1018,7 +1121,7 @@
                     </div>
                     <div class="rsv-field span-2">
                         <label for="rsvPengusul">User Pengusul</label>
-                        <select id="rsvPengusul" name="pengusul_id">
+                        <select id="rsvPengusul" name="pengusul_id" data-rsv-searchable>
                             <option value="">Semua Pengusul</option>
                             @foreach ($pengusuls as $user)
                                 <option value="{{ $user->id }}" @selected(($filters['pengusul_id'] ?? '') === $user->id)>
@@ -1425,6 +1528,168 @@ document.addEventListener('DOMContentLoaded', () => {
         if (event.target.closest('[data-close-rsv-modal]') || event.target === modal) {
             closeModal();
         }
+    });
+
+    // Searchable Select2-style filter dropdowns
+    let closeActiveSelect = null;
+    document.querySelectorAll('select[data-rsv-searchable]').forEach((select) => {
+        if (select.dataset.rsvSelectReady === '1') return;
+        select.dataset.rsvSelectReady = '1';
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'rsv-select2';
+        const input = document.createElement('input');
+        input.type = 'search';
+        input.autocomplete = 'off';
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-expanded', 'false');
+
+        const labelText = select.closest('.rsv-field')?.querySelector('label')?.textContent?.trim();
+        input.setAttribute('aria-label', labelText ? `Cari ${labelText}` : 'Cari pilihan');
+
+        const menu = document.createElement('div');
+        menu.className = 'rsv-select2-menu';
+        menu.setAttribute('role', 'listbox');
+
+        select.parentNode.insertBefore(wrapper, select);
+        wrapper.append(input, select);
+        document.body.append(menu);
+
+        select.tabIndex = -1;
+        select.setAttribute('aria-hidden', 'true');
+
+        const items = Array.from(select.options).map((opt) => ({
+            value: opt.value,
+            label: opt.text.trim(),
+            search: opt.text.trim().toLocaleLowerCase(),
+        }));
+
+        let activeIndex = -1;
+        let visibleButtons = [];
+
+        const syncDisplay = () => {
+            const selected = select.options[select.selectedIndex];
+            input.placeholder = items[0]?.label || 'Pilih...';
+            input.value = selected && selected.value !== '' ? selected.text.trim() : '';
+        };
+
+        const positionMenu = () => {
+            const rect = input.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom - 12;
+            const maxH = 260;
+            menu.style.left = `${Math.max(8, rect.left)}px`;
+            menu.style.width = `${Math.min(Math.max(rect.width, 220), window.innerWidth - 16)}px`;
+            if (spaceBelow < 160 && rect.top > 180) {
+                menu.style.top = 'auto';
+                menu.style.bottom = `${window.innerHeight - rect.top + 6}px`;
+            } else {
+                menu.style.bottom = 'auto';
+                menu.style.top = `${rect.bottom + 6}px`;
+                menu.style.maxHeight = `${Math.min(maxH, Math.max(120, spaceBelow))}px`;
+            }
+        };
+
+        const closeMenu = () => {
+            wrapper.classList.remove('is-open');
+            menu.classList.remove('is-open');
+            input.setAttribute('aria-expanded', 'false');
+            activeIndex = -1;
+            syncDisplay();
+            if (closeActiveSelect === closeMenu) closeActiveSelect = null;
+        };
+
+        const renderOptions = (term = '') => {
+            const q = term.trim().toLocaleLowerCase();
+            menu.replaceChildren();
+            visibleButtons = [];
+            activeIndex = -1;
+
+            const matches = items.filter((item) => !q || item.search.includes(q));
+            if (!matches.length) {
+                const empty = document.createElement('div');
+                empty.className = 'rsv-select2-empty';
+                empty.textContent = 'Pilihan tidak ditemukan';
+                menu.append(empty);
+                return;
+            }
+
+            matches.forEach((item) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'rsv-select2-option';
+                btn.setAttribute('role', 'option');
+                btn.setAttribute('aria-selected', select.value === item.value ? 'true' : 'false');
+                btn.textContent = item.label;
+                btn.addEventListener('mousedown', (e) => e.preventDefault());
+                btn.addEventListener('click', () => {
+                    select.value = item.value;
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                    closeMenu();
+                });
+                menu.append(btn);
+                visibleButtons.push(btn);
+            });
+        };
+
+        const openMenu = () => {
+            if (closeActiveSelect && closeActiveSelect !== closeMenu) closeActiveSelect();
+            closeActiveSelect = closeMenu;
+            wrapper.classList.add('is-open');
+            menu.classList.add('is-open');
+            input.setAttribute('aria-expanded', 'true');
+            renderOptions('');
+            positionMenu();
+        };
+
+        syncDisplay();
+
+        input.addEventListener('focus', () => {
+            openMenu();
+            input.select();
+        });
+        input.addEventListener('click', () => {
+            if (!wrapper.classList.contains('is-open')) openMenu();
+        });
+        input.addEventListener('input', () => {
+            if (!wrapper.classList.contains('is-open')) openMenu();
+            renderOptions(input.value);
+            positionMenu();
+        });
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeMenu();
+                input.blur();
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!wrapper.classList.contains('is-open')) openMenu();
+                if (!visibleButtons.length) return;
+                activeIndex = Math.min(visibleButtons.length - 1, activeIndex + 1);
+                visibleButtons.forEach((b, idx) => b.classList.toggle('is-active', idx === activeIndex));
+                visibleButtons[activeIndex]?.scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!visibleButtons.length) return;
+                activeIndex = Math.max(0, activeIndex - 1);
+                visibleButtons.forEach((b, idx) => b.classList.toggle('is-active', idx === activeIndex));
+                visibleButtons[activeIndex]?.scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter' && wrapper.classList.contains('is-open')) {
+                e.preventDefault();
+                (visibleButtons[activeIndex] || visibleButtons[0])?.click();
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!wrapper.contains(e.target) && !menu.contains(e.target) && wrapper.classList.contains('is-open')) {
+                closeMenu();
+            }
+        });
+        window.addEventListener('scroll', () => {
+            if (wrapper.classList.contains('is-open')) positionMenu();
+        }, true);
+        window.addEventListener('resize', () => {
+            if (wrapper.classList.contains('is-open')) positionMenu();
+        });
     });
 
     document.addEventListener('keydown', (event) => {

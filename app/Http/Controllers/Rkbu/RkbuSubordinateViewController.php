@@ -21,7 +21,7 @@ use Illuminate\Validation\Rule;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\MasterBackend\SettingInput\JudulHeader;
 use Maatwebsite\Excel\Facades\Excel;
-use App\Exports\RkbuPantauanExport;
+use App\Exports\RkbuFilteredReportExport;
 
 class RkbuSubordinateViewController extends Controller
 {
@@ -140,9 +140,23 @@ class RkbuSubordinateViewController extends Controller
     public function excel(Request $request, string $module)
     {
         [$records, $config] = $this->exportRecords($request, $module);
-        $data = ['records' => $records, 'config' => $config, 'module' => $module,
-            'tahunAnggaran' => session('tahun_anggaran'), 'totalAnggaran' => $records->sum('total_anggaran')];
-        return Excel::download(new RkbuPantauanExport($data), 'rkbu-pantauan-' . $module . '-' . now()->format('Ymd-His') . '.xlsx');
+        $first = $records->first();
+        $subKegiatan = $first?->rkbu?->subKegiatan;
+        $kegiatan = $subKegiatan?->kegiatan;
+        $data = [
+            'module' => $module,
+            'title' => $config['title'],
+            'records' => $records,
+            'judulHeader' => JudulHeader::first(),
+            'tahunAnggaran' => session('tahun_anggaran'),
+            'totalAnggaran' => $records->sum('total_anggaran'),
+            'program' => $kegiatan?->program,
+            'kegiatan' => $kegiatan,
+            'subKegiatan' => $subKegiatan,
+            'signatures' => $this->signatureHierarchy(),
+        ];
+
+        return Excel::download(new RkbuFilteredReportExport($data), 'rkbu-' . $module . '-' . now()->format('Ymd-His') . '.xlsx');
     }
 
     private function exportRecords(Request $request, string $module): array
@@ -159,7 +173,7 @@ class RkbuSubordinateViewController extends Controller
         ]);
         $config = self::MODULES[$module];
         $query = $this->applyFilters($this->baseQuery($config, $positions, Session::get('tahun_anggaran_id')), $validated, $config)
-            ->with(['rkbu.subKategoriRkbu.kategori.jenis_kategori_rkbu', 'rkbu.unit', 'rkbu.sumberDana', 'rkbu.creator'])
+            ->with(['rkbu.subKategoriRkbu.kategori.jenis_kategori_rkbu', 'rkbu.unit', 'rkbu.sumberDana', 'rkbu.creator', 'rkbu.subKegiatan.kegiatan.program', 'rkbu.tahunAnggaran'])
             ->latest();
         $records = $query->get()->sortBy(fn ($record) =>
             ($record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu ?? '') . ' ' . ($record->{$config['name']} ?? '')
@@ -201,14 +215,64 @@ class RkbuSubordinateViewController extends Controller
         $result = [];
         foreach ($roots as $root) {
             $position = $root->position;
-            $result[] = ['role' => $position?->nama_jabatan ?: 'KSP / Ka. Ins.', 'name' => auth()->user()->nama];
+            $result[] = [
+                'role' => $position?->nama_jabatan ?: 'KSP / Ka. Ins.',
+                'name' => $root->user?->nama ?? auth()->user()->nama,
+                'nip' => $root->user?->nip ?? auth()->user()->nip,
+            ];
             while ($position?->parent_id) {
                 $position = Position::find($position->parent_id);
-                if (! $position || ! preg_match('/kabag|kabid/i', (string) ($position->nama_jabatan . ' ' . $position->level_jabatan))) continue;
-                $assignment = PositionAssignment::with('user')->where('position_id', $position->id)->where($active)->first();
-                if ($assignment) $result[] = ['role' => $position->nama_jabatan ?: $position->level_jabatan, 'name' => $assignment->user?->nama ?? ''];
+                if (! $position || ! preg_match('/kabag|kabid|kepala\s+bagian|kepala\s+bidang/i', (string) ($position->nama_jabatan . ' ' . $position->level_jabatan))) continue;
+                $assignment = PositionAssignment::with('user')
+                    ->where('position_id', $position->id)
+                    ->where($active)
+                    ->whereHas('user', fn (Builder $user) => $user->where('status_user', 'aktif'))
+                    ->orderByDesc('tanggal_mulai')
+                    ->orderByDesc('created_at')
+                    ->first();
+                if ($assignment) $result[] = [
+                    'role' => $position->nama_jabatan ?: $position->level_jabatan,
+                    'name' => $assignment->user?->nama ?? '',
+                    'nip' => $assignment->user?->nip ?? '',
+                ];
             }
         }
+
+        if (! collect($result)->contains(fn ($item) => preg_match('/kabag|kabid|kepala\s+bagian|kepala\s+bidang/i', (string) ($item['role'] ?? '')))) {
+            $rootPosition = $roots->first()?->position;
+            $leaderPosition = Position::query()
+                ->where(function (Builder $query) {
+                    $query->where('nama_jabatan', 'like', '%kabag%')
+                        ->orWhere('nama_jabatan', 'like', '%kabid%')
+                        ->orWhere('nama_jabatan', 'like', '%kepala bagian%')
+                        ->orWhere('nama_jabatan', 'like', '%kepala bidang%')
+                        ->orWhere('level_jabatan', 'like', '%kabag%')
+                        ->orWhere('level_jabatan', 'like', '%kabid%')
+                        ->orWhere('level_jabatan', 'like', '%kepala bagian%')
+                        ->orWhere('level_jabatan', 'like', '%kepala bidang%');
+                })
+                ->when($rootPosition?->unit_id, fn (Builder $query, $unitId) => $query->where('unit_id', $unitId))
+                ->whereHas('assignments', fn (Builder $assignment) => $assignment
+                    ->where($active)
+                    ->whereHas('user', fn (Builder $user) => $user->where('status_user', 'aktif')))
+                ->first();
+
+            if ($leaderPosition) {
+                $assignment = PositionAssignment::with('user')
+                    ->where('position_id', $leaderPosition->id)
+                    ->where($active)
+                    ->whereHas('user', fn (Builder $user) => $user->where('status_user', 'aktif'))
+                    ->orderByDesc('tanggal_mulai')
+                    ->orderByDesc('created_at')
+                    ->first();
+                if ($assignment) $result[] = [
+                    'role' => $leaderPosition->nama_jabatan ?: $leaderPosition->level_jabatan,
+                    'name' => $assignment->user?->nama ?? '',
+                    'nip' => $assignment->user?->nip ?? '',
+                ];
+            }
+        }
+
         return collect($result)->unique(fn ($item) => $item['role'] . $item['name'])->values()->all();
     }
 

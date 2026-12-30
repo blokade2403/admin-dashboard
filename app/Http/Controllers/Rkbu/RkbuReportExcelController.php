@@ -8,6 +8,7 @@ use App\Models\MasterBackend\SettingInput\JudulHeader;
 use App\Models\Rkbu\RkbuDetailBarjas;
 use App\Models\Rkbu\RkbuDetailModal;
 use App\Models\Rkbu\RkbuDetailModalAlkes;
+use App\Models\Rkbu\RkbuDetailPegawai;
 use App\Models\Rkbu\RkbuDetailPersediaan;
 use App\Support\Rkbu\RkbuListFilters;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +22,7 @@ class RkbuReportExcelController extends Controller
         'persediaan' => [RkbuDetailPersediaan::class, 'RKBU Persediaan', 'rkbu-persediaan', null, null],
         'modal_kantor' => [RkbuDetailModal::class, 'RKBU Modal Kantor', 'rkbu-modal-kantor', ['kantor', 'peralatan kantor'], 'Modal Kantor'],
         'modal_alkes' => [RkbuDetailModalAlkes::class, 'RKBU Modal Alkes', 'rkbu-modal-alkes', ['alkes', 'alat kesehatan'], null],
+        'pegawai' => [RkbuDetailPegawai::class, 'RKBU Pegawai', 'rkbu-pegawai', null, null],
     ];
 
     public function download(Request $request)
@@ -51,10 +53,10 @@ class RkbuReportExcelController extends Controller
         RkbuListFilters::apply($query, $filters);
         if ($search !== '') {
             $like = '%' . addcslashes($search, '%_\\') . '%';
-            $query->where(function (Builder $items) use ($like) {
-                $items->where('nama_barang', 'like', $like)
-                    ->orWhere('spesifikasi', 'like', $like)
-                    ->orWhere('harga_satuan', 'like', $like)
+            $query->where(function (Builder $items) use ($like, $module) {
+                $items->where($module === 'pegawai' ? 'nama_pegawai' : 'nama_barang', 'like', $like)
+                    ->when($module === 'pegawai', fn (Builder $q) => $q->orWhere('nip', 'like', $like)->orWhere('jabatan', 'like', $like))
+                    ->when($module !== 'pegawai', fn (Builder $q) => $q->orWhere('spesifikasi', 'like', $like)->orWhere('harga_satuan', 'like', $like))
                     ->orWhereHas('rkbu', fn (Builder $rkbu) => $rkbu
                         ->where('nomor_rkbu', 'like', $like)
                         ->orWhereHas('subKategoriRkbu', fn (Builder $sub) => $sub
@@ -82,7 +84,7 @@ class RkbuReportExcelController extends Controller
         }
 
         $records = $query->get()->sortBy(fn ($record) =>
-            ($record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu ?? '') . ' ' . $record->nama_barang
+            ($record->rkbu?->subKategoriRkbu?->kode_sub_kategori_rkbu ?? '') . ' ' . ($module === 'pegawai' ? $record->nama_pegawai : $record->nama_barang)
         )->values();
         $first = $records->first();
         $subKegiatan = $first?->rkbu?->subKegiatan;
