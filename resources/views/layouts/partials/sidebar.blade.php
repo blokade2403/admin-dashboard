@@ -28,6 +28,7 @@
     <nav class="sidebar-nav" aria-label="Menu aplikasi">
         <section class="nav-group"><h2>Dashboard</h2>
             <a class="nav-link @if(request()->routeIs('dashboard')) is-active @endif" href="{{ route('dashboard') }}"><svg><use href="#icon-home"/></svg><span>Halaman Utama</span></a>
+            @if(Route::has('work-shifts.index'))<a class="nav-link @if(request()->routeIs('work-shifts.*')) is-active @endif" href="{{ route('work-shifts.index') }}"><svg><use href="#icon-calendar"/></svg><span>Jadwal Shift</span></a>@endif
             @if(Route::has('monitoring-anggaran.blud'))<a class="nav-link @if(request()->routeIs('monitoring-anggaran.blud')) is-active @endif" href="{{ route('monitoring-anggaran.blud') }}"><svg><use href="#icon-activity"/></svg><span>Monitoring Realisasi (BKU)</span></a>@endif
             @if(Route::has('monitoring-anggaran.keseluruhan'))<a class="nav-link @if(request()->routeIs('monitoring-anggaran.keseluruhan')) is-active @endif" href="{{ route('monitoring-anggaran.keseluruhan') }}"><svg><use href="#icon-chart"/></svg><span>Monitoring Keseluruhan Anggaran</span></a>@endif
             @if(Route::has('monitoring-anggaran.laporan-bulanan'))<a class="nav-link @if(request()->routeIs('monitoring-anggaran.laporan-bulanan')) is-active @endif" href="{{ route('monitoring-anggaran.laporan-bulanan') }}"><svg><use href="#icon-calendar"/></svg><span>Laporan Realisasi Bulanan</span></a>@endif
@@ -35,6 +36,7 @@
         </section>
 
         @if($isAdmin)<section class="nav-group"><h2>Administrator</h2>
+            @if($user->hasRole('Super Admin') && Route::has('error-notification-settings.edit'))<a class="nav-link @if(request()->routeIs('error-notification-settings.*')) is-active @endif" href="{{ route('error-notification-settings.edit') }}"><svg><use href="#icon-bell"/></svg><span>Notifikasi Error</span></a>@endif
             <div class="nav-disclosure @if(request()->routeIs('positions.*','position_assignments.*','units.*','roles.*','users.*','fases.*')) is-open @endif">
                 <button class="nav-link nav-disclosure-toggle @if(request()->routeIs('positions.*','position_assignments.*','units.*','roles.*','users.*','fases.*')) is-active @endif" type="button" aria-expanded="{{ request()->routeIs('positions.*','position_assignments.*','units.*','roles.*','users.*','fases.*') ? 'true' : 'false' }}" aria-controls="userConfigSubmenu"><svg><use href="#icon-user-cog"/></svg><span>Konfigurasi User</span><svg class="disclosure-chevron"><use href="#icon-chevron-down"/></svg></button>
                 <div class="nav-submenu" id="userConfigSubmenu" @if(!request()->routeIs('positions.*','position_assignments.*','units.*','roles.*','users.*','fases.*')) hidden @endif>

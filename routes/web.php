@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\MyProfileController;
 use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\Dashboard\MonitoringAnggaranController;
 use App\Http\Controllers\Dashboard\LaporanRealisasiBulananController;
+use App\Http\Controllers\ErrorNotificationSettingsController;
 use App\Http\Controllers\MasterBackend\SettingInput\AnggaranController;
 use App\Http\Controllers\MasterBackend\SettingInput\JudulHeaderController;
 use App\Http\Controllers\MasterBackend\SettingInput\KomponenController;
@@ -60,6 +61,7 @@ use App\Http\Controllers\UsulanBelanja\PengadaanWorkflowController;
 use App\Http\Controllers\UsulanBelanja\ValidasiUsulanBelanjaController;
 use App\Http\Controllers\Assets\AssetModuleController;
 use App\Http\Controllers\Assets\AssetImportController;
+use App\Http\Controllers\WorkShift\WorkShiftController;
 use App\Http\Controllers\Persediaan\PersediaanInventoryController;
 use App\Http\Controllers\Pendapatan\PendapatanController;
 use App\Http\Controllers\RbaIkhtisarController;
@@ -90,6 +92,20 @@ Route::get('/asset/scan/{id}', [AssetModuleController::class, 'scan'])->name('as
 Route::get('/asset/qr/{id}', [AssetModuleController::class, 'qrImage'])->name('asset.qr');
 
 Route::middleware('auth')->group(function () {
+    Route::middleware('checkRole:Super Admin')->prefix('pengaturan-notifikasi-error')->name('error-notification-settings.')->controller(ErrorNotificationSettingsController::class)->group(function () {
+        Route::get('/', 'edit')->name('edit');
+        Route::put('/', 'update')->name('update');
+    });
+    Route::prefix('jadwal-shift')->name('work-shifts.')->controller(WorkShiftController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/buat', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::post('/{schedule}/ajukan', 'submit')->whereUuid('schedule')->name('submit');
+        Route::post('/{schedule}/keputusan', 'decide')->whereUuid('schedule')->name('decide');
+        Route::post('/baris/{entry}/perubahan', 'requestChange')->whereUuid('entry')->name('change');
+        Route::post('/perubahan/{change}/keputusan', 'decideChange')->whereUuid('change')->name('change.decide');
+        Route::post('/pengaturan-shift', 'saveShiftType')->name('types.save');
+    });
     Route::get('/my-profile', [MyProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/my-profile', [MyProfileController::class, 'update'])->name('profile.update');
     Route::view('/modul', 'portal.index')->name('module-portal');

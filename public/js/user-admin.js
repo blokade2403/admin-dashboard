@@ -138,7 +138,26 @@ document.addEventListener('DOMContentLoaded', () => {
         menu.className = 'searchable-select-menu';
         menu.setAttribute('role', 'listbox');
         menu.hidden = true;
-        wrapper.append(input, menu);
+        wrapper.append(input);
+        document.body.append(menu);
+        select._searchableMenu = menu;
+        const positionMenu = () => {
+            if (menu.hidden) return;
+            const rect = input.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom - 10;
+            const spaceAbove = rect.top - 10;
+            menu.style.left = `${Math.max(8, rect.left)}px`;
+            menu.style.width = `${Math.min(Math.max(rect.width, 200), window.innerWidth - 16)}px`;
+            if (spaceBelow < 180 && spaceAbove > spaceBelow) {
+                menu.style.top = 'auto';
+                menu.style.bottom = `${window.innerHeight - rect.top + 5}px`;
+                menu.style.maxHeight = `${Math.min(260, Math.max(120, spaceAbove))}px`;
+            } else {
+                menu.style.bottom = 'auto';
+                menu.style.top = `${rect.bottom + 5}px`;
+                menu.style.maxHeight = `${Math.min(260, Math.max(120, spaceBelow))}px`;
+            }
+        };
         const sync = () => {
             const selected = select.options[select.selectedIndex];
             input.value = selected?.textContent?.trim() || '';
@@ -159,6 +178,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 item.setAttribute('aria-selected', String(option.value === select.value));
                 item.textContent = option.textContent.trim();
                 item.disabled = option.disabled;
+                item.addEventListener('mousedown', event => event.preventDefault());
                 item.addEventListener('click', () => {
                     select.value = option.value;
                     select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -175,9 +195,21 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             menu.hidden = false;
             input.setAttribute('aria-expanded', 'true');
+            positionMenu();
         };
-        input.addEventListener('focus', () => { input.value = ''; render(''); });
+        input.addEventListener('focus', () => {
+            searchableSelects.forEach(other => {
+                if (other !== select && other._searchableMenu && !other._searchableMenu.hidden) {
+                    other._searchableMenu.hidden = true;
+                    other._searchableSync?.();
+                }
+            });
+            input.value = '';
+            render('');
+        });
         input.addEventListener('input', () => render(input.value));
+        window.addEventListener('scroll', () => { if (!menu.hidden) positionMenu(); }, true);
+        window.addEventListener('resize', () => { if (!menu.hidden) positionMenu(); });
         input.addEventListener('keydown', event => {
             if (event.key === 'Escape') { event.preventDefault(); close(); input.blur(); }
             if (event.key === 'ArrowDown') { event.preventDefault(); menu.querySelector('.searchable-select-option:not(:disabled)')?.focus(); }
@@ -197,9 +229,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('#userAdminPage select, #recordForm select').forEach(initializeSearchableSelect);
     document.addEventListener('click', event => {
         document.querySelectorAll('.searchable-select').forEach(wrapper => {
-            if (!wrapper.contains(event.target)) {
-                const menu = wrapper.querySelector('.searchable-select-menu');
-                if (menu && !menu.hidden) { menu.hidden = true; wrapper.querySelector('select')?._searchableSync?.(); }
+            const select = wrapper.querySelector('select');
+            const menu = select?._searchableMenu || wrapper.querySelector('.searchable-select-menu');
+            if (!wrapper.contains(event.target) && (!menu || !menu.contains(event.target))) {
+                if (menu && !menu.hidden) { menu.hidden = true; select?._searchableSync?.(); }
             }
         });
     });

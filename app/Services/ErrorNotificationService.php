@@ -4,12 +4,39 @@ namespace App\Services;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class ErrorNotificationService
 {
+    private const SETTING_KEY = 'error_notification_enabled';
+
+    public static function isEnabled(): bool
+    {
+        try {
+            if (! Schema::hasTable('app_settings')) {
+                return true;
+            }
+
+            $value = DB::table('app_settings')->where('key', self::SETTING_KEY)->value('value');
+
+            return $value === null || filter_var($value, FILTER_VALIDATE_BOOLEAN);
+        } catch (Throwable) {
+            return true;
+        }
+    }
+
+    public static function setEnabled(bool $enabled): void
+    {
+        DB::table('app_settings')->updateOrInsert(
+            ['key' => self::SETTING_KEY],
+            ['value' => $enabled ? '1' : '0', 'updated_at' => now(), 'created_at' => now()],
+        );
+    }
+
     public function response(Request $request, Throwable $exception, int $status): Response
     {
         $status = $status >= 400 && $status <= 599 ? $status : 500;

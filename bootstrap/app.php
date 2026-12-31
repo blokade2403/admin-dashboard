@@ -35,6 +35,8 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             if (
+                ! \App\Services\ErrorNotificationService::isEnabled()
+                ||
                 $request->expectsJson()
                 || $exception instanceof ValidationException
                 || $exception instanceof AuthenticationException

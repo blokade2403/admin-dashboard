@@ -44,6 +44,8 @@ class Handler extends ExceptionHandler
         }
 
         if (
+            ! \App\Services\ErrorNotificationService::isEnabled()
+            ||
             $request->expectsJson()
             || $exception instanceof ValidationException
             || $exception instanceof AuthenticationException

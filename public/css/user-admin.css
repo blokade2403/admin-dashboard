@@ -270,7 +270,7 @@ body.confirm-dialog-open{overflow:hidden}
 .searchable-select-input{width:100%;height:44px;padding:0 38px 0 12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#334155;font:500 12px Inter,"Segoe UI",sans-serif;outline:0;cursor:pointer}
 .searchable-select:after{content:"";position:absolute;right:15px;top:17px;width:8px;height:8px;border-right:1.7px solid #64748b;border-bottom:1.7px solid #64748b;transform:rotate(45deg);pointer-events:none}
 .searchable-select:focus-within .searchable-select-input{border-color:#3b82f6;box-shadow:0 0 0 3px #3b82f61a;cursor:text}
-.searchable-select-menu{position:absolute;z-index:120;top:calc(100% + 5px);left:0;right:0;max-height:min(280px,45vh);display:grid;overflow:auto;padding:5px;border:1px solid #dbe3ee;border-radius:12px;background:#fff;box-shadow:0 14px 35px #0f172a24}
+.searchable-select-menu{position:fixed;z-index:200;top:0;left:0;margin:0;max-height:min(260px,42vh);display:grid;overflow:auto;padding:5px;border:1px solid #dbe3ee;border-radius:12px;background:#fff;box-shadow:0 14px 35px #0f172a24}
 .searchable-select-menu[hidden]{display:none}
 .searchable-select-option{width:100%;min-height:37px;padding:8px 10px;border:0;border-radius:8px;background:#fff;color:#334155;text-align:left;font:500 12px Inter,"Segoe UI",sans-serif;cursor:pointer}
 .searchable-select-option:hover,.searchable-select-option:focus-visible,.searchable-select-option[aria-selected=true]{outline:0;background:#eff6ff;color:#1d4ed8}

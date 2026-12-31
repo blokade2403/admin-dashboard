@@ -597,40 +597,42 @@
                             @enderror
                         </label>
                     @elseif($isPositionPage)
-                        <label class="admin-field"><span class="admin-field-label">Nama jabatan <em>*</em></span><input name="nama_jabatan" maxlength="255"
-                                required value="{{ old('nama_jabatan') }}">
-                            @error('nama_jabatan')
-                                <small>{{ $message }}</small>
-                            @enderror
-                        </label>
-                        <label class="admin-field"><span class="admin-field-label">Level jabatan <em>*</em></span><input name="level_jabatan" maxlength="255"
-                                required value="{{ old('level_jabatan') }}">
-                            @error('level_jabatan')
-                                <small>{{ $message }}</small>
-                            @enderror
-                        </label>
-                        <label class="admin-field"><span class="admin-field-label">Unit kerja <em>*</em></span><select name="unit_id" required>
-                                <option value="">Pilih unit</option>
-                                @foreach ($units as $unit)
-                                    <option value="{{ $unit->id }}" @selected(old('unit_id') === $unit->id)>
-                                        {{ $unit->nama_unit }}</option>
-                                @endforeach
-                            </select>
-                            @error('unit_id')
-                                <small>{{ $message }}</small>
-                            @enderror
-                        </label>
-                        <label class="admin-field">Atasan langsung<select name="parent_id">
-                                <option value="">Tidak memiliki atasan</option>
-                                @foreach ($parents as $parent)
-                                    <option value="{{ $parent->id }}" @selected(old('parent_id') === $parent->id)>
-                                        {{ $parent->nama_jabatan }}</option>
-                                @endforeach
-                            </select>
-                            @error('parent_id')
-                                <small>{{ $message }}</small>
-                            @enderror
-                        </label>
+                        <div class="admin-field-grid">
+                            <label class="admin-field"><span class="admin-field-label">Nama jabatan <em>*</em></span><input name="nama_jabatan" maxlength="255"
+                                    required value="{{ old('nama_jabatan') }}">
+                                @error('nama_jabatan')
+                                    <small>{{ $message }}</small>
+                                @enderror
+                            </label>
+                            <label class="admin-field"><span class="admin-field-label">Level jabatan <em>*</em></span><input name="level_jabatan" maxlength="255"
+                                    required value="{{ old('level_jabatan') }}">
+                                @error('level_jabatan')
+                                    <small>{{ $message }}</small>
+                                @enderror
+                            </label>
+                            <label class="admin-field"><span class="admin-field-label">Unit kerja <em>*</em></span><select name="unit_id" required>
+                                    <option value="">Pilih unit</option>
+                                    @foreach ($units as $unit)
+                                        <option value="{{ $unit->id }}" @selected(old('unit_id') === $unit->id)>
+                                            {{ $unit->nama_unit }}</option>
+                                    @endforeach
+                                </select>
+                                @error('unit_id')
+                                    <small>{{ $message }}</small>
+                                @enderror
+                            </label>
+                            <label class="admin-field"><span class="admin-field-label">Atasan langsung</span><select name="parent_id">
+                                    <option value="">Tidak memiliki atasan</option>
+                                    @foreach ($parents as $parent)
+                                        <option value="{{ $parent->id }}" @selected(old('parent_id') === $parent->id)>
+                                            {{ $parent->nama_jabatan }}</option>
+                                    @endforeach
+                                </select>
+                                @error('parent_id')
+                                    <small>{{ $message }}</small>
+                                @enderror
+                            </label>
+                        </div>
                     @elseif($isAssignmentPage)
                         <label class="admin-field"><span class="admin-field-label">Pejabat <em>*</em></span><select name="user_id" required>
                                 <option value="">Pilih pengguna aktif</option>
