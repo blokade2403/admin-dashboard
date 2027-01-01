@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         category.disabled = !sourceId || category.options.length < 2;
         if (preferred && Array.from(category.options).some((option) => option.value === preferred)) category.value = preferred;
+        category.dispatchEvent(new Event('sync-searchable'));
         renderSubcategories();
     };
     const renderSubcategories = (preferred = subcategory.value) => {
@@ -41,6 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         subcategory.disabled = !sourceId || !categoryId || subcategory.options.length < 2;
         if (preferred && Array.from(subcategory.options).some((option) => option.value === preferred)) subcategory.value = preferred;
+        subcategory.dispatchEvent(new Event('sync-searchable'));
         const submit = form.querySelector('[type="submit"]');
         if (submit) submit.disabled = subcategory.disabled;
     };

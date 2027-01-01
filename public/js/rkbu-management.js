@@ -174,8 +174,21 @@
         new MutationObserver(() => {
             dirty = true;
             lastTerm = null;
+            input.disabled = select.disabled;
+            input.placeholder = select.options[select.selectedIndex]?.text || select.options[0]?.text || 'Pilih pilihan…';
+            syncInputValue();
+            syncValidity();
             if (wrapper.classList.contains('is-open')) render(input.value);
-        }).observe(select, { childList: true });
+        }).observe(select, { childList: true, attributes: true, attributeFilter: ['disabled'] });
+
+        select.addEventListener('sync-searchable', () => {
+            dirty = true;
+            lastTerm = null;
+            input.disabled = select.disabled;
+            input.placeholder = select.options[select.selectedIndex]?.text || select.options[0]?.text || 'Pilih pilihan…';
+            syncInputValue();
+            syncValidity();
+        });
 
         list.addEventListener('mousedown', (event) => event.preventDefault());
         list.addEventListener('click', (event) => {

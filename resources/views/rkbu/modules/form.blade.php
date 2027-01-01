@@ -4,7 +4,7 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261213-1">
     <link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261213-1">
-    <link rel="stylesheet" href="{{ asset('css/rkbu-modules.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-modules.css') }}?v=20270101-2">
 @endpush
 @section('content')
     @php
@@ -92,7 +92,7 @@
                     </section>
 
                     <section class="rb-form-section">
-                        <header class="rb-section-heading"><span>2</span><div><h2>{{ $config['route'] === 'pegawai' ? 'Kalkulasi Anggaran Pegawai' : 'Kalkulasi Volume &amp; Harga Satuan' }}</h2><p>{{ $config['route'] === 'pegawai' ? 'Estimasi dihitung dari gaji, remunerasi, koefisien, bulan anggaran, dan persentase BPJS.' : 'Masukkan volume, koefisien, harga dan informasi pajak sesuai kebutuhan.' }}</p></div><b class="rb-catalog-badge">Perhitungan</b></header>
+                        <header class="rb-section-heading"><span>2</span><div><h2>{{ $config['route'] === 'pegawai' ? 'Kalkulasi Anggaran Pegawai' : 'Kalkulasi Volume & Harga Satuan' }}</h2><p>{{ $config['route'] === 'pegawai' ? 'Estimasi dihitung dari gaji, remunerasi, koefisien, bulan anggaran, dan persentase BPJS.' : 'Masukkan volume, koefisien, harga dan informasi pajak sesuai kebutuhan.' }}</p></div><b class="rb-catalog-badge">Perhitungan</b></header>
                         @if ($groups['calculation'] || $taxField)
                             @if ($hasVolumeFields)
                                 <label class="rb-field rb-wide"><span>Jumlah Volume (Otomatis)</span><input class="calc-quantity" type="text" value="1" readonly></label>
