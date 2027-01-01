@@ -4,6 +4,7 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}">
     <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests.css') }}?v=20261226-1">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-change-requests-responsive.css') }}{{ is_file(public_path('css/rkbu-change-requests-responsive.css')) ? '?v=' . filemtime(public_path('css/rkbu-change-requests-responsive.css')) : '' }}">
 @endpush
 @section('content')
 <main class="rkbu-management cr-page cr-list-page">

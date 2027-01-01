@@ -1,0 +1,147 @@
+/* Responsive mobile/tablet card layout for /setting-rkbu/* (no horizontal scroll) */
+@media screen and (max-width: 1023px) {
+    .setting-rkbu-admin-page .user-table-scroll {
+        overflow-x: visible !important;
+        padding: 12px 14px;
+        background: #f8fafc;
+    }
+
+    .setting-rkbu-admin-page .user-table {
+        display: block;
+        width: 100% !important;
+        min-width: 0 !important;
+        border-collapse: separate;
+    }
+
+    .setting-rkbu-admin-page .user-table thead {
+        display: none;
+    }
+
+    .setting-rkbu-admin-page .user-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .setting-rkbu-admin-page .user-table tbody tr[hidden] {
+        display: none !important;
+    }
+
+    .setting-rkbu-admin-page .user-table tbody tr:not([hidden]) {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+        padding: 15px 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
+    }
+
+    .setting-rkbu-admin-page .user-table tbody tr:not([hidden]):has(> td[colspan]) {
+        display: block;
+        padding: 24px 16px;
+        text-align: center;
+    }
+
+    .setting-rkbu-admin-page .user-table tbody tr > td {
+        display: block;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent;
+        text-align: left !important;
+        word-break: break-word;
+        color: #1e293b;
+        font-size: 13px;
+        line-height: 1.45;
+    }
+
+    .setting-rkbu-admin-page .user-table tbody tr > td.user-row-number {
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .setting-rkbu-admin-page .user-table tbody tr > td.user-row-number::before {
+        content: "#";
+    }
+
+    .setting-rkbu-admin-page .user-table tbody tr > td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+        text-transform: uppercase;
+    }
+
+    /* Highlight code & primary name nicely */
+    .setting-rkbu-admin-page .user-table tbody tr > td[data-is-code="1"] {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 12px;
+        font-weight: 700;
+        color: #1d4ed8;
+    }
+
+    .setting-rkbu-admin-page .user-table tbody tr > td[data-is-primary="1"] {
+        padding-bottom: 10px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+        font-size: 14px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .setting-rkbu-admin-page .user-table tbody tr > td.user-row-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 7px;
+        padding-top: 10px !important;
+        border-top: 1px solid #f1f5f9 !important;
+    }
+
+    .setting-rkbu-admin-page .user-row-actions form {
+        display: inline-flex;
+        margin: 0;
+    }
+
+    .setting-rkbu-admin-page .user-filter-bar {
+        grid-template-columns: 1fr;
+        padding: 13px 14px;
+    }
+
+    .setting-rkbu-admin-page .user-table-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 13px 14px;
+    }
+
+    .setting-rkbu-admin-page .user-pagination-controls {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+    }
+}
+
+@media screen and (max-width: 600px) {
+    .setting-rkbu-admin-page .user-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .setting-rkbu-admin-page .user-table tbody tr > td.user-row-actions {
+        justify-content: flex-start;
+    }
+
+    .setting-rkbu-admin-page .row-icon-button {
+        width: 36px;
+        height: 36px;
+    }
+}

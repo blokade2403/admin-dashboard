@@ -911,6 +911,7 @@
     @if ($isModernSettingInputModal && is_file(public_path('css/setting-input-modern-modal.css')))
         <link rel="stylesheet" href="{{ asset('css/setting-input-modern-modal.css') }}?v={{ filemtime(public_path('css/setting-input-modern-modal.css')) }}">
     @endif
+    <link rel="stylesheet" href="{{ asset('css/setting-input-responsive.css') }}{{ is_file(public_path('css/setting-input-responsive.css')) ? '?v=' . filemtime(public_path('css/setting-input-responsive.css')) : '' }}">
     @if ($config === 'pagu_subkategori')
         <style>
             .user-admin-page[data-page-type="pagu_subkategori"] .pagu-summary-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 24px;border-bottom:1px solid #edf1f6}

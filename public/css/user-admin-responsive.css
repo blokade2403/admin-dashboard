@@ -1,0 +1,514 @@
+/* Responsive mobile/tablet card layout for /user-profil/users (no horizontal scroll) */
+@media (max-width: 1023px) {
+    #userAdminPage[data-page-type="users"] .user-table-scroll {
+        overflow-x: visible;
+        padding: 12px 14px;
+        background: #f8fafc;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table {
+        display: block;
+        width: 100% !important;
+        min-width: 0 !important;
+        border-collapse: separate;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table thead {
+        display: none;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr[hidden] {
+        display: none !important;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr:not([hidden]) {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        grid-template-areas:
+            "check num"
+            "identity identity"
+            "contact contact"
+            "roles roles"
+            "status status"
+            "actions actions";
+        gap: 10px 10px;
+        padding: 15px 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr:not([hidden]):has(> td[colspan]) {
+        display: block;
+        padding: 24px 16px;
+        text-align: center;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td {
+        display: block;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent;
+        text-align: left !important;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(1) {
+        grid-area: check;
+        align-self: center;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(2) {
+        grid-area: num;
+        align-self: center;
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(2)::before {
+        content: "#";
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(3) {
+        grid-area: identity;
+        padding-bottom: 10px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-identity-cell {
+        align-items: flex-start;
+        gap: 11px;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-identity-cell strong {
+        font-size: 14px;
+        line-height: 1.35;
+        word-break: break-word;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(4) {
+        grid-area: contact;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(4)::before {
+        content: "KONTAK, JABATAN & UNIT KERJA";
+        display: block;
+        margin-bottom: 4px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-email-link,
+    #userAdminPage[data-page-type="users"] .table-subtext {
+        display: block;
+        word-break: break-word;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(5) {
+        grid-area: roles;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(5)::before {
+        content: "ROLE KEWENANGAN";
+        display: block;
+        margin-bottom: 5px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    #userAdminPage[data-page-type="users"] .role-chip-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(6) {
+        grid-area: status;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(6)::before {
+        content: "STATUS USER & EDIT";
+        display: block;
+        margin-bottom: 5px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    #userAdminPage[data-page-type="users"] .status-stack {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(7) {
+        grid-area: actions;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 7px;
+        padding-top: 10px !important;
+        border-top: 1px solid #f1f5f9 !important;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(7) form {
+        display: inline-flex;
+        margin: 0;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-bulk-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 12px 14px;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-bulk-toolbar > select,
+    #userAdminPage[data-page-type="users"] .user-bulk-toolbar > button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-filter-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 13px 14px;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-filter-search {
+        grid-column: 1 / -1;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 13px 14px;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-pagination-controls {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+    }
+}
+
+@media (max-width: 600px) {
+    #userAdminPage[data-page-type="users"] .user-filter-bar {
+        grid-template-columns: 1fr;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    #userAdminPage[data-page-type="users"] .user-table tbody tr > td:nth-child(7) {
+        justify-content: flex-start;
+    }
+
+    #userAdminPage[data-page-type="users"] .row-icon-button {
+        width: 36px;
+        height: 36px;
+    }
+}
+
+/* Shared mobile/tablet card layout for positions, position_assignments, roles */
+@media (max-width: 1023px) {
+    #userAdminPage[data-page-type="positions"] .user-table-scroll,
+    #userAdminPage[data-page-type="position_assignments"] .user-table-scroll,
+    #userAdminPage[data-page-type="roles"] .user-table-scroll {
+        overflow-x: visible;
+        padding: 12px 14px;
+        background: #f8fafc;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table,
+    #userAdminPage[data-page-type="position_assignments"] .user-table,
+    #userAdminPage[data-page-type="roles"] .user-table {
+        display: block;
+        width: 100% !important;
+        min-width: 0 !important;
+        border-collapse: separate;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table thead,
+    #userAdminPage[data-page-type="position_assignments"] .user-table thead,
+    #userAdminPage[data-page-type="roles"] .user-table thead {
+        display: none;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody,
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody,
+    #userAdminPage[data-page-type="roles"] .user-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr[hidden],
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr[hidden],
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr[hidden] {
+        display: none !important;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr:not([hidden]),
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr:not([hidden]),
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr:not([hidden]) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 12px;
+        padding: 15px 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr:not([hidden]):has(> td[colspan]),
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr:not([hidden]):has(> td[colspan]),
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr:not([hidden]):has(> td[colspan]) {
+        display: block;
+        padding: 24px 16px;
+        text-align: center;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr > td,
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr > td,
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr > td {
+        display: block;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent;
+        text-align: left !important;
+        word-break: break-word;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr > td:nth-child(1),
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr > td:nth-child(1),
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr > td:nth-child(1) {
+        grid-column: 1 / -1;
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr > td:nth-child(1)::before,
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr > td:nth-child(1)::before,
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr > td:nth-child(1)::before {
+        content: "#";
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr > td:nth-child(2),
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr > td:nth-child(2),
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr > td:nth-child(2) {
+        grid-column: 1 / -1;
+        padding-bottom: 10px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr > td:nth-child(2) strong,
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr > td:nth-child(2) strong,
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr > td:nth-child(2) strong {
+        font-size: 14px;
+        color: #0f172a;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr > td:nth-child(3)::before {
+        content: "LEVEL";
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr > td:nth-child(4)::before {
+        content: "UNIT KERJA";
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr > td:nth-child(5) {
+        grid-column: 1 / -1;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr > td:nth-child(5)::before {
+        content: "ATASAN";
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr > td:nth-child(3) {
+        grid-column: 1 / -1;
+    }
+
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr > td:nth-child(3)::before {
+        content: "JABATAN";
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr > td:nth-child(4)::before {
+        content: "PERIODE";
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr > td:nth-child(5)::before {
+        content: "STATUS";
+        display: block;
+        margin-bottom: 4px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr > td:nth-child(3)::before {
+        content: "PENGGUNA";
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr > td:nth-child(4) {
+        grid-column: 1 / -1;
+    }
+
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr > td:nth-child(4)::before {
+        content: "CATATAN";
+        display: block;
+        margin-bottom: 4px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    #userAdminPage[data-page-type="roles"] .role-scope-chip {
+        display: inline-block;
+        white-space: normal;
+        line-height: 1.4;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr > td.user-row-actions,
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr > td.user-row-actions,
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr > td.user-row-actions {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 7px;
+        padding-top: 10px !important;
+        border-top: 1px solid #f1f5f9 !important;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-row-actions form,
+    #userAdminPage[data-page-type="position_assignments"] .user-row-actions form,
+    #userAdminPage[data-page-type="roles"] .user-row-actions form {
+        display: inline-flex;
+        margin: 0;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-filter-bar,
+    #userAdminPage[data-page-type="position_assignments"] .user-filter-bar,
+    #userAdminPage[data-page-type="roles"] .user-filter-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 13px 14px;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-filter-search,
+    #userAdminPage[data-page-type="position_assignments"] .user-filter-search,
+    #userAdminPage[data-page-type="roles"] .user-filter-search {
+        grid-column: 1 / -1;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table-footer,
+    #userAdminPage[data-page-type="position_assignments"] .user-table-footer,
+    #userAdminPage[data-page-type="roles"] .user-table-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 13px 14px;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-pagination-controls,
+    #userAdminPage[data-page-type="position_assignments"] .user-pagination-controls,
+    #userAdminPage[data-page-type="roles"] .user-pagination-controls {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+    }
+}
+
+@media (max-width: 600px) {
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr:not([hidden]),
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr:not([hidden]),
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr:not([hidden]) {
+        grid-template-columns: 1fr;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-filter-bar,
+    #userAdminPage[data-page-type="position_assignments"] .user-filter-bar,
+    #userAdminPage[data-page-type="roles"] .user-filter-bar,
+    #userAdminPage[data-page-type="positions"] .user-metrics,
+    #userAdminPage[data-page-type="position_assignments"] .user-metrics,
+    #userAdminPage[data-page-type="roles"] .user-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    #userAdminPage[data-page-type="positions"] .user-table tbody tr > td.user-row-actions,
+    #userAdminPage[data-page-type="position_assignments"] .user-table tbody tr > td.user-row-actions,
+    #userAdminPage[data-page-type="roles"] .user-table tbody tr > td.user-row-actions {
+        justify-content: flex-start;
+    }
+
+    #userAdminPage[data-page-type="positions"] .row-icon-button,
+    #userAdminPage[data-page-type="position_assignments"] .row-icon-button,
+    #userAdminPage[data-page-type="roles"] .row-icon-button {
+        width: 36px;
+        height: 36px;
+    }
+}

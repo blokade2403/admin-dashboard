@@ -452,8 +452,12 @@
                             @endphp
                             <tr data-search-row>
                                 <td class="user-row-number">{{ $loop->iteration }}</td>
-                                @foreach ($page['columns'] as $column)
-                                    <td>{{ data_get($record, $column['key']) ?? '—' }}</td>
+                                @foreach ($page['columns'] as $colIndex => $column)
+                                    @php
+                                        $isCodeCol = $column['label'] === 'KODE';
+                                        $isPrimaryCol = $colIndex === 1 || (count($page['columns']) === 1 && $colIndex === 0);
+                                    @endphp
+                                    <td data-label="{{ $column['label'] }}" @if($isCodeCol) data-is-code="1" @endif @if($isPrimaryCol) data-is-primary="1" @endif>{{ data_get($record, $column['key']) ?? '—' }}</td>
                                 @endforeach
                                 <td class="user-row-actions">
                                     <button class="row-icon-button detail-record" type="button" title="Lihat detail"
@@ -689,6 +693,7 @@
     @if (is_file(public_path('css/rkbu-create-modal.css')))
         <link rel="stylesheet" href="{{ asset('css/rkbu-create-modal.css') }}?v={{ filemtime(public_path('css/rkbu-create-modal.css')) }}">
     @endif
+    <link rel="stylesheet" href="{{ asset('css/setting-rkbu-responsive.css') }}{{ is_file(public_path('css/setting-rkbu-responsive.css')) ? '?v=' . filemtime(public_path('css/setting-rkbu-responsive.css')) : '' }}">
 @endpush
 @push('scripts')
     @if (is_file(public_path('js/user-admin.js')))

@@ -836,6 +836,9 @@
     @else
         <style>{!! file_get_contents(resource_path('css/user-admin.css')) !!}</style>
     @endif
+    @if (in_array($config, ['users', 'positions', 'position_assignments', 'roles'], true))
+        <link rel="stylesheet" href="{{ asset('css/user-admin-responsive.css') }}{{ is_file(public_path('css/user-admin-responsive.css')) ? '?v=' . filemtime(public_path('css/user-admin-responsive.css')) : '' }}">
+    @endif
 @endpush
 @push('scripts')
     @if (is_file(public_path('js/user-admin.js')))

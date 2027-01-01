@@ -1,0 +1,283 @@
+/* Responsive mobile/tablet card layout for /setting-input/* (no horizontal scroll) */
+@media screen and (max-width: 1023px) {
+    .setting-input-admin-page .user-table-scroll {
+        overflow-x: visible !important;
+        padding: 12px 14px;
+        background: #f8fafc;
+    }
+
+    .setting-input-admin-page .user-table {
+        display: block;
+        width: 100% !important;
+        min-width: 0 !important;
+        border-collapse: separate;
+    }
+
+    .setting-input-admin-page .user-table thead {
+        display: none;
+    }
+
+    .setting-input-admin-page .user-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .setting-input-admin-page .user-table tbody tr[hidden] {
+        display: none !important;
+    }
+
+    .setting-input-admin-page .user-table tbody tr:not([hidden]) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 12px;
+        padding: 15px 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
+    }
+
+    .setting-input-admin-page .user-table tbody tr.pagu-summary-total:not([hidden]) {
+        border-color: #bfdbfe;
+        background: #eff6ff;
+    }
+
+    .setting-input-admin-page .user-table tbody tr:not([hidden]):has(> td[colspan]) {
+        display: block;
+        padding: 24px 16px;
+        text-align: center;
+    }
+
+    .setting-input-admin-page .user-table tbody tr > td {
+        display: block;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent;
+        text-align: left !important;
+        word-break: break-word;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Row number + shared actions cell for main table */
+    .setting-input-admin-page .user-table:not(.pagu-source-summary-table) tbody tr > td.user-row-number {
+        grid-column: 1 / -1;
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .setting-input-admin-page .user-table:not(.pagu-source-summary-table) tbody tr > td.user-row-number::before {
+        content: "#";
+    }
+
+    .setting-input-admin-page .user-table:not(.pagu-source-summary-table) tbody tr > td.user-row-actions {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 7px;
+        padding-top: 10px !important;
+        border-top: 1px solid #f1f5f9 !important;
+    }
+
+    .setting-input-admin-page .user-row-actions form {
+        display: inline-flex;
+        margin: 0;
+    }
+
+    /* Shared helper for field labels */
+    .setting-input-admin-page .user-table tbody tr > td::before {
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    .setting-input-admin-page .user-table:not(.pagu-source-summary-table) tbody tr > td.user-row-number::before,
+    .setting-input-admin-page .user-table:not(.pagu-source-summary-table) tbody tr > td.user-row-actions::before {
+        display: inline;
+        margin-bottom: 0;
+        letter-spacing: 0;
+    }
+
+    .setting-input-admin-page .user-table:not(.pagu-source-summary-table) tbody tr > td.user-row-actions::before {
+        content: none;
+    }
+
+    /* 1. tahun_anggarans */
+    .setting-input-admin-page[data-page-type="tahun_anggarans"] .user-table tbody tr > td:nth-child(2) {
+        grid-column: 1 / -1;
+        padding-bottom: 10px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+    }
+    .setting-input-admin-page[data-page-type="tahun_anggarans"] .user-table tbody tr > td:nth-child(2)::before { content: "TAHUN ANGGARAN"; }
+    .setting-input-admin-page[data-page-type="tahun_anggarans"] .user-table tbody tr > td:nth-child(2) strong { font-size: 15px; color: #0f172a; }
+    .setting-input-admin-page[data-page-type="tahun_anggarans"] .user-table tbody tr > td:nth-child(3)::before { content: "FASE"; }
+    .setting-input-admin-page[data-page-type="tahun_anggarans"] .user-table tbody tr > td:nth-child(4)::before { content: "STATUS"; }
+
+    /* 2. tanggal_perencanaans */
+    .setting-input-admin-page[data-page-type="tanggal_perencanaans"] .user-table tbody tr > td:nth-child(2) {
+        grid-column: 1 / -1;
+        padding-bottom: 10px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+    }
+    .setting-input-admin-page[data-page-type="tanggal_perencanaans"] .user-table tbody tr > td:nth-child(2)::before { content: "TAHUN ANGGARAN"; }
+    .setting-input-admin-page[data-page-type="tanggal_perencanaans"] .user-table tbody tr > td:nth-child(2) strong { font-size: 15px; color: #0f172a; }
+    .setting-input-admin-page[data-page-type="tanggal_perencanaans"] .user-table tbody tr > td:nth-child(3)::before { content: "TANGGAL PENGESAHAN"; }
+    .setting-input-admin-page[data-page-type="tanggal_perencanaans"] .user-table tbody tr > td:nth-child(4)::before { content: "DPA & KOTA"; }
+    .setting-input-admin-page[data-page-type="tanggal_perencanaans"] .user-table tbody tr > td:nth-child(5)::before { content: "STATUS"; }
+
+    /* 3. pagu_anggaran */
+    .setting-input-admin-page[data-page-type="pagu_anggaran"] .user-table tbody tr > td:nth-child(2) { grid-column: span 1; }
+    .setting-input-admin-page[data-page-type="pagu_anggaran"] .user-table tbody tr > td:nth-child(2)::before { content: "TAHUN ANGGARAN"; }
+    .setting-input-admin-page[data-page-type="pagu_anggaran"] .user-table tbody tr > td:nth-child(4)::before { content: "SUMBER DANA"; }
+    .setting-input-admin-page[data-page-type="pagu_anggaran"] .user-table tbody tr > td:nth-child(3) {
+        grid-column: 1 / -1;
+        order: -1;
+        padding-bottom: 10px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+    }
+    .setting-input-admin-page[data-page-type="pagu_anggaran"] .user-table tbody tr > td.user-row-number { order: -2; }
+    .setting-input-admin-page[data-page-type="pagu_anggaran"] .user-table tbody tr > td:nth-child(3)::before { content: "REKENING BELANJA"; }
+    .setting-input-admin-page[data-page-type="pagu_anggaran"] .user-table tbody tr > td:nth-child(5)::before { content: "PAGU"; }
+    .setting-input-admin-page[data-page-type="pagu_anggaran"] .user-table tbody tr > td:nth-child(6)::before { content: "PAGU SUB KATEGORI"; }
+    .setting-input-admin-page[data-page-type="pagu_anggaran"] .user-table tbody tr > td:nth-child(7)::before { content: "RKBU APPROVED"; }
+    .setting-input-admin-page[data-page-type="pagu_anggaran"] .user-table tbody tr > td:nth-child(8)::before { content: "SISA PAGU"; }
+
+    /* 4. pagu_subkategori summary table */
+    .setting-input-admin-page .pagu-source-summary-table tbody tr > td:nth-child(1) {
+        grid-column: 1 / -1;
+        padding-bottom: 8px !important;
+        border-bottom: 1px solid rgba(203, 213, 225, .6) !important;
+        font-weight: 700;
+    }
+    .setting-input-admin-page .pagu-source-summary-table tbody tr > td:nth-child(1)::before { content: none; }
+    .setting-input-admin-page .pagu-source-summary-table tbody tr > td:nth-child(2)::before { content: "PAGU ANGGARAN"; }
+    .setting-input-admin-page .pagu-source-summary-table tbody tr > td:nth-child(3)::before { content: "PAGU SUBKATEGORI"; }
+    .setting-input-admin-page .pagu-source-summary-table tbody tr > td:nth-child(4)::before { content: "RKBU APPROVED"; }
+    .setting-input-admin-page .pagu-source-summary-table tbody tr > td:nth-child(5)::before { content: "SISA PAGU"; }
+    .setting-input-admin-page .pagu-source-summary-table tbody tr > td:nth-child(6)::before { content: "JUMLAH TERISI"; }
+
+    /* 4b. pagu_subkategori main table */
+    .setting-input-admin-page[data-page-type="pagu_subkategori"] .user-table:not(.pagu-source-summary-table) tbody tr > td.user-row-number { order: -2; }
+    .setting-input-admin-page[data-page-type="pagu_subkategori"] .user-table:not(.pagu-source-summary-table) tbody tr > td:nth-child(3) {
+        grid-column: 1 / -1;
+        order: -1;
+        padding-bottom: 10px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+    }
+    .setting-input-admin-page[data-page-type="pagu_subkategori"] .user-table:not(.pagu-source-summary-table) tbody tr > td:nth-child(2)::before { content: "TAHUN ANGGARAN"; }
+    .setting-input-admin-page[data-page-type="pagu_subkategori"] .user-table:not(.pagu-source-summary-table) tbody tr > td:nth-child(3)::before { content: "SUB KATEGORI"; }
+    .setting-input-admin-page[data-page-type="pagu_subkategori"] .user-table:not(.pagu-source-summary-table) tbody tr > td:nth-child(4)::before { content: "SUMBER DANA"; }
+    .setting-input-admin-page[data-page-type="pagu_subkategori"] .user-table:not(.pagu-source-summary-table) tbody tr > td:nth-child(5)::before { content: "PAGU"; }
+    .setting-input-admin-page[data-page-type="pagu_subkategori"] .user-table:not(.pagu-source-summary-table) tbody tr > td:nth-child(6)::before { content: "RKBU DRAFT"; }
+    .setting-input-admin-page[data-page-type="pagu_subkategori"] .user-table:not(.pagu-source-summary-table) tbody tr > td:nth-child(7)::before { content: "RKBU APPROVED"; }
+    .setting-input-admin-page[data-page-type="pagu_subkategori"] .user-table:not(.pagu-source-summary-table) tbody tr > td:nth-child(8)::before { content: "SELISIH APPROVED"; }
+
+    /* 5. komponens */
+    .setting-input-admin-page[data-page-type="komponens"] .user-table tbody tr > td:nth-child(2)::before { content: "KODE"; }
+    .setting-input-admin-page[data-page-type="komponens"] .user-table tbody tr > td:nth-child(3) {
+        grid-column: 1 / -1;
+        padding-bottom: 10px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .setting-input-admin-page[data-page-type="komponens"] .user-table tbody tr > td:nth-child(3)::before { content: "NAMA KOMPONEN"; }
+    .setting-input-admin-page[data-page-type="komponens"] .user-table tbody tr > td:nth-child(4)::before { content: "KATEGORI"; }
+    .setting-input-admin-page[data-page-type="komponens"] .user-table tbody tr > td:nth-child(5)::before { content: "SATUAN"; }
+    .setting-input-admin-page[data-page-type="komponens"] .user-table tbody tr > td:nth-child(6) {
+        grid-column: 1 / -1;
+        font-weight: 700;
+        color: #1d4ed8;
+    }
+    .setting-input-admin-page[data-page-type="komponens"] .user-table tbody tr > td:nth-child(6)::before { content: "HARGA"; }
+
+    /* 6. uraian_satus & 7. uraian_duas */
+    .setting-input-admin-page[data-page-type="uraian_satus"] .user-table tbody tr > td:nth-child(2),
+    .setting-input-admin-page[data-page-type="uraian_duas"] .user-table tbody tr > td:nth-child(2) {
+        grid-column: 1 / -1;
+        padding-bottom: 8px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+    }
+    .setting-input-admin-page[data-page-type="uraian_satus"] .user-table tbody tr > td:nth-child(2)::before { content: "NAMA URAIAN 1"; }
+    .setting-input-admin-page[data-page-type="uraian_duas"] .user-table tbody tr > td:nth-child(2)::before { content: "NAMA URAIAN 2"; }
+    .setting-input-admin-page[data-page-type="uraian_satus"] .user-table tbody tr > td:nth-child(3),
+    .setting-input-admin-page[data-page-type="uraian_duas"] .user-table tbody tr > td:nth-child(3) {
+        grid-column: 1 / -1;
+    }
+    .setting-input-admin-page[data-page-type="uraian_satus"] .user-table tbody tr > td:nth-child(3)::before,
+    .setting-input-admin-page[data-page-type="uraian_duas"] .user-table tbody tr > td:nth-child(3)::before { content: "DIBUAT"; }
+
+    /* 8. ppns */
+    .setting-input-admin-page[data-page-type="ppns"] .user-table tbody tr > td:nth-child(2) {
+        grid-column: 1 / -1;
+        padding-bottom: 8px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+    }
+    .setting-input-admin-page[data-page-type="ppns"] .user-table tbody tr > td:nth-child(2)::before { content: "PERSENTASE PPN"; }
+    .setting-input-admin-page[data-page-type="ppns"] .user-table tbody tr > td:nth-child(2) strong { font-size: 16px; color: #0f172a; }
+    .setting-input-admin-page[data-page-type="ppns"] .user-table tbody tr > td:nth-child(3)::before { content: "STATUS"; }
+    .setting-input-admin-page[data-page-type="ppns"] .user-table tbody tr > td:nth-child(4)::before { content: "DIPERBARUI"; }
+
+    /* Controls & Tabs */
+    .setting-input-admin-page .pagu-source-tabs {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 10px 14px;
+        gap: 8px;
+    }
+
+    .setting-input-admin-page .pagu-source-tab {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    .setting-input-admin-page .user-filter-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 13px 14px;
+    }
+
+    .setting-input-admin-page .user-filter-search {
+        grid-column: 1 / -1;
+    }
+
+    .setting-input-admin-page .user-table-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 13px 14px;
+    }
+
+    .setting-input-admin-page .user-pagination-controls {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+    }
+}
+
+@media screen and (max-width: 600px) {
+    .setting-input-admin-page .user-filter-bar,
+    .setting-input-admin-page .user-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .setting-input-admin-page .user-table:not(.pagu-source-summary-table) tbody tr > td.user-row-actions {
+        justify-content: flex-start;
+    }
+
+    .setting-input-admin-page .row-icon-button {
+        width: 36px;
+        height: 36px;
+    }
+}
