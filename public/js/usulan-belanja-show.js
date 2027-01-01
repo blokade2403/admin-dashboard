@@ -193,8 +193,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const batchBtn = document.getElementById('ubBatchBtn');
         const batchMenu = document.getElementById('ubBatchMenu');
 
-        let viewMode = 'table';
+        let viewMode = window.innerWidth < 768 ? 'card' : 'table';
         let currentPage = 1;
+
+        const syncViewTabButtons = () => {
+            tabTable?.classList.toggle('is-active', viewMode === 'table');
+            tabCard?.classList.toggle('is-active', viewMode === 'card');
+            tabTable?.setAttribute('aria-selected', viewMode === 'table' ? 'true' : 'false');
+            tabCard?.setAttribute('aria-selected', viewMode === 'card' ? 'true' : 'false');
+        };
+        syncViewTabButtons();
 
         const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -448,13 +456,26 @@ document.addEventListener('DOMContentLoaded', () => {
         [tabTable, tabCard].forEach((tab) => {
             tab?.addEventListener('click', () => {
                 viewMode = tab.dataset.viewMode || 'table';
-                tabTable?.classList.toggle('is-active', viewMode === 'table');
-                tabCard?.classList.toggle('is-active', viewMode === 'card');
-                tabTable?.setAttribute('aria-selected', viewMode === 'table' ? 'true' : 'false');
-                tabCard?.setAttribute('aria-selected', viewMode === 'card' ? 'true' : 'false');
+                syncViewTabButtons();
                 renderRincian();
             });
         });
+
+        // Ensure hidden rows on other pages/views don't block HTML5 form validation
+        const updateForm = document.getElementById('updateUsulanItemsForm');
+        updateForm?.addEventListener('invalid', (event) => {
+            const invalidRow = event.target.closest('[data-rincian-row]');
+            if (!invalidRow) return;
+            if (invalidRow.hidden || viewMode !== 'table') {
+                viewMode = 'table';
+                syncViewTabButtons();
+                if (searchInput) searchInput.value = '';
+                if (categorySelect) categorySelect.value = 'all';
+                if (perPageEl) perPageEl.value = 'all';
+                currentPage = 1;
+                renderRincian();
+            }
+        }, true);
 
         // Search, Category & Pagination listeners
         searchInput?.addEventListener('input', () => { currentPage = 1; renderRincian(); });
