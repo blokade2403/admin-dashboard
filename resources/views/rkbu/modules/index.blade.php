@@ -244,7 +244,11 @@
                                             @if ($record->spesifikasi)
                                                 <div class="rki-spec">{{ \Illuminate\Support\Str::limit($record->spesifikasi, 120) }}</div>
                                             @endif
-                                            <div class="rki-placement">Penempatan: {{ $record->penempatan ?? ($rkbu->unit->nama_unit ?? '-') }}</div>
+                                            @if ($isPegawai)
+                                                <div class="rki-placement">Jabatan : {{ $record->jabatan ?? '-' }}</div>
+                                            @else
+                                                <div class="rki-placement">Penempatan: {{ $record->penempatan ?? ($rkbu->unit->nama_unit ?? '-') }}</div>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>
@@ -327,7 +331,11 @@
                             </div>
                             <div class="rki-account-lines">
                                 <div class="rki-account">{{ $rkbu->subKategoriRkbu->kode_sub_kategori_rkbu ?? '' }}. {{ $rkbu->subKategoriRkbu->nama_sub_kategori_rkbu ?? '—' }}</div>
-                                <div class="rki-placement">Penempatan: {{ $record->penempatan ?? ($rkbu->unit->nama_unit ?? '-') }}</div>
+                                @if ($isPegawai)
+                                    <div class="rki-placement">Jabatan : {{ $record->jabatan ?? '-' }}</div>
+                                @else
+                                    <div class="rki-placement">Penempatan: {{ $record->penempatan ?? ($rkbu->unit->nama_unit ?? '-') }}</div>
+                                @endif
                             </div>
                         </div>
                         <div class="rki-mobile-metrics">

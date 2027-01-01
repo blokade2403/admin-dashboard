@@ -4,6 +4,15 @@
 @section('breadcrumb', 'RKBU / Pantauan Bawahan / ' . $config['title'])
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/rkbu-management.css') }}?v=20261213-1">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-barjas.css') }}?v=20261213-1">
+    <link rel="stylesheet" href="{{ asset('css/rkbu-visible-total.css') }}?v=20261226-1">
+    @if (is_file(public_path('css/rkbu-modules.css')))
+        <link rel="stylesheet" href="{{ asset('css/rkbu-modules.css') }}?v=20261212-4">
+    @else
+        <style>{!! file_get_contents(resource_path('css/rkbu-modules.css')) !!}</style>
+    @endif
+    <link rel="stylesheet" href="{{ asset('css/rkbu-index-modern.css') }}{{ is_file(public_path('css/rkbu-index-modern.css')) ? '?v=' . filemtime(public_path('css/rkbu-index-modern.css')) : '' }}">
 <style>
 .rsv-page {
     display: grid;
@@ -997,72 +1006,79 @@
     $firstNo = $records->firstItem() ?? 1;
 @endphp
 
-<main class="rsv-page">
-    {{-- Page Header --}}
-    <header class="rsv-head">
-        <div>
-            <p class="rsv-eyebrow">RKBU &bull; Pantauan Jabatan</p>
-            <h1>{{ $config['title'] }}</h1>
+<main class="rkbu-management rb-page rb-module-index rkbu-modern-index rsv-page">
+    {{-- Page Header (matching /rkbu/) --}}
+    <header class="rb-hero">
+        <div class="rb-hero-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+        </div>
+        <div class="rb-hero-copy">
+            <div>
+                <h1>{{ $config['title'] }}</h1>
+                <span class="rb-tag">Pantauan Jabatan</span>
+            </div>
             <p>Data yang telah diinput oleh bawahan pada tahun anggaran aktif, termasuk RKBU draft.</p>
         </div>
-        <span class="rsv-mode-badge">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
-            Mode lihat saja &bull; tidak dapat mengubah data
-        </span>
+        <div class="rb-hero-actions">
+            <span class="rsv-mode-badge">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                Mode lihat saja &bull; tidak dapat mengubah data
+            </span>
+        </div>
     </header>
 
-    {{-- 4 KPI Summary Cards --}}
-    <section class="rsv-kpi-grid" aria-label="Ringkasan {{ $config['title'] }}">
-        <article class="rsv-kpi-card">
-            <div class="rsv-kpi-top">
+    {{-- 4 KPI Summary Cards (matching /rkbu/) --}}
+    <section class="rb-kpis" aria-label="Ringkasan {{ $config['title'] }}">
+        <article>
+            <div>
                 <div>
-                    <p class="rsv-kpi-label">Total Item Usulan</p>
-                    <p class="rsv-kpi-value">{{ number_format($summary['count'] ?? 0, 0, ',', '.') }} Item</p>
+                    <small>Total Item Usulan</small>
+                    <strong>{{ number_format($summary['count'] ?? 0, 0, ',', '.') }} Item</strong>
                 </div>
-                <span class="rsv-kpi-icon blue" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+                <span class="rki-kpi-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
                 </span>
             </div>
-            <div class="rsv-kpi-foot"><span>Modul:</span><strong>{{ $config['title'] }}</strong></div>
+            <footer><span>Modul:</span><b>{{ $config['title'] }}</b></footer>
         </article>
 
-        <article class="rsv-kpi-card">
-            <div class="rsv-kpi-top">
-                <div>
-                    <p class="rsv-kpi-label">Total Nilai Anggaran RKBU</p>
-                    <p class="rsv-kpi-value is-blue">Rp {{ number_format((float) ($summary['budget'] ?? 0), 0, ',', '.') }}</p>
+        <article>
+            <div>
+                <div style="min-width:0">
+                    <small>Total Nilai Anggaran RKBU</small>
+                    <strong class="blue">Rp {{ number_format((float) ($summary['budget'] ?? 0), 0, ',', '.') }}</strong>
                 </div>
-                <span class="rsv-kpi-icon blue" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M16 12h6v4h-6a2 2 0 0 1 0-4Z"/></svg>
+                <span class="rki-kpi-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
                 </span>
             </div>
-            <div class="rsv-kpi-foot"><span>Status perhitungan:</span><strong>Termasuk pajak sesuai data</strong></div>
+            <footer><span>Status perhitungan:</span><b>Termasuk pajak sesuai data</b></footer>
         </article>
 
-        <article class="rsv-kpi-card">
-            <div class="rsv-kpi-top">
+        <article>
+            <div>
                 <div>
-                    <p class="rsv-kpi-label">Status Approved</p>
-                    <p class="rsv-kpi-value is-green">{{ number_format($summary['approved'] ?? 0, 0, ',', '.') }} Item</p>
+                    <small>Status Approved</small>
+                    <strong class="green-text">{{ number_format($summary['approved'] ?? 0, 0, ',', '.') }} Item</strong>
                 </div>
-                <span class="rsv-kpi-icon green" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>
+                <span class="rki-kpi-icon green" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
                 </span>
             </div>
-            <div class="rsv-kpi-foot"><span>Alur validasi:</span><strong>Berjenjang sesuai workflow</strong></div>
+            <footer><span>Alur validasi:</span><b>Berjenjang sesuai workflow</b></footer>
         </article>
 
-        <article class="rsv-kpi-card">
-            <div class="rsv-kpi-top">
+        <article>
+            <div>
                 <div>
-                    <p class="rsv-kpi-label">Menunggu / Draft</p>
-                    <p class="rsv-kpi-value is-amber">{{ number_format($summary['pending'] ?? 0, 0, ',', '.') }} Item</p>
+                    <small>Menunggu / Draft</small>
+                    <strong class="amber-text">{{ number_format($summary['pending'] ?? 0, 0, ',', '.') }} Item</strong>
                 </div>
-                <span class="rsv-kpi-icon amber" aria-hidden="true">
+                <span class="rki-kpi-icon amber" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                 </span>
             </div>
-            <div class="rsv-kpi-foot"><span>Tindak lanjut:</span><strong>Periksa status tiap usulan</strong></div>
+            <footer><span>Tindak lanjut:</span><b>Periksa status tiap usulan</b></footer>
         </article>
     </section>
 
@@ -1176,14 +1192,12 @@
                 <table class="rsv-table">
                     <thead>
                         <tr>
-                            <th>No.</th>
-                            <th>Detail Komponen &amp; Info RKBU</th>
-                            <th>Pengusul &amp; Unit</th>
-                            <th class="is-center">Jumlah Volume</th>
+                            <th style="width:48px;">No.</th>
+                            <th>Detail Komponen &amp; Status Validasi Berjenjang</th>
+                            <th class="is-right">Jumlah Volume</th>
                             <th class="is-right">Harga Satuan</th>
                             <th class="is-right">Total Anggaran</th>
-                            <th class="is-center">Status</th>
-                            <th>Aksi</th>
+                            <th class="is-center" style="width:92px;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1232,14 +1246,39 @@
                                 ];
                             @endphp
                             <tr>
-                                <td>{{ $firstNo + $loop->index }}</td>
-                                <td style="max-width: 390px;">
-                                    <div class="rsv-item-name">{{ $itemName }}</div>
-                                    <div class="rsv-item-meta">{{ $rkbu?->nomor_rkbu ?? '—' }} &bull; {{ $rkbu?->sumberDana?->nama_sumber_dana ?? '—' }}</div>
-                                    @if ($subKatLabel !== '')
-                                        <div class="rsv-item-subkat">{{ $subKatLabel }}</div>
-                                    @endif
-                                    <div class="rsv-item-links">
+                                <td style="color:#64748b;font-weight:600;vertical-align:top;padding-top:18px;">{{ $firstNo + $loop->index }}</td>
+                                <td style="max-width:520px;vertical-align:top;">
+                                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:#64748b;">
+                                        <span>Sumber Dana:</span>
+                                        <span style="display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:11px;">{{ $rkbu?->sumberDana?->nama_sumber_dana ?? '—' }}</span>
+                                        @if (!empty($record->rating))
+                                            <span style="display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 6px;border-radius:999px;background:#0ea5e9;color:#fff;font-weight:700;font-size:11px;">{{ $record->rating }}</span>
+                                        @endif
+                                    </div>
+                                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                                        <span style="width:36px;height:36px;border-radius:999px;background:#eff6ff;display:grid;place-items:center;flex:none;" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
+                                        </span>
+                                        <div style="min-width:0;">
+                                            <div style="font-size:14px;font-weight:700;color:#1d4ed8;line-height:1.3;">{{ $itemName }}</div>
+                                            <div style="font-size:11.5px;color:#94a3b8;">{{ $record->created_at?->format('Y-m-d H:i:s') ?? ($rkbu?->created_at?->format('Y-m-d H:i:s') ?? '') }}</div>
+                                        </div>
+                                    </div>
+                                    <div style="font-size:12px;color:#475569;display:grid;gap:3px;">
+                                        <div>User: <strong style="color:#334155;">{{ $rkbu?->creator?->nama ?? '—' }}</strong></div>
+                                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                            <strong style="color:#0f172a;font-size:12.5px;">{{ $rkbu?->nomor_rkbu ?? '—' }}</strong>
+                                            <span class="rsv-status {{ $statusClass }}"> {{ $statusLabel }}</span>
+                                        </div>
+                                        @if ($subKatLabel !== '')
+                                            <div style="color:#334155;">{{ $subKatLabel }}</div>
+                                        @endif
+                                        @if (!empty($record->spesifikasi))
+                                            <div style="color:#475569;">{{ \Illuminate\Support\Str::limit($record->spesifikasi, 120) }}</div>
+                                        @endif
+                                        <div style="color:#94a3b8;">Penempatan: {{ $record->penempatan ?? ($rkbu?->unit?->nama_unit ?? '-') }}</div>
+                                    </div>
+                                    <div class="rsv-item-links" style="margin-top:8px;">
                                         <button type="button" class="rsv-link-btn" data-open-rsv-modal data-payload='@json($payload)'>
                                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M10 13h4M10 17h4"/></svg>
                                             <span>Lihat seluruh isian</span>
@@ -1252,16 +1291,20 @@
                                         @endif
                                     </div>
                                 </td>
-                                <td>
-                                    <div class="rsv-owner">{{ $rkbu?->creator?->nama ?? '—' }}</div>
-                                    <div class="rsv-unit">{{ $rkbu?->unit?->nama_unit ?? '—' }}</div>
+                                <td class="is-right" style="vertical-align:top;padding-top:18px;white-space:nowrap;">
+                                    <div style="font-weight:700;color:#0f172a;font-size:13px;">{{ number_format($volume, 0, ',', '.') }}{{ !empty($record->satuan_1) ? ' ' . $record->satuan_1 : '' }}{{ !empty($record->satuan_2) ? ' × ' . $record->satuan_2 : '' }}</div>
                                 </td>
-                                <td class="is-center"><span class="rsv-vol-badge">{{ number_format($volume, 0, ',', '.') }}</span></td>
-                                <td class="is-right rsv-price">Rp {{ number_format($unitPrice, 0, ',', '.') }}</td>
-                                <td class="is-right rsv-total">Rp {{ number_format($totalAmount, 0, ',', '.') }}</td>
-                                <td class="is-center"><span class="rsv-status {{ $statusClass }}">{{ $statusLabel }}</span></td>
-                                <td>
-                                    <div class="rsv-action-group">
+                                <td class="is-right" style="vertical-align:top;padding-top:18px;white-space:nowrap;">
+                                    <div class="rsv-price">Rp {{ number_format($unitPrice, 0, ',', '.') }}</div>
+                                    <div style="margin-top:4px;">
+                                        <span style="display:inline-flex;padding:2px 8px;border-radius:6px;background:#f1f5f9;color:#64748b;font-size:11px;font-weight:600;">{{ (float) ($record->ppn ?? 0) > 0 ? 'PPN ' . rtrim(rtrim(number_format((float) $record->ppn, 2, ',', '.'), '0'), ',') . '%' : 'Tanpa PPN' }}</span>
+                                    </div>
+                                </td>
+                                <td class="is-right" style="vertical-align:top;padding-top:18px;white-space:nowrap;">
+                                    <div class="rsv-total">Rp {{ number_format($totalAmount, 0, ',', '.') }}</div>
+                                </td>
+                                <td class="is-center" style="vertical-align:top;padding-top:14px;">
+                                    <div class="rsv-action-group" style="justify-content:center;">
                                         @if (in_array($module, ['modal_alkes', 'modal_kantor'], true))
                                             <a
                                                 href="{{ route('rkbu.pantauan.analysis-preview', ['module' => $module, 'id' => $record->id]) }}"
@@ -1273,7 +1316,9 @@
                                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6m-6 4h6"/></svg>
                                             </a>
                                         @endif
-                                        <button type="button" class="rsv-detail-btn" data-open-rsv-modal data-payload='@json($payload)'>Detail</button>
+                                        <button type="button" class="rsv-detail-btn" data-open-rsv-modal data-payload='@json($payload)' title="Lihat detail" aria-label="Lihat detail" style="width:36px;height:36px;padding:0;display:grid;place-items:center;border-radius:10px;border:1px solid #e2e8f0;background:#ffffff;color:#475569;">
+                                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
