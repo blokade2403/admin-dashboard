@@ -251,3 +251,221 @@
     background: #fff1f2;
     color: #be123c;
 }
+
+/* Responsive mobile/tablet card layout (matches /rkbu/ — no horizontal scroll) */
+@media (max-width: 1023px) {
+    .approval-page .approval-table-scroll {
+        overflow-x: visible;
+        padding: 12px 14px;
+        background: rgba(248, 250, 252, .65);
+    }
+
+    .approval-page .approval-table {
+        display: block;
+        width: 100% !important;
+        min-width: 0 !important;
+        border-collapse: separate;
+    }
+
+    .approval-page .approval-table thead {
+        display: none;
+    }
+
+    .approval-page .approval-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .approval-page .approval-table tbody tr:not(.transfer-approval-row) {
+        display: grid;
+        grid-template-columns: auto 1fr 1fr;
+        grid-template-areas:
+            "check num num"
+            "detail detail detail"
+            "vol vol total"
+            "actions actions actions";
+        gap: 12px 10px;
+        padding: 15px 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
+    }
+
+    .approval-page .approval-table tbody tr:not(.transfer-approval-row):has(> td[colspan]) {
+        display: block;
+        text-align: center;
+    }
+
+    .approval-page .approval-table tbody tr:not(.transfer-approval-row) > td {
+        display: block;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent;
+    }
+
+    .approval-page .approval-table tbody tr > td.check-col {
+        grid-area: check;
+        align-self: center;
+    }
+
+    .approval-page .approval-table tbody tr > td.row-number {
+        grid-area: num;
+        align-self: center;
+        text-align: left;
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .approval-page .approval-table tbody tr > td.row-number::before {
+        content: "#";
+    }
+
+    .approval-page .approval-table tbody tr > td.approval-item-cell {
+        grid-area: detail;
+        padding-bottom: 12px !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+    }
+
+    .approval-page .approval-table tbody tr > td.volume-cell {
+        grid-area: vol;
+        text-align: left;
+    }
+
+    .approval-page .approval-table tbody tr > td.volume-cell::before {
+        content: "VOLUME & HARGA";
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    .approval-page .approval-table tbody tr > td.volume-cell strong,
+    .approval-page .approval-table tbody tr > td.volume-cell small {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .approval-page .approval-table tbody tr > td.total-cell {
+        grid-area: total;
+        text-align: right;
+    }
+
+    .approval-page .approval-table tbody tr > td.total-cell::before {
+        content: "TOTAL ANGGARAN";
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #94a3b8;
+    }
+
+    .approval-page .approval-table tbody tr > td.total-cell strong {
+        font-size: 14px;
+        color: #1d4ed8;
+    }
+
+    .approval-page .approval-table tbody tr > td.total-cell .balance-box {
+        max-width: none;
+        margin: 6px 0 0;
+        padding: 6px 8px;
+        font-size: 10px;
+    }
+
+    .approval-page .approval-table tbody tr > td.approval-actions {
+        grid-area: actions;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 6px;
+        padding-top: 10px !important;
+        border-top: 1px solid #f1f5f9 !important;
+    }
+
+    .approval-page .approval-list-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .approval-page .approval-list-actions {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    .approval-page .approval-module-tabs {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px;
+    }
+
+    .approval-page .approval-module-tabs a {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    .approval-page .approval-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .approval-page .approval-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .approval-page .approval-bulk-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .approval-page .approval-bulk-bar > div {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .approval-page .adc-title-link {
+        word-break: break-word;
+    }
+
+    .approval-page .adc-account,
+    .approval-page .adc-spec {
+        word-break: break-word;
+    }
+}
+
+@media (max-width: 560px) {
+    .approval-page .approval-summary-grid,
+    .approval-page .approval-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .approval-page .approval-table tbody tr:not(.transfer-approval-row) {
+        grid-template-columns: auto 1fr;
+        grid-template-areas:
+            "check num"
+            "detail detail"
+            "vol vol"
+            "total total"
+            "actions actions";
+    }
+
+    .approval-page .approval-table tbody tr > td.total-cell {
+        text-align: left;
+    }
+
+    .approval-page .approval-table tbody tr > td.approval-actions {
+        justify-content: flex-start;
+    }
+}
