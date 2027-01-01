@@ -229,8 +229,58 @@ document.addEventListener('DOMContentLoaded', () => {
         const subcategory = contentDoc.querySelector('.mb-0')?.textContent.replace(/^Subkategori:\s*/i, '').trim();
         const category = document.createElement('small'); category.className = 'item-subcategory'; category.textContent = subcategory || '';
         const steps = document.createElement('div'); steps.className = 'workflow-step-list';
-        workflowSteps.forEach((label, index) => { const step = document.createElement('span'); step.className = `workflow-step ${/disetujui|approved/i.test(label) ? 'is-approved' : /pending|menunggu/i.test(label) ? 'is-pending' : /revisi|tolak/i.test(label) ? 'is-revision' : ''}`; step.textContent = `${index + 1}. ${label}`; steps.append(step); });
-        itemCell.append(chips, title, description); if (category.textContent) itemCell.append(category); if (steps.childElementCount) itemCell.append(steps);
+        workflowSteps.forEach((label, index) => { const step = document.createElement('span'); step.className = `workflow-step ${/disetujui|approved/i.test(label) ? 'is-approved' : /pending|menunggu/i.test(label) ? 'is-pending' : /revisi|tolak/i.test(label) ? 'is-revision' : ''}`; step.textContent = `${/disetujui|approved/i.test(label) ? '✓ ' : ''}${index + 1}. ${label}`; steps.append(step); });
+        const submittedText = contentDoc.querySelector('.text-gray-400')?.textContent.replace(/^Tanggal Dibuat:\s*/, '').trim() || '';
+        const unitText = unitLine.replace(/^\(Unit:\s*|\)$/g, '').trim();
+        const fundLabel = source ? source.replace(/^Sumber Dana:\s*/i, '').trim() : 'BLUD';
+        const isPad = /pad/i.test(fundLabel);
+
+        const modernDetail = document.createElement('div'); modernDetail.className = 'approval-detail-modern';
+        // Row 1: Sumber Dana + Modul + Untagged
+        const topPills = document.createElement('div'); topPills.className = 'adc-top-pills';
+        const fundPrefix = document.createElement('span'); fundPrefix.className = 'adc-fund-label'; fundPrefix.textContent = 'Sumber Dana:';
+        const fundPill = document.createElement('span'); fundPill.className = `adc-fund-pill${isPad ? ' is-pad' : ''}`; fundPill.textContent = fundLabel;
+        topPills.append(fundPrefix, fundPill);
+        if (module) { const modPill = document.createElement('span'); modPill.className = 'adc-module-pill'; modPill.textContent = module; topPills.append(modPill); }
+        if (untagged) { const untagPill = document.createElement('span'); untagPill.className = 'adc-untagged-pill'; untagPill.textContent = untagged; topPills.append(untagPill); }
+
+        // Row 2: Compass Icon + Title + Timestamp
+        const titleRow = document.createElement('div'); titleRow.className = 'adc-title-row';
+        const compassOuter = document.createElement('span'); compassOuter.className = 'adc-compass-outer'; compassOuter.setAttribute('aria-hidden', 'true');
+        const compassInner = document.createElement('span'); compassInner.className = 'adc-compass-inner';
+        const compassSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); compassSvg.setAttribute('viewBox', '0 0 24 24');
+        const useCompass = document.createElementNS('http://www.w3.org/2000/svg', 'use'); useCompass.setAttribute('href', '#icon-compass');
+        compassSvg.append(useCompass); compassInner.append(compassSvg); compassOuter.append(compassInner);
+        const titleCopy = document.createElement('div'); titleCopy.className = 'adc-title-copy';
+        const titleBtn = document.createElement('button'); titleBtn.type = 'button'; titleBtn.className = 'adc-title-link'; titleBtn.textContent = itemName;
+        titleBtn.addEventListener('click', () => { const u = state.rowUrls?.get(String(row.id)); if (u?.detail) openDetail(String(row.id), u); });
+        titleCopy.append(titleBtn);
+        if (submittedText) { const timeEl = document.createElement('span'); timeEl.className = 'adc-time'; timeEl.textContent = submittedText; titleCopy.append(timeEl); }
+        titleRow.append(compassOuter, titleCopy);
+
+        // Row 3: User + Nomor RKBU + Status Pill
+        const metaLines = document.createElement('div'); metaLines.className = 'adc-meta-lines';
+        const userLine = document.createElement('div'); userLine.className = 'adc-user-line';
+        const userLbl = document.createElement('span'); userLbl.textContent = 'User: ';
+        userLine.append(userLbl, document.createTextNode(unitText ? `${requestor} (${unitText})` : requestor));
+        const codeRow = document.createElement('div'); codeRow.className = 'adc-code-row';
+        const codeSpan = document.createElement('span'); codeSpan.className = 'adc-code'; codeSpan.textContent = nomor;
+        const stKey = statusClass[row.status] || 'other';
+        const stPill = document.createElement('span'); stPill.className = `adc-status-pill is-${stKey}`;
+        const stDot = document.createElement('i'); stDot.setAttribute('aria-hidden', 'true');
+        stPill.append(stDot, document.createTextNode(statusLabels[row.status] || (row.status || 'Menunggu')));
+        codeRow.append(codeSpan, stPill);
+        metaLines.append(userLine, codeRow);
+
+        // Row 4: Subkategori / Account & Spesifikasi
+        const accountLines = document.createElement('div'); accountLines.className = 'adc-account-lines';
+        if (category.textContent) { const acc = document.createElement('div'); acc.className = 'adc-account'; acc.textContent = category.textContent; accountLines.append(acc); }
+        if (description.textContent) { const spec = document.createElement('div'); spec.className = 'adc-spec'; spec.textContent = description.textContent; accountLines.append(spec); }
+
+        modernDetail.append(topPills, titleRow, metaLines);
+        if (accountLines.childElementCount) modernDetail.append(accountLines);
+        if (steps.childElementCount) modernDetail.append(steps);
+        itemCell.append(modernDetail);
         const requesterCell = document.createElement('td'); requesterCell.className = 'requester-cell';
         const avatar = document.createElement('span'); avatar.className = 'requester-avatar'; avatar.textContent = requestor.split(/\s+/).map(part => part[0] || '').slice(0,2).join('').toUpperCase();
         const requesterInfo = document.createElement('div'); const requesterName = document.createElement('strong'); requesterName.textContent = requestor;
@@ -311,7 +361,7 @@ document.addEventListener('DOMContentLoaded', () => {
             card.append(header, workflow, transferDetails.cloneNode(true));
             cell.append(card); tr.append(cell); return tr;
         }
-        tr.append(checkCell, numberCell, itemCell, requesterCell, volumeCell, totalCell, actions); return tr;
+        tr.append(checkCell, numberCell, itemCell, volumeCell, totalCell, actions); return tr;
     };
     const buildListUrl = () => {
         const url = new URL(app.dataset.listUrl, window.location.origin);
@@ -335,7 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (state.busy) return;
         state.busy = true;
         rowsNode.replaceChildren();
-        const loadingCell = document.createElement('td'); loadingCell.colSpan = 7;
+        const loadingCell = document.createElement('td'); loadingCell.colSpan = 6;
         const loading = document.createElement('div'); loading.className = 'approval-loading';
         const spinner = document.createElement('span'); loading.append(spinner, document.createTextNode('Memuat antrean approval…')); loadingCell.append(loading); rowsNode.append(loadingCell);
         document.querySelector('#refreshApprovals')?.classList.add('is-loading');
@@ -349,7 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
             state.rowUrls = new Map(); state.rowMeta = new Map(); state.selected.clear();
             rowsNode.replaceChildren();
             if (!payload.data.length) {
-                const td = document.createElement('td'); td.colSpan = 7;
+                const td = document.createElement('td'); td.colSpan = 6;
                 const empty = document.createElement('div'); empty.className = 'approval-empty';
                 const heading = document.createElement('strong'); heading.textContent = 'Tidak ada usulan yang cocok';
                 const message = document.createElement('p'); message.textContent = payload.notice || 'Coba ubah kata kunci atau filter. Antrean akan tampil sesuai kewenangan Anda.';
@@ -368,7 +418,7 @@ document.addEventListener('DOMContentLoaded', () => {
             document.querySelector('#selectVisible').checked = false;
             updateBulkBar();
         } catch (error) {
-            rowsNode.replaceChildren(); const td = document.createElement('td'); td.colSpan = 7;
+            rowsNode.replaceChildren(); const td = document.createElement('td'); td.colSpan = 6;
             const errorCard = document.createElement('div'); errorCard.className = 'approval-empty is-error'; errorCard.textContent = error.message || 'Terjadi kesalahan saat memuat data.';
             setText(document.querySelector('#approvalVisibleTotal'), money(0));
             setText(document.querySelector('#approvalVisibleCount'), numberFormat.format(0));

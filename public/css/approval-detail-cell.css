@@ -1,0 +1,253 @@
+/* Modern DETAIL KOMPONEN & VALIDASI BERJENJANG cell for /workflow/approval */
+.approval-table .approval-item-cell {
+    min-width: 320px;
+    max-width: 620px;
+}
+
+.approval-detail-modern {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.adc-top-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+}
+
+.adc-fund-label {
+    color: #475569;
+    font-weight: 500;
+}
+
+.adc-fund-pill {
+    padding: 2px 10px;
+    border: 1px solid #93c5fd;
+    border-radius: 7px;
+    background: rgba(239, 246, 255, .78);
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.adc-fund-pill.is-pad {
+    border-color: #fda4af;
+    background: rgba(255, 241, 242, .72);
+    color: #e11d48;
+}
+
+.adc-module-pill {
+    padding: 2px 9px;
+    border-radius: 7px;
+    background: #0ea5e9;
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+}
+
+.adc-untagged-pill {
+    padding: 2px 9px;
+    border: 1px solid #fecdd3;
+    border-radius: 7px;
+    background: #fff1f2;
+    color: #be123c;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+
+.adc-title-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+}
+
+.adc-compass-outer {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    place-items: center;
+    border: 1px solid #e0e7ff;
+    border-radius: 50%;
+    background: #eef2ff;
+    margin-top: 1px;
+}
+
+.adc-compass-inner {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: 50%;
+    background: linear-gradient(45deg, #4338ca, #2563eb 55%, #38bdf8);
+    color: #fff;
+}
+
+.adc-compass-inner svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.adc-title-copy {
+    min-width: 0;
+}
+
+.adc-title-link {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #4338ca;
+    font: 700 14px/1.35 "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+    text-align: left;
+    cursor: pointer;
+}
+
+.adc-title-link:hover {
+    color: #3730a3;
+    text-decoration: underline;
+}
+
+.adc-time {
+    display: block;
+    margin-top: 2px;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.adc-meta-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-left: 2px;
+    font-size: 11.5px;
+}
+
+.adc-user-line {
+    color: #334155;
+    font-weight: 500;
+}
+
+.adc-user-line span {
+    color: #64748b;
+}
+
+.adc-code-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.adc-code {
+    color: #1e293b;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.adc-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 10px;
+    border: 1px solid #a7f3d0;
+    border-radius: 999px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+
+.adc-status-pill i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #10b981;
+}
+
+.adc-status-pill.is-pending {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.adc-status-pill.is-pending i {
+    background: #f59e0b;
+}
+
+.adc-status-pill.is-revision,
+.adc-status-pill.is-rejected {
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.adc-status-pill.is-revision i,
+.adc-status-pill.is-rejected i {
+    background: #f43f5e;
+}
+
+.adc-account-lines {
+    padding-left: 2px;
+    font-size: 11.5px;
+    line-height: 1.45;
+}
+
+.adc-account {
+    color: #334155;
+    font-weight: 500;
+}
+
+.adc-spec {
+    margin-top: 2px;
+    color: #64748b;
+    font-size: 11px;
+}
+
+.approval-detail-modern .workflow-step-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+
+.approval-detail-modern .workflow-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 600;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+}
+
+.approval-detail-modern .workflow-step.is-approved {
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.approval-detail-modern .workflow-step.is-pending {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.approval-detail-modern .workflow-step.is-revision {
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+}
