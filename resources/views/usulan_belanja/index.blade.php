@@ -175,6 +175,17 @@
                         $subcategory = $usulan->rkbu?->subKategoriRkbu;
                         $approvals = $usulan->workflowInstance?->approvals ?? collect();
                         $doneCount = $approvals->where('status', 'approved')->count();
+                        $lastApprovalStep = $approvals->sortBy('sequence')->last();
+                        $directorStep = $approvals->first(function ($step) {
+                            $roleName = mb_strtolower((string) (
+                                $step->position?->nama_jabatan
+                                ?? $step->workflowStep?->position?->nama_jabatan
+                                ?? ''
+                            ));
+                            return str_contains($roleName, 'direktur');
+                        });
+                        $canPrintSuratPerintah = $usulan->status_usulan === 'approved'
+                            && ($directorStep ? $directorStep->status === 'approved' : ($lastApprovalStep?->status === 'approved'));
                     @endphp
                     <article class="ubi-card">
                         <div class="ubi-card-grid">
@@ -215,10 +226,18 @@
                                     </div>
                                 </div>
 
-                                <a class="ubi-btn-open" href="{{ route('usulan-belanja.show', $usulan->id) }}">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
-                                    <span>Buka Detail</span>
-                                </a>
+                                <div class="ubi-card-actions">
+                                    <a class="ubi-btn-open" href="{{ route('usulan-belanja.show', $usulan->id) }}">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+                                        <span>Buka Detail</span>
+                                    </a>
+                                    @if($canPrintSuratPerintah)
+                                        <a class="ubi-btn-print" href="{{ route('usulan-belanja.print-surat-perintah', $usulan->id) }}" target="_blank" rel="noopener">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/></svg>
+                                            <span>Cetak Surat Perintah</span>
+                                        </a>
+                                    @endif
+                                </div>
                             </div>
 
                             {{-- Right Modern Approval Timeline --}}

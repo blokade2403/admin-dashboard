@@ -77,11 +77,11 @@ class JudulHeaderController extends Controller
         }
 
         // Proses upload file gambar
-        $namaFile1 = $request->hasFile('gambar1') ? $request->file('gambar1')->store('public/judul_header') : null;
-        $namaFile2 = $request->hasFile('gambar2') ? $request->file('gambar2')->store('public/judul_header') : null;
-        $namaFile3 = $request->hasFile('header7') ? $request->file('header7')->store('public/judul_header') : null;
-        $namaFile4 = $request->hasFile('gambar3') ? $request->file('gambar3')->store('public/judul_header') : null;
-        $namaFile5 = $request->hasFile('gambar4') ? $request->file('gambar4')->store('public/judul_header') : null;
+        $namaFile1 = $request->hasFile('gambar1') ? $request->file('gambar1')->store('judul_header', 'public') : null;
+        $namaFile2 = $request->hasFile('gambar2') ? $request->file('gambar2')->store('judul_header', 'public') : null;
+        $namaFile3 = $request->hasFile('header7') ? $request->file('header7')->store('judul_header', 'public') : null;
+        $namaFile4 = $request->hasFile('gambar3') ? $request->file('gambar3')->store('judul_header', 'public') : null;
+        $namaFile5 = $request->hasFile('gambar4') ? $request->file('gambar4')->store('judul_header', 'public') : null;
 
         $judul_headers = new JudulHeader([
             'nama_rs'   => $request->nama_rs,
@@ -186,7 +186,7 @@ class JudulHeaderController extends Controller
             if ($judulHeader->gambar1 && Storage::exists($judulHeader->gambar1)) {
                 Storage::delete($judulHeader->gambar1);
             }
-            $namaFile1 = $request->file('gambar1')->store('public/judul_header');
+            $namaFile1 = $request->file('gambar1')->store('judul_header', 'public');
         } else {
             $namaFile1 = $judulHeader->gambar1;
         }
@@ -196,7 +196,7 @@ class JudulHeaderController extends Controller
             if ($judulHeader->gambar2 && Storage::exists($judulHeader->gambar2)) {
                 Storage::delete($judulHeader->gambar2);
             }
-            $namaFile2 = $request->file('gambar2')->store('public/judul_header');
+            $namaFile2 = $request->file('gambar2')->store('judul_header', 'public');
         } else {
             $namaFile2 = $judulHeader->gambar2;
         }
@@ -206,7 +206,7 @@ class JudulHeaderController extends Controller
             if ($judulHeader->header7 && Storage::exists($judulHeader->header7)) {
                 Storage::delete($judulHeader->header7);
             }
-            $namaFile3 = $request->file('header7')->store('public/judul_header');
+            $namaFile3 = $request->file('header7')->store('judul_header', 'public');
         } else {
             $namaFile3 = $judulHeader->header7;
         }
@@ -216,7 +216,7 @@ class JudulHeaderController extends Controller
             if ($judulHeader->gambar3 && Storage::exists($judulHeader->gambar3)) {
                 Storage::delete($judulHeader->gambar3);
             }
-            $namaFile4 = $request->file('gambar3')->store('public/judul_header');
+            $namaFile4 = $request->file('gambar3')->store('judul_header', 'public');
         } else {
             $namaFile4 = $judulHeader->gambar3;
         }
@@ -226,7 +226,7 @@ class JudulHeaderController extends Controller
             if ($judulHeader->gambar4 && Storage::exists($judulHeader->gambar4)) {
                 Storage::delete($judulHeader->gambar4);
             }
-            $namaFile5 = $request->file('gambar4')->store('public/judul_header');
+            $namaFile5 = $request->file('gambar4')->store('judul_header', 'public');
         } else {
             $namaFile5 = $judulHeader->gambar4;
         }

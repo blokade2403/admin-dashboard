@@ -10,7 +10,7 @@
     $months = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     $printedDate = $printedAt->format('d') . ' ' . ($months[(int) $printedAt->format('n')] ?? $printedAt->format('F')) . ' ' . $printedAt->format('Y');
     $city = mb_strtoupper($judulHeader?->wilayah ?: 'JAKARTA');
-    $agencyLines = collect([$judulHeader?->header1, $judulHeader?->header2])->filter(fn ($line) => filled($line));
+    $agencyLines = collect([$judulHeader?->header1, $judulHeader?->header4])->filter(fn ($line) => filled($line));
     $contactLines = collect([$judulHeader?->alamat_rs])->filter(fn ($line) => filled($line));
     $contactDetails = collect([
         $judulHeader?->tlp_rs ? 'Telp. ' . $judulHeader->tlp_rs : null,
@@ -108,7 +108,7 @@
                     @if($judulHeader?->nama_rs)<div class="hospital">{{ $judulHeader->nama_rs }}</div>@endif
                     @foreach($contactLines as $line)<div class="address">{{ $line }}</div>@endforeach
                     @if($contactDetails->isNotEmpty())<div class="contact">{{ $contactDetails->implode(' · ') }}</div>@endif
-                    @foreach($extraHeaderLines as $line)<div class="extra">{{ $line }}</div>@endforeach
+                    <!-- @foreach($extraHeaderLines as $line)<div class="extra">{{ $line }}</div>@endforeach -->
                 </td>
                 <td class="logo">@if($logoKanan)<img src="{{ $logoKanan }}" alt="Logo kanan">@endif</td>
             </tr>

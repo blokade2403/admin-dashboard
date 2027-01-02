@@ -498,22 +498,31 @@ class UsulanBelanjaController extends Controller
         return view('usulan_belanja.print', $viewData + ['preview' => true]);
     }
 
-    public function printSuratPerintah(UsulanBelanja $usulanBelanja)
+    public function printSuratPerintah(Request $request, UsulanBelanja $usulanBelanja)
     {
         abort_unless($usulanBelanja->status_usulan === 'approved', 404);
 
         $user = auth()->user();
-        $isAdministrator = $user->roles()->where('nama_role', 'Administrator')->exists();
-        $isValidator = DB::table('approvals')
-            ->where('workflow_instance_id', $usulanBelanja->workflow_instance_id)
-            ->where('validator_user_id', $user->id)
+        $isAdministrator = $user->roles()
+            ->whereIn('nama_role', ['Administrator', 'Super Admin'])
             ->exists();
+        $isValidator = $usulanBelanja->workflow_instance_id
+            && DB::table('approvals')
+                ->where('workflow_instance_id', $usulanBelanja->workflow_instance_id)
+                ->where('validator_user_id', $user->id)
+                ->exists();
         abort_unless($isAdministrator || $usulanBelanja->user_id === $user->id || $isValidator, 403);
 
         $usulanBelanja->load([
             'pengusul',
             'unit',
+            'tahunAnggaran',
+            'sumberDana',
             'rkbu.subKategoriRkbu.kategori.jenis_kategori_rkbu',
+            'rkbu.subKategoriRkbu.sub_kategori_rekening.kategori_rekening',
+            'workflowInstance.approvals.validatorUser',
+            'workflowInstance.approvals.position',
+            'workflowInstance.approvals.workflowStep.position',
         ]);
         $items = $this->workflow->getSelectedItems($usulanBelanja);
         abort_if($items->isEmpty(), 404, 'Usulan ini belum memiliki item.');
@@ -524,15 +533,63 @@ class UsulanBelanjaController extends Controller
         $judulHeader = JudulHeader::query()->first();
         $logoData = function (?string $path) {
             if (! $path) return null;
-            $fullPath = public_path('storage/uploads/' . basename($path));
-            if (! is_file($fullPath)) return null;
-            $mime = mime_content_type($fullPath) ?: 'image/png';
-            return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($fullPath));
+            $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
+            $candidates = [
+                storage_path('app/public/' . $cleanPath),
+                public_path('storage/' . $cleanPath),
+                public_path('storage/uploads/' . basename($path)),
+            ];
+            foreach ($candidates as $fullPath) {
+                if (is_file($fullPath)) {
+                    $mime = mime_content_type($fullPath) ?: 'image/png';
+                    return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($fullPath));
+                }
+            }
+            return null;
         };
 
-        $fileNumber = preg_replace('/[^A-Za-z0-9._-]+/', '-', (string) $usulanBelanja->no_usulan_belanja);
+        $approvedApprovals = ($usulanBelanja->workflowInstance?->approvals ?? collect())
+            ->where('status', 'approved')
+            ->values();
+        $directorApproval = $approvedApprovals->first(function ($approval) {
+            $positionName = mb_strtolower((string) (
+                $approval->position?->nama_jabatan
+                ?? $approval->workflowStep?->position?->nama_jabatan
+                ?? ''
+            ));
+            return str_contains($positionName, 'direktur');
+        });
+        $lastApproval = $approvedApprovals
+            ->sortByDesc(fn ($approval) => sprintf(
+                '%05d-%s',
+                (int) $approval->sequence,
+                $approval->approved_at ? \Illuminate\Support\Carbon::parse($approval->approved_at)->format('YmdHis') : ''
+            ))
+            ->first();
+        $signerApproval = $directorApproval ?? $lastApproval;
 
-        return Pdf::loadView('usulan_belanja.print_surat_perintah', [
+        $rsNameTitle = filled($judulHeader?->nama_rs)
+            ? \Illuminate\Support\Str::title(mb_strtolower(trim($judulHeader->nama_rs)))
+            : '';
+        $rawSignerRole = trim((string) (
+            $signerApproval?->position?->nama_jabatan
+            ?? $signerApproval?->workflowStep?->position?->nama_jabatan
+            ?? 'Direktur'
+        ));
+        $signerRole = $rawSignerRole;
+        if ($rsNameTitle !== '' && ! str_contains(mb_strtolower($rawSignerRole), 'rumah sakit') && ! str_contains(mb_strtolower($rawSignerRole), 'rsud')) {
+            $signerRole = $rawSignerRole . ' ' . $rsNameTitle;
+        }
+        $signerName = $signerApproval?->validatorUser?->nama ?? $usulanBelanja->nama_validasi ?? '-';
+        $signerNip = $signerApproval?->validatorUser?->nip;
+        $letterDate = $signerApproval?->approved_at
+            ? \Illuminate\Support\Carbon::parse($signerApproval->approved_at)
+            : ($usulanBelanja->tanggal_validasi ? \Illuminate\Support\Carbon::parse($usulanBelanja->tanggal_validasi) : now());
+
+        $fileNumber = preg_replace('/[^A-Za-z0-9._-]+/', '-', (string) $usulanBelanja->no_usulan_belanja);
+        $filename = 'surat-perintah-belanja-' . trim($fileNumber, '-._') . '.pdf';
+
+        $pdf = Pdf::loadView('usulan_belanja.print_surat_perintah', [
             'usulan' => $usulanBelanja,
             'items' => $items,
             'judulHeader' => $judulHeader,
@@ -541,9 +598,22 @@ class UsulanBelanjaController extends Controller
             'subtotal' => $subtotal,
             'totalPpn' => $totalPpn,
             'total' => $total,
+            'signerRole' => $signerRole,
+            'signerName' => $signerName,
+            'signerNip' => $signerNip,
+            'letterDate' => $letterDate,
             'printedAt' => now(),
-        ])->setPaper('a4', 'portrait')
-            ->download('surat-perintah-belanja-' . trim($fileNumber, '-._') . '.pdf');
+        ])->setPaper('a4', 'portrait');
+
+        $pdf->render();
+        $dompdf = $pdf->getDomPDF();
+        $canvas = $dompdf->getCanvas();
+        $font = $dompdf->getFontMetrics()->getFont('DejaVu Sans', 'normal');
+        $canvas->page_text(62.36, $canvas->get_height() - 30, 'Halaman {PAGE_NUM}/{PAGE_COUNT}', $font, 7.5, [0.15, 0.15, 0.15]);
+
+        return $request->boolean('download')
+            ? $pdf->download($filename)
+            : $pdf->stream($filename);
     }
 
     public function create()
@@ -743,12 +813,22 @@ class UsulanBelanjaController extends Controller
             ->where('is_current', true)
             ->exists();
 
+        $lastApprovalStep = $approvals->sortBy('step_order')->last();
+        $directorStep = $approvals->first(function ($approval) {
+            $roleName = mb_strtolower((string) ($approval->jabatan_validator ?? ''));
+            return str_contains($roleName, 'direktur');
+        });
+        $canPrintSuratPerintah = $usulanBelanja->status_usulan === 'approved'
+            && ($isAdmin || $isSuperAdminForUsulan || $usulanBelanja->user_id === $user->id || $isValidator)
+            && ($directorStep ? $directorStep->status === 'approved' : ($lastApprovalStep?->status === 'approved'));
+
         return view('usulan_belanja.show', compact(
             'usulanBelanja',
             'approvals',
             'approvalSaya',
             'isAdmin',
             'canPrint',
+            'canPrintSuratPerintah',
             'canCreateSpj',
             'fromRekap',
             'canManageItems',

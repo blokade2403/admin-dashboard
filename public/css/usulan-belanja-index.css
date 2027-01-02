@@ -744,6 +744,13 @@
     font-variant-numeric: tabular-nums;
 }
 
+.ub-modern-index .ubi-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
 .ub-modern-index .ubi-btn-open {
     display: inline-flex;
     align-items: center;
@@ -760,18 +767,41 @@
     transition: background .15s ease;
 }
 
-.ub-modern-index .ubi-btn-open svg {
+.ub-modern-index .ubi-btn-open svg,
+.ub-modern-index .ubi-btn-print svg {
     width: 14px;
     height: 14px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 2.2;
+    stroke-width: 2.1;
     stroke-linecap: round;
     stroke-linejoin: round;
+    flex: none;
 }
 
 .ub-modern-index .ubi-btn-open:hover {
     background: var(--ubi-brand-700);
+}
+
+.ub-modern-index .ubi-btn-print {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    padding: 8px 15px;
+    border: 1px solid rgba(16, 185, 129, .35);
+    border-radius: 12px;
+    background: var(--ubi-emerald-50);
+    color: var(--ubi-emerald-700);
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.ub-modern-index .ubi-btn-print:hover {
+    background: #d1fae5;
+    border-color: rgba(5, 150, 105, .45);
 }
 
 /* Right Approval Timeline */

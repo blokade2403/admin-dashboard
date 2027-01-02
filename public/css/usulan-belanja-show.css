@@ -716,7 +716,8 @@
 }
 
 .ub-modern-show .ub-btn-primary svg,
-.ub-modern-show .ub-btn-secondary svg {
+.ub-modern-show .ub-btn-secondary svg,
+.ub-modern-show .ub-btn-print svg {
     width: 16px;
     height: 16px;
     fill: none;
@@ -724,6 +725,29 @@
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
+}
+
+.ub-modern-show .ub-btn-print {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 18px;
+    border: 1px solid rgba(16, 185, 129, .38);
+    border-radius: 12px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.ub-modern-show .ub-btn-print:hover {
+    background: #d1fae5;
+    border-color: rgba(5, 150, 105, .5);
 }
 
 .ub-modern-show .ub-btn-secondary {
